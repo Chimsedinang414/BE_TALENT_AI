@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://searchjob.platform/events/profile-events.schema.json",
+  "title": "Profile Events",
+  "description": "Event schemas for Profile Service domain events",
+  "definitions": {
+    "profile.created": {
+      "allOf": [
+        { "$ref": "base-event.schema.json" },
+        {
+          "properties": {
+            "event_type": { "const": "profile.created" },
+            "payload": {
+              "type": "object",
+              "required": ["user_id", "full_name"],
+              "properties": {
+                "user_id": { "type": "string", "format": "uuid" },
+                "full_name": { "type": "string" },
+                "headline": { "type": "string" },
+                "skills": { "type": "array", "items": { "type": "string" } },
+                "is_searchable": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "cv.updated": {
+      "allOf": [
+        { "$ref": "base-event.schema.json" },
+        {
+          "properties": {
+            "event_type": { "const": "cv.updated" },
+            "payload": {
+              "type": "object",
+              "required": ["user_id", "resume_id"],
+              "properties": {
+                "user_id": { "type": "string", "format": "uuid" },
+                "resume_id": { "type": "string", "format": "uuid" },
+                "skills": { "type": "array", "items": { "type": "string" } },
+                "experience_years": { "type": "number" },
+                "latest_title": { "type": "string" },
+                "resume_text_url": {
+                  "type": "string",
+                  "format": "uri",
+                  "description": "URL to extracted text content for AI embedding"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

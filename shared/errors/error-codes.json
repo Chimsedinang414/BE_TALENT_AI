@@ -1,0 +1,146 @@
+{
+  "error_codes": {
+    "COMMON": {
+      "INTERNAL_SERVER_ERROR": {
+        "http_status": 500,
+        "message": "An unexpected error occurred"
+      },
+      "VALIDATION_ERROR": {
+        "http_status": 400,
+        "message": "Request validation failed"
+      },
+      "UNAUTHORIZED": {
+        "http_status": 401,
+        "message": "Authentication required"
+      },
+      "FORBIDDEN": {
+        "http_status": 403,
+        "message": "Insufficient permissions"
+      },
+      "RESOURCE_NOT_FOUND": {
+        "http_status": 404,
+        "message": "Requested resource not found"
+      },
+      "CONFLICT": {
+        "http_status": 409,
+        "message": "Resource conflict"
+      },
+      "RATE_LIMIT_EXCEEDED": {
+        "http_status": 429,
+        "message": "Too many requests"
+      },
+      "SERVICE_UNAVAILABLE": {
+        "http_status": 503,
+        "message": "Service temporarily unavailable"
+      }
+    },
+    "AUTH": {
+      "INVALID_CREDENTIALS": {
+        "http_status": 401,
+        "message": "Invalid email or password"
+      },
+      "TOKEN_EXPIRED": {
+        "http_status": 401,
+        "message": "Access token has expired"
+      },
+      "REFRESH_TOKEN_INVALID": {
+        "http_status": 401,
+        "message": "Refresh token is invalid or expired"
+      },
+      "ACCOUNT_DISABLED": {
+        "http_status": 403,
+        "message": "Account has been disabled"
+      },
+      "EMAIL_ALREADY_EXISTS": {
+        "http_status": 409,
+        "message": "An account with this email already exists"
+      },
+      "WEAK_PASSWORD": {
+        "http_status": 400,
+        "message": "Password does not meet security requirements"
+      }
+    },
+    "PROFILE": {
+      "PROFILE_NOT_FOUND": {
+        "http_status": 404,
+        "message": "Profile not found"
+      },
+      "RESUME_UPLOAD_FAILED": {
+        "http_status": 500,
+        "message": "Failed to upload resume"
+      },
+      "RESUME_FORMAT_UNSUPPORTED": {
+        "http_status": 400,
+        "message": "Resume file format is not supported"
+      }
+    },
+    "COMPANY": {
+      "COMPANY_NOT_FOUND": {
+        "http_status": 404,
+        "message": "Company not found"
+      },
+      "COMPANY_NOT_VERIFIED": {
+        "http_status": 403,
+        "message": "Company has not been verified"
+      },
+      "RECRUITER_LIMIT_EXCEEDED": {
+        "http_status": 400,
+        "message": "Maximum recruiter limit reached for this company"
+      }
+    },
+    "JOB": {
+      "JOB_NOT_FOUND": {
+        "http_status": 404,
+        "message": "Job posting not found"
+      },
+      "JOB_EXPIRED": {
+        "http_status": 410,
+        "message": "This job posting has expired"
+      },
+      "JOB_CLOSED": {
+        "http_status": 410,
+        "message": "This job posting has been closed"
+      },
+      "POST_LIMIT_EXCEEDED": {
+        "http_status": 400,
+        "message": "Maximum active job post limit reached"
+      }
+    },
+    "APPLICATION": {
+      "APPLICATION_NOT_FOUND": {
+        "http_status": 404,
+        "message": "Application not found"
+      },
+      "DUPLICATE_APPLICATION": {
+        "http_status": 409,
+        "message": "You have already applied for this job"
+      },
+      "CANNOT_APPLY_OWN_JOB": {
+        "http_status": 400,
+        "message": "Cannot apply to your own job posting"
+      },
+      "INVALID_STATUS_TRANSITION": {
+        "http_status": 400,
+        "message": "Invalid application status transition"
+      }
+    },
+    "PAYMENT": {
+      "TRANSACTION_FAILED": {
+        "http_status": 402,
+        "message": "Payment transaction failed"
+      },
+      "SUBSCRIPTION_NOT_FOUND": {
+        "http_status": 404,
+        "message": "Subscription not found"
+      },
+      "SUBSCRIPTION_EXPIRED": {
+        "http_status": 410,
+        "message": "Subscription has expired"
+      },
+      "INVALID_WEBHOOK_SIGNATURE": {
+        "http_status": 400,
+        "message": "Invalid payment webhook signature"
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+// ============================================
+// Job Posting Service — gRPC Service Definition
+// ============================================
+// Used by Application Service to verify job post validity
+// before accepting applications.
+
+syntax = "proto3";
+
+package searchjob.job.v1;
+
+option java_package = "com.searchjob.job.grpc";
+option go_package = "github.com/searchjob/proto/job/v1";
+
+// JobService provides internal operations for job post verification.
+// This service is NOT exposed via API Gateway — internal use only.
+service JobService {
+  // Checks if a job post exists and is still accepting applications.
+  rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse);
+
+  // Retrieves a lightweight snapshot of a job post for embedding in applications.
+  rpc GetJobSnapshot(GetJobSnapshotRequest) returns (GetJobSnapshotResponse);
+}
+
+message GetJobStatusRequest {
+  string job_id = 1;
+}
+
+message GetJobStatusResponse {
+  string job_id = 1;
+  string status = 2;           // "active", "paused", "closed", "expired"
+  bool is_accepting = 3;       // true if status == "active" && not expired
+  string company_id = 4;
+  string expires_at = 5;       // ISO 8601
+}
+
+message GetJobSnapshotRequest {
+  string job_id = 1;
+}
+
+message GetJobSnapshotResponse {
+  string job_id = 1;
+  string title = 2;
+  string company_id = 3;
+  string company_name = 4;
+  string location = 5;
+  string employment_type = 6;
+  string experience_level = 7;
+  repeated string required_skills = 8;
+  string snapshot_at = 9;      // ISO 8601 — when this snapshot was taken
+}

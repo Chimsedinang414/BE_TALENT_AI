@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://searchjob.platform/events/payment-events.schema.json",
+  "title": "Payment Events",
+  "description": "Event schemas for Payment Service domain events",
+  "definitions": {
+    "payment.completed": {
+      "allOf": [
+        { "$ref": "base-event.schema.json" },
+        {
+          "properties": {
+            "event_type": { "const": "payment.completed" },
+            "payload": {
+              "type": "object",
+              "required": ["transaction_id", "subscription_id", "company_id", "plan_type", "amount"],
+              "properties": {
+                "transaction_id": { "type": "string", "format": "uuid" },
+                "subscription_id": { "type": "string", "format": "uuid" },
+                "company_id": { "type": "string", "format": "uuid" },
+                "plan_type": {
+                  "type": "string",
+                  "enum": ["basic", "professional", "enterprise"]
+                },
+                "amount": { "type": "number", "minimum": 0 },
+                "currency": { "type": "string", "default": "VND" },
+                "valid_from": { "type": "string", "format": "date-time" },
+                "valid_until": { "type": "string", "format": "date-time" },
+                "features": {
+                  "type": "object",
+                  "properties": {
+                    "max_featured_posts": { "type": "integer" },
+                    "max_active_posts": { "type": "integer" },
+                    "ai_matching_enabled": { "type": "boolean" },
+                    "priority_support": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "payment.failed": {
+      "allOf": [
+        { "$ref": "base-event.schema.json" },
+        {
+          "properties": {
+            "event_type": { "const": "payment.failed" },
+            "payload": {
+              "type": "object",
+              "required": ["transaction_id", "company_id", "error_code"],
+              "properties": {
+                "transaction_id": { "type": "string", "format": "uuid" },
+                "company_id": { "type": "string", "format": "uuid" },
+                "error_code": { "type": "string" },
+                "error_message": { "type": "string" },
+                "retry_count": { "type": "integer" }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

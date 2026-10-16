@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://searchjob.platform/events/application-events.schema.json",
+  "title": "Application Events",
+  "description": "Event schemas for Application Service domain events",
+  "definitions": {
+    "application.created": {
+      "allOf": [
+        { "$ref": "base-event.schema.json" },
+        {
+          "properties": {
+            "event_type": { "const": "application.created" },
+            "payload": {
+              "type": "object",
+              "required": ["application_id", "job_id", "applicant_id", "status"],
+              "properties": {
+                "application_id": { "type": "string", "format": "uuid" },
+                "job_id": { "type": "string", "format": "uuid" },
+                "applicant_id": { "type": "string", "format": "uuid" },
+                "company_id": { "type": "string", "format": "uuid" },
+                "resume_snapshot_url": { "type": "string", "format": "uri" },
+                "cover_letter": { "type": "string" },
+                "status": { "const": "submitted" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "application.status_changed": {
+      "allOf": [
+        { "$ref": "base-event.schema.json" },
+        {
+          "properties": {
+            "event_type": { "const": "application.status_changed" },
+            "payload": {
+              "type": "object",
+              "required": ["application_id", "job_id", "applicant_id", "previous_status", "new_status"],
+              "properties": {
+                "application_id": { "type": "string", "format": "uuid" },
+                "job_id": { "type": "string", "format": "uuid" },
+                "applicant_id": { "type": "string", "format": "uuid" },
+                "company_id": { "type": "string", "format": "uuid" },
+                "previous_status": {
+                  "type": "string",
+                  "enum": ["submitted", "reviewing", "shortlisted", "interview_scheduled", "offered", "rejected", "withdrawn", "hired"]
+                },
+                "new_status": {
+                  "type": "string",
+                  "enum": ["submitted", "reviewing", "shortlisted", "interview_scheduled", "offered", "rejected", "withdrawn", "hired"]
+                },
+                "changed_by": { "type": "string", "format": "uuid" },
+                "note": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "application.withdrawn": {
+      "allOf": [
+        { "$ref": "base-event.schema.json" },
+        {
+          "properties": {
+            "event_type": { "const": "application.withdrawn" },
+            "payload": {
+              "type": "object",
+              "required": ["application_id", "job_id", "applicant_id"],
+              "properties": {
+                "application_id": { "type": "string", "format": "uuid" },
+                "job_id": { "type": "string", "format": "uuid" },
+                "applicant_id": { "type": "string", "format": "uuid" },
+                "reason": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

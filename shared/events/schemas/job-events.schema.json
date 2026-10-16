@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://searchjob.platform/events/job-events.schema.json",
+  "title": "Job Events",
+  "description": "Event schemas for Job Posting Service domain events",
+  "definitions": {
+    "job.created": {
+      "allOf": [
+        { "$ref": "base-event.schema.json" },
+        {
+          "properties": {
+            "event_type": { "const": "job.created" },
+            "payload": {
+              "type": "object",
+              "required": ["job_id", "company_id", "title", "status"],
+              "properties": {
+                "job_id": { "type": "string", "format": "uuid" },
+                "company_id": { "type": "string", "format": "uuid" },
+                "title": { "type": "string", "maxLength": 200 },
+                "description": { "type": "string" },
+                "location": { "type": "string" },
+                "salary_min": { "type": "number" },
+                "salary_max": { "type": "number" },
+                "currency": { "type": "string", "default": "VND" },
+                "categories": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "required_skills": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "experience_level": {
+                  "type": "string",
+                  "enum": ["intern", "junior", "mid", "senior", "lead", "manager"]
+                },
+                "employment_type": {
+                  "type": "string",
+                  "enum": ["full_time", "part_time", "contract", "freelance", "internship"]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["draft", "active", "paused", "closed", "expired"]
+                },
+                "expires_at": { "type": "string", "format": "date-time" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "job.updated": {
+      "allOf": [
+        { "$ref": "base-event.schema.json" },
+        {
+          "properties": {
+            "event_type": { "const": "job.updated" },
+            "payload": {
+              "type": "object",
+              "required": ["job_id", "changed_fields"],
+              "properties": {
+                "job_id": { "type": "string", "format": "uuid" },
+                "changed_fields": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "description": "List of fields that were updated"
+                },
+                "snapshot": {
+                  "type": "object",
+                  "description": "Full snapshot of the updated job post"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "job.closed": {
+      "allOf": [
+        { "$ref": "base-event.schema.json" },
+        {
+          "properties": {
+            "event_type": { "const": "job.closed" },
+            "payload": {
+              "type": "object",
+              "required": ["job_id", "reason"],
+              "properties": {
+                "job_id": { "type": "string", "format": "uuid" },
+                "reason": {
+                  "type": "string",
+                  "enum": ["filled", "expired", "cancelled", "company_inactive"]
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

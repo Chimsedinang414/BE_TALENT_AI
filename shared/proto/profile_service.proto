@@ -1,0 +1,35 @@
+// ============================================
+// Profile Service — gRPC Service Definition
+// ============================================
+// Used by Application Service to get profile snapshots
+// when creating job applications.
+
+syntax = "proto3";
+
+package searchjob.profile.v1;
+
+option java_package = "com.searchjob.profile.grpc";
+option go_package = "github.com/searchjob/proto/profile/v1";
+
+// ProfileService provides internal operations for profile data retrieval.
+// This service is NOT exposed via API Gateway — internal use only.
+service ProfileService {
+  // Retrieves a lightweight profile snapshot for application purposes.
+  rpc GetProfileSnapshot(GetProfileSnapshotRequest) returns (GetProfileSnapshotResponse);
+}
+
+message GetProfileSnapshotRequest {
+  string user_id = 1;
+}
+
+message GetProfileSnapshotResponse {
+  string user_id = 1;
+  string full_name = 2;
+  string email = 3;
+  string phone = 4;
+  string headline = 5;
+  repeated string skills = 6;
+  int32 experience_years = 7;
+  string latest_resume_url = 8;
+  string snapshot_at = 9; // ISO 8601
+}
