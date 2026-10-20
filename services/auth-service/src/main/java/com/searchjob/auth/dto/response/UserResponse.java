@@ -1,0 +1,91 @@
+package com.searchjob.auth.dto.response;
+
+import com.searchjob.auth.entity.UserStatus;
+
+import java.time.Instant;
+import java.util.Set;
+import java.util.UUID;
+
+public class UserResponse {
+    private UUID id;
+    private String email;
+    private String displayName;
+    private String avatarUrl;
+    private UserStatus status;
+    private boolean emailVerified;
+    private Set<String> roles;
+    private Set<String> permissions;
+    private Instant createdAt;
+
+    public UserResponse() {}
+
+    public UserResponse(UUID id, String email, String displayName, String avatarUrl, UserStatus status,
+                        boolean emailVerified, Set<String> roles, Set<String> permissions, Instant createdAt) {
+        this.id = id;
+        this.email = email;
+        this.displayName = displayName;
+        this.avatarUrl = avatarUrl;
+        this.status = status;
+        this.emailVerified = emailVerified;
+        this.roles = roles;
+        this.permissions = permissions;
+        this.createdAt = createdAt;
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    public static class Builder {
+        private UUID id;
+        private String email;
+        private String displayName;
+        private String avatarUrl;
+        private UserStatus status;
+        private boolean emailVerified;
+        private Set<String> roles;
+        private Set<String> permissions;
+        private Instant createdAt;
+
+        public Builder id(UUID id) { this.id = id; return this; }
+        public Builder email(String email) { this.email = email; return this; }
+        public Builder displayName(String displayName) { this.displayName = displayName; return this; }
+        public Builder avatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; return this; }
+        public Builder status(UserStatus status) { this.status = status; return this; }
+        public Builder emailVerified(boolean emailVerified) { this.emailVerified = emailVerified; return this; }
+        public Builder roles(Set<String> roles) { this.roles = roles; return this; }
+        public Builder permissions(Set<String> permissions) { this.permissions = permissions; return this; }
+        public Builder createdAt(Instant createdAt) { this.createdAt = createdAt; return this; }
+
+        public UserResponse build() {
+            return new UserResponse(id, email, displayName, avatarUrl, status, emailVerified, roles, permissions, createdAt);
+        }
+    }
+
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public String getDisplayName() { return displayName; }
+    public void setDisplayName(String displayName) { this.displayName = displayName; }
+
+    public String getAvatarUrl() { return avatarUrl; }
+    public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
+
+    public UserStatus getStatus() { return status; }
+    public void setStatus(UserStatus status) { this.status = status; }
+
+    public boolean isEmailVerified() { return emailVerified; }
+    public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
+
+    public Set<String> getRoles() { return roles; }
+    public void setRoles(Set<String> roles) { this.roles = roles; }
+
+    public Set<String> getPermissions() { return permissions; }
+    public void setPermissions(Set<String> permissions) { this.permissions = permissions; }
+
+    public Instant getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+}

@@ -11,7 +11,7 @@
 -- 1. Auth Service
 -- ================================================
 CREATE DATABASE searchjob_auth;
-CREATE USER svc_auth WITH PASSWORD 'auth_dev_password';
+CREATE USER svc_auth WITH PASSWORD '<CHANGE_ME>';
 GRANT CONNECT ON DATABASE searchjob_auth TO svc_auth;
 
 \c searchjob_auth
@@ -48,7 +48,7 @@ CREATE INDEX idx_outbox_unpublished ON auth.outbox (created_at)
 \c postgres
 
 CREATE DATABASE searchjob_company;
-CREATE USER svc_company WITH PASSWORD 'company_dev_password';
+CREATE USER svc_company WITH PASSWORD '<CHANGE_ME>';
 GRANT CONNECT ON DATABASE searchjob_company TO svc_company;
 
 \c searchjob_company
@@ -84,7 +84,7 @@ CREATE INDEX idx_outbox_unpublished ON company.outbox (created_at)
 \c postgres
 
 CREATE DATABASE searchjob_jobs;
-CREATE USER svc_jobs WITH PASSWORD 'jobs_dev_password';
+CREATE USER svc_jobs WITH PASSWORD '<CHANGE_ME>';
 GRANT CONNECT ON DATABASE searchjob_jobs TO svc_jobs;
 
 \c searchjob_jobs
@@ -120,7 +120,7 @@ CREATE INDEX idx_outbox_unpublished ON jobs.outbox (created_at)
 \c postgres
 
 CREATE DATABASE searchjob_applications;
-CREATE USER svc_application WITH PASSWORD 'application_dev_password';
+CREATE USER svc_application WITH PASSWORD '<CHANGE_ME>';
 GRANT CONNECT ON DATABASE searchjob_applications TO svc_application;
 
 \c searchjob_applications
@@ -156,7 +156,7 @@ CREATE INDEX idx_outbox_unpublished ON application.outbox (created_at)
 \c postgres
 
 CREATE DATABASE searchjob_payments;
-CREATE USER svc_payment WITH PASSWORD 'payment_dev_password';
+CREATE USER svc_payment WITH PASSWORD '<CHANGE_ME>';
 GRANT CONNECT ON DATABASE searchjob_payments TO svc_payment;
 
 \c searchjob_payments

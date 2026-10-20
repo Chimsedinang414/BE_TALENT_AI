@@ -11,7 +11,7 @@ db = db.getSiblingDB('searchjob_profiles');
 
 db.createUser({
   user: 'svc_profile',
-  pwd: 'profile_dev_password',
+  pwd: '<CHANGE_ME>',
   roles: [
     { role: 'readWrite', db: 'searchjob_profiles' }
   ]
@@ -70,7 +70,7 @@ db = db.getSiblingDB('searchjob_notifications');
 
 db.createUser({
   user: 'svc_notification',
-  pwd: 'notification_dev_password',
+  pwd: '<CHANGE_ME>',
   roles: [
     { role: 'readWrite', db: 'searchjob_notifications' }
   ]

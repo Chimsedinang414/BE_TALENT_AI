@@ -37,28 +37,27 @@
 #     CMD wget --no-verbose --tries=1 --spider http://localhost:3001/health || exit 1
 # CMD ["node", "dist/main.js"]
 
-# ---- Example: Java/Spring Boot ----
+# ---- Example: Java / Spring Boot 3.5.16 (Maven) ----
 
-# Stage 1: Build
-# FROM eclipse-temurin:21-jdk-alpine AS builder
+# Stage 1: Build với Maven & Java 21
+# FROM maven:3.9-eclipse-temurin-21-alpine AS builder
 # WORKDIR /app
-# COPY gradle/ gradle/
-# COPY gradlew build.gradle.kts settings.gradle.kts ./
-# RUN ./gradlew dependencies --no-daemon
+# COPY pom.xml ./
+# RUN mvn dependency:go-offline -B
 # COPY src/ src/
-# RUN ./gradlew bootJar --no-daemon -x test
+# RUN mvn clean package -DskipTests -B
 
-# Stage 2: Production
+# Stage 2: Production JRE runtime
 # FROM eclipse-temurin:21-jre-alpine AS production
 # RUN addgroup -g 1001 -S appgroup && \
 #     adduser -S appuser -u 1001 -G appgroup
 # WORKDIR /app
-# COPY --from=builder --chown=appuser:appgroup /app/build/libs/*.jar app.jar
+# COPY --from=builder --chown=appuser:appgroup /app/target/*.jar app.jar
 # USER appuser
 # EXPOSE 3001
 # HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
 #     CMD wget --no-verbose --tries=1 --spider http://localhost:3001/actuator/health || exit 1
-# ENTRYPOINT ["java", "-jar", "app.jar"]
+# ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
 
 # ---- Example: Python/FastAPI ----
 
