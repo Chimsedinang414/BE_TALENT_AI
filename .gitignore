@@ -1,7 +1,3 @@
-# ============================================
-# Search Job Platform — .gitignore
-# ============================================
-
 # ---- Environment & Secrets ----
 .env
 .env.local

@@ -1,0 +1,50 @@
+server:
+  port: ${PORT:3001}
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:searchjob_auth}?currentSchema=${DB_SCHEMA:auth}
+    username: ${DB_USER:svc_auth}
+    password: ${DB_PASSWORD:auth_dev_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 15
+      minimum-idle: 5
+      connection-timeout: 20000
+      idle-timeout: 300000
+      max-lifetime: 1200000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: ${DB_SCHEMA:auth}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+jwt:
+  # Secret key (Base64-encoded or raw 256-bit+ string)
+  secret: ${JWT_SECRET:dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==}
+  # 15 minutes = 900,000 ms
+  access-token-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
+  # 7 days = 604,800,000 ms
+  refresh-token-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+
+logging:
+  level:
+    root: INFO
+    com.searchjob.auth: DEBUG
+    org.springframework.security: WARN
