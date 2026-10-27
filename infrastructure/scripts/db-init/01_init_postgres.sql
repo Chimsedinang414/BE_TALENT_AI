@@ -11,7 +11,7 @@
 -- 1. Auth Service
 -- ================================================
 CREATE DATABASE searchjob_auth;
-CREATE USER svc_auth WITH PASSWORD '<CHANGE_ME>';
+CREATE USER svc_auth WITH PASSWORD 'auth_dev_password';
 GRANT CONNECT ON DATABASE searchjob_auth TO svc_auth;
 
 \c searchjob_auth
