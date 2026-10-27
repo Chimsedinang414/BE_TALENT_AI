@@ -1,0 +1,312 @@
+{
+  "info": {
+    "name": "TalentAI - Auth Service",
+    "_postman_id": "talentai-auth-service-v1",
+    "description": "Collection test đầy đủ cho auth-service (port 3001). Base URL: http://localhost:3001",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "BASE_URL", "value": "http://localhost:3001", "type": "string" },
+    { "key": "ACCESS_TOKEN", "value": "", "type": "string" },
+    { "key": "REFRESH_TOKEN", "value": "", "type": "string" },
+    { "key": "RESET_TOKEN", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Register (Đăng ký)",
+      "item": [
+        {
+          "name": "Register - Candidate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  pm.collectionVariables.set('ACCESS_TOKEN', json.data.tokens.accessToken);",
+                  "  pm.collectionVariables.set('REFRESH_TOKEN', json.data.tokens.refreshToken);",
+                  "  console.log('Tokens saved!');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"candidate@example.com\",\n  \"password\": \"Test1234!\",\n  \"displayName\": \"Nguyen Van A\",\n  \"role\": \"CANDIDATE\"\n}"
+            },
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/register", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "register"] }
+          }
+        },
+        {
+          "name": "Register - Recruiter",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"recruiter@company.com\",\n  \"password\": \"Test1234!\",\n  \"displayName\": \"HR Manager\",\n  \"role\": \"RECRUITER\"\n}"
+            },
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/register", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "register"] }
+          }
+        },
+        {
+          "name": "Register - FAIL: Email đã tồn tại (409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"candidate@example.com\",\n  \"password\": \"Test1234!\",\n  \"displayName\": \"Nguyen Van A\",\n  \"role\": \"CANDIDATE\"\n}"
+            },
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/register", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "register"] }
+          }
+        },
+        {
+          "name": "Register - FAIL: Validation (password yếu)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"weak\",\n  \"displayName\": \"Test User\"\n}"
+            },
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/register", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "register"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Login (Đăng nhập)",
+      "item": [
+        {
+          "name": "Login - Success",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.collectionVariables.set('ACCESS_TOKEN', json.data.tokens.accessToken);",
+                  "  pm.collectionVariables.set('REFRESH_TOKEN', json.data.tokens.refreshToken);",
+                  "  console.log('Access Token:', json.data.tokens.accessToken);",
+                  "  console.log('Refresh Token:', json.data.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"candidate@example.com\",\n  \"password\": \"Test1234!\"\n}"
+            },
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/login", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Login - FAIL: Sai mật khẩu (401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"candidate@example.com\",\n  \"password\": \"WrongPassword1\"\n}"
+            },
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/login", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "login"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Token Management",
+      "item": [
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.collectionVariables.set('ACCESS_TOKEN', json.data.tokens.accessToken);",
+                  "  pm.collectionVariables.set('REFRESH_TOKEN', json.data.tokens.refreshToken);",
+                  "  console.log('Tokens refreshed!');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{REFRESH_TOKEN}}\"\n}"
+            },
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/refresh", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "refresh"] }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{REFRESH_TOKEN}}\"\n}"
+            },
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/logout", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "logout"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Profile (Cần Bearer Token)",
+      "item": [
+        {
+          "name": "Get My Profile (/me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }
+            ],
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/me", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "me"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Password Management",
+      "item": [
+        {
+          "name": "Change Password (cần login)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Test1234!\",\n  \"newPassword\": \"NewPass5678!\",\n  \"confirmPassword\": \"NewPass5678!\"\n}"
+            },
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/change-password", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "change-password"] }
+          }
+        },
+        {
+          "name": "Forgot Password (lấy resetToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.resetToken) {",
+                  "    pm.collectionVariables.set('RESET_TOKEN', json.resetToken);",
+                  "    console.log('Reset Token saved:', json.resetToken);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"candidate@example.com\"\n}"
+            },
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/forgot-password", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "forgot-password"] }
+          }
+        },
+        {
+          "name": "Reset Password (dùng resetToken từ bước trên)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{RESET_TOKEN}}\",\n  \"newPassword\": \"ResetPass99!\",\n  \"confirmPassword\": \"ResetPass99!\"\n}"
+            },
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/reset-password", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "reset-password"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. RBAC - Role & Permission Test",
+      "item": [
+        {
+          "name": "Check Permission",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"<paste-user-uuid-here>\",\n  \"resource\": \"job_post\",\n  \"action\": \"create\"\n}"
+            },
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/check-permission", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "check-permission"] }
+          }
+        },
+        {
+          "name": "Candidate Dashboard (role: CANDIDATE)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/candidate-dashboard", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "candidate-dashboard"] }
+          }
+        },
+        {
+          "name": "Recruiter Dashboard (role: RECRUITER)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/recruiter-dashboard", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "recruiter-dashboard"] }
+          }
+        },
+        {
+          "name": "Admin Dashboard (role: ADMIN only)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/admin-dashboard", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "admin-dashboard"] }
+          }
+        },
+        {
+          "name": "Create Job Test (permission: job_post:create)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": { "raw": "{{BASE_URL}}/api/v1/auth/create-job-test", "host": ["{{BASE_URL}}"], "path": ["api", "v1", "auth", "create-job-test"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Health Check",
+      "item": [
+        {
+          "name": "Actuator Health",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{BASE_URL}}/actuator/health", "host": ["{{BASE_URL}}"], "path": ["actuator", "health"] }
+          }
+        }
+      ]
+    }
+  ]
+}
