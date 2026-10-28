@@ -132,14 +132,14 @@ class ProfileServiceTest {
 
         assertEquals("MALE", result.gender);
         assertEquals(dob, result.dob);
-        assertEquals("123 Cau Giay", result.address);
+        assertEquals("123 Đà Nẵng", result.address);
         assertEquals("Tech Lead", result.desiredJobTitle);
         assertEquals(30000000L, result.minDesiredSalary);
         assertEquals(50000000L, result.maxDesiredSalary);
         assertEquals("VND", result.currency);
         assertEquals("Hanoi Hybrid", result.desiredLocation);
         assertEquals(6, result.yearsOfExperience);
-        assertEquals("ACTIVELY_LOOKING", result.jobSearchStatus);
+        assertEquals("ACTIVELY_LOOKING", result.jobSearchStatus); 
         assertTrue(result.privacy.isSearchable);
     }
 

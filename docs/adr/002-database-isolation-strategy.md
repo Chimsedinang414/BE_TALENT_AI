@@ -30,6 +30,7 @@ Chọn **Database-per-Service + DB User/Role riêng cho mỗi service**:
 4. REVOKE CONNECT FROM PUBLIC trên tất cả databases
 5. Không service nào có quyền SUPERUSER, CREATE DATABASE, CREATE ROLE
 6. MongoDB tương tự: user riêng cho mỗi database
+7. Mọi thay đổi schema phải được version hóa và commit cùng service; PostgreSQL dùng Flyway, MongoDB dùng script migration có version.
 
 ## Consequences
 
@@ -43,7 +44,16 @@ Chọn **Database-per-Service + DB User/Role riêng cho mỗi service**:
 - Cần quản lý nhiều credentials (giải quyết bằng Secret Manager)
 - Cross-service queries không thể, phải qua API hoặc event
 - DB migration scripts phải chạy với đúng user context
+- Môi trường local dùng service credentials để chạy Flyway trên schema của chính service; production nên cấp quyền migration riêng nếu cần tách quyền DDL khỏi runtime.
 
 ## References
 - infrastructure/scripts/db-init/01_init_postgres.sql
-- infrastructure/scripts/db-init/02_init_mongodb.js
+- infrastructure/scripts/db-init/V001__initial_mongodb_schema.js
+
+## Local development
+
+- Mỗi developer chạy `docker compose -f docker-compose.infra.yml up -d` để tạo DB local riêng trên máy mình.
+- PostgreSQL roles, databases và schema ban đầu được tạo khi volume mới khởi tạo. Flyway áp dụng migration của auth-service khi service khởi động.
+- MongoDB bootstrap (users, collections, validators, indexes) chạy khi volume MongoDB được tạo lần đầu; migration có ledger có thể chạy lại an toàn sau khi pull code bằng lệnh trong README.
+- Khi có migration mới, commit file migration cùng code service. Không chia sẻ hoặc commit database volume/dump.
+- Nếu `.env` thay đổi password sau khi volume đã được tạo, cần cập nhật credentials trong DB hiện tại hoặc tạo lại volume local; việc tạo lại xóa toàn bộ dữ liệu local.

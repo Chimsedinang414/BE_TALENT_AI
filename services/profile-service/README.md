@@ -21,4 +21,6 @@ Successful reads and updates return `{ "success": true, "data": ... }`. Deletes 
 
 ## Configuration
 
-Configure `PROFILE_DB_HOST`, `PROFILE_DB_PORT`, `PROFILE_DB_NAME`, `PROFILE_DB_USER`, and `PROFILE_DB_PASSWORD`; `JWT_SECRET` must match auth-service. CV storage uses `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `S3_BUCKET_RESUMES`. The local infrastructure defaults target MinIO. Database and storage credentials must be set for the running environment.
+For local development, copy `.env.example` to `.env` at the repository root and start the local infrastructure with `docker compose -f docker-compose.infra.yml up -d`. Each developer gets their own local database volume; the MongoDB bootstrap creates this service's database and restricted user on first initialization.
+
+Configure `PROFILE_DB_HOST`, `PROFILE_DB_PORT`, `PROFILE_DB_NAME`, `PROFILE_DB_USER`, and `PROFILE_DB_PASSWORD`; `JWT_SECRET` must match auth-service. CV storage uses `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `S3_BUCKET_RESUMES`. The local infrastructure defaults target MinIO. Version MongoDB schema changes under `infrastructure/scripts/db-init/` and apply them using the migration command in the root README. Never commit local database data or credentials.

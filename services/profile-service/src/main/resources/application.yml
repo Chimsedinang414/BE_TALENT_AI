@@ -13,7 +13,7 @@ spring:
       port: ${PROFILE_DB_PORT:27017}
       database: ${PROFILE_DB_NAME:searchjob_profiles}
       username: ${PROFILE_DB_USER:svc_profile}
-      password: ${PROFILE_DB_PASSWORD:<CHANGE_ME>}
+      password: ${PROFILE_DB_PASSWORD}
       authentication-database: ${PROFILE_DB_NAME:searchjob_profiles}
 management:
   endpoints:
@@ -25,11 +25,11 @@ management:
       probes:
         enabled: true
 jwt:
-  secret: ${JWT_SECRET:dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==}
+  secret: ${JWT_SECRET}
 storage:
   endpoint: ${S3_ENDPOINT:http://localhost:9000}
-  access-key: ${S3_ACCESS_KEY:minio}
-  secret-key: ${S3_SECRET_KEY:minio123}
+  access-key: ${S3_ACCESS_KEY}
+  secret-key: ${S3_SECRET_KEY}
   resume-bucket: ${S3_BUCKET_RESUMES:searchjob-resumes}
 logging:
   level:
@@ -43,4 +43,3 @@ springdoc:
     tags-sorter: alpha
     operations-sorter: method
     display-request-duration: true
-
