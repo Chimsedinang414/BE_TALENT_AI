@@ -75,6 +75,8 @@ class ResumeServiceTest {
 
         assertEquals("user-1", result.userId);
         assertEquals("my_resume.pdf", result.fileName);
+        assertEquals("my resume", result.cvTitle);
+        assertEquals("PENDING", result.parsingStatus);
         assertEquals(1, result.version);
         assertTrue(result.isDefault);
         assertEquals(pdf.length, result.sizeBytes);
