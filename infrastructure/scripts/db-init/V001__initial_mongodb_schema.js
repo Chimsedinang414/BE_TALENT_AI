@@ -6,19 +6,42 @@
 //
 // IMPORTANT: In production, use a secret manager for passwords.
 
+const migrationName = 'V001__initial_mongodb_schema';
+const migrationLedger = db.getSiblingDB('searchjob_migrations').getCollection('schema_migrations');
+
+if (!process.env.PROFILE_DB_PASSWORD || !process.env.NTF_DB_PASSWORD) {
+  throw new Error('PROFILE_DB_PASSWORD and NTF_DB_PASSWORD must be set for MongoDB initialization');
+}
+
+function ensureCollection(database, name, options) {
+  const exists = database.getCollectionInfos({ name }).length > 0;
+  if (!exists) {
+    database.createCollection(name, options || {});
+  } else if (options && options.validator) {
+    database.runCommand({ collMod: name, validator: options.validator });
+  }
+}
+
+if (migrationLedger.findOne({ _id: migrationName })) {
+  print(`MongoDB migration ${migrationName} already applied`);
+  quit(0);
+}
+
 // ---- Profile Service ----
 db = db.getSiblingDB('searchjob_profiles');
 
-db.createUser({
-  user: 'svc_profile',
-  pwd: '<CHANGE_ME>',
-  roles: [
-    { role: 'readWrite', db: 'searchjob_profiles' }
-  ]
-});
+if (!db.getUser('svc_profile')) {
+  db.createUser({
+    user: 'svc_profile',
+    pwd: process.env.PROFILE_DB_PASSWORD,
+    roles: [
+      { role: 'readWrite', db: 'searchjob_profiles' }
+    ]
+  });
+}
 
 // Create initial collections with validators
-db.createCollection('profiles', {
+ensureCollection(db, 'profiles', {
   validator: {
     $jsonSchema: {
       bsonType: 'object',
@@ -50,33 +73,35 @@ db.profiles.createIndex({ user_id: 1 }, { unique: true });
 db.profiles.createIndex({ 'skills': 1 });
 db.profiles.createIndex({ 'privacy.is_searchable': 1 });
 
-db.createCollection('resumes');
+ensureCollection(db, 'resumes');
 db.resumes.createIndex({ user_id: 1 });
 
-db.createCollection('educations');
+ensureCollection(db, 'educations');
 db.educations.createIndex({ user_id: 1 });
 
-db.createCollection('experiences');
+ensureCollection(db, 'experiences');
 db.experiences.createIndex({ user_id: 1 });
 
 // Outbox for reliable event publishing
-db.createCollection('outbox');
+ensureCollection(db, 'outbox');
 db.outbox.createIndex({ published_at: 1 }, { partialFilterExpression: { published_at: null } });
 
-print('✅ searchjob_profiles initialized');
+print(' searchjob_profiles initialized');
 
 // ---- Notification Service ----
 db = db.getSiblingDB('searchjob_notifications');
 
-db.createUser({
-  user: 'svc_notification',
-  pwd: '<CHANGE_ME>',
-  roles: [
-    { role: 'readWrite', db: 'searchjob_notifications' }
-  ]
-});
+if (!db.getUser('svc_notification')) {
+  db.createUser({
+    user: 'svc_notification',
+    pwd: process.env.NTF_DB_PASSWORD,
+    roles: [
+      { role: 'readWrite', db: 'searchjob_notifications' }
+    ]
+  });
+}
 
-db.createCollection('notifications', {
+ensureCollection(db, 'notifications', {
   validator: {
     $jsonSchema: {
       bsonType: 'object',
@@ -101,7 +126,8 @@ db.createCollection('notifications', {
 db.notifications.createIndex({ recipient_id: 1, created_at: -1 });
 db.notifications.createIndex({ status: 1 }, { partialFilterExpression: { status: 'pending' } });
 
-db.createCollection('notification_templates');
+ensureCollection(db, 'notification_templates');
 db.notification_templates.createIndex({ type: 1, channel: 1 }, { unique: true });
 
-print('✅ searchjob_notifications initialized');
+print(' searchjob_notifications initialized');
+migrationLedger.insertOne({ _id: migrationName, appliedAt: new Date() });
