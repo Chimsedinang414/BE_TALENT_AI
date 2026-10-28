@@ -1,0 +1,67 @@
+package com.searchjob.company.controller;
+
+import com.searchjob.company.dto.request.CompanyUpsertRequest;
+import com.searchjob.company.dto.request.VerificationDecisionRequest;
+import com.searchjob.company.dto.response.*;
+import com.searchjob.company.service.CompanyService;
+import com.searchjob.company.entity.VerificationStatus;
+import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1")
+public class CompanyController {
+    private final CompanyService service;
+
+    public CompanyController(CompanyService service) {
+        this.service = service;
+    }
+
+    @GetMapping("/recruiter/company")
+    ApiResponse<CompanyResponse> getOwn(@AuthenticationPrincipal UUID userId) {
+        return ApiResponse.success(service.getOwn(userId));
+    }
+
+    @PutMapping("/recruiter/company")
+    ApiResponse<CompanyResponse> upsert(@AuthenticationPrincipal UUID userId,
+                                       @Valid @RequestBody CompanyUpsertRequest request) {
+        return ApiResponse.success(service.upsert(userId, request));
+    }
+
+    @GetMapping("/companies/{id}")
+    ApiResponse<CompanyResponse> getPublic(@PathVariable UUID id) {
+        return ApiResponse.success(service.getPublic(id));
+    }
+
+    @GetMapping("/industries")
+    ApiResponse<List<IndustryResponse>> industries() {
+        return ApiResponse.success(service.listIndustries());
+    }
+
+    @GetMapping("/locations")
+    ApiResponse<List<LocationResponse>> locations() {
+        return ApiResponse.success(service.listLocations());
+    }
+
+    @PostMapping("/recruiter/company/verification")
+    ApiResponse<CompanyResponse> submit(@AuthenticationPrincipal UUID userId) {
+        return ApiResponse.success(service.submitVerification(userId));
+    }
+
+    @PatchMapping("/admin/companies/{id}/verification")
+    ApiResponse<CompanyResponse> decide(@PathVariable UUID id,
+                                       @Valid @RequestBody VerificationDecisionRequest request) {
+        return ApiResponse.success(service.decideVerification(id, request.status()));
+    }
+
+    @GetMapping("/admin/companies")
+    ApiResponse<CompanyPageResponse> listForAdmin(
+            @RequestParam(required = false) VerificationStatus verificationStatus,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.success(service.listForAdmin(verificationStatus, page, size));
+    }
+}
