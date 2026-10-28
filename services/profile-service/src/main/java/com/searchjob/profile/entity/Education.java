@@ -16,4 +16,5 @@ public class Education {
     public String description;
     @Field("start_date") public Instant startDate;
     @Field("end_date") public Instant endDate;
+    @Field("is_studying") public boolean isStudying;
 }

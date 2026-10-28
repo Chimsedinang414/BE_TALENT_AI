@@ -34,15 +34,27 @@ public class ResumeService {
 
     public List<Resume> list(String userId) { return repository.findAllByUserIdOrderByCreatedAtDesc(userId); }
     public List<Resume> versions(String userId, String cvId) {
-        if (!repository.existsByUserIdAndCvId(userId, cvId)) throw notFound("CV not found");
-        return repository.findAllByUserIdAndCvIdOrderByVersionDesc(userId, cvId);
+        String targetCvId = cvId;
+        if (!repository.existsByUserIdAndCvId(userId, targetCvId)) {
+            targetCvId = repository.findByUserIdAndId(userId, cvId)
+                    .map(r -> r.cvId)
+                    .orElseThrow(() -> notFound("CV not found"));
+        }
+        return repository.findAllByUserIdAndCvIdOrderByVersionDesc(userId, targetCvId);
     }
     public Resume get(String userId, String id) { return owned(userId, id); }
 
     public Resume upload(String userId, MultipartFile file, String cvId) {
         validate(file);
         String name = safeName(file.getOriginalFilename());
-        String rootId = cvId == null ? UUID.randomUUID().toString() : cvId;
+        String rootId = cvId;
+        if (rootId == null) {
+            rootId = UUID.randomUUID().toString();
+        } else if (!repository.existsByUserIdAndCvId(userId, rootId)) {
+            rootId = repository.findByUserIdAndId(userId, rootId)
+                    .map(r -> r.cvId)
+                    .orElse(rootId);
+        }
         int version = repository.findTopByUserIdAndCvIdOrderByVersionDesc(userId, rootId)
                 .map(existing -> existing.version + 1).orElse(1);
         String id = UUID.randomUUID().toString();
@@ -55,10 +67,19 @@ public class ResumeService {
         } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to read uploaded file", ex);
         }
-        Resume resume = new Resume(); resume.id=id; resume.userId=userId; resume.cvId=rootId; resume.objectKey=objectKey;
-        resume.fileName=name; resume.contentType=contentType(name); resume.sizeBytes=file.getSize();
-        resume.version=version; resume.isDefault=repository.findAllByUserIdOrderByCreatedAtDesc(userId).isEmpty();
-        resume.createdAt=Instant.now();
+        Resume resume = new Resume();
+        resume.id = id;
+        resume.userId = userId;
+        resume.cvId = rootId;
+        resume.objectKey = objectKey;
+        resume.fileName = name;
+        resume.cvTitle = name.replaceFirst("[.][^.]+$", "").replace('_', ' ');
+        resume.contentType = contentType(name);
+        resume.sizeBytes = file.getSize();
+        resume.version = version;
+        resume.isDefault = repository.findAllByUserIdOrderByCreatedAtDesc(userId).isEmpty();
+        resume.parsingStatus = "PENDING";
+        resume.createdAt = Instant.now();
         if (resume.isDefault) repository.findAllByUserIdOrderByCreatedAtDesc(userId).forEach(existing -> {
             existing.isDefault=false; repository.save(existing);
         });

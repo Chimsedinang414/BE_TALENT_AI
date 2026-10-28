@@ -109,5 +109,49 @@ class ProfileServiceTest {
         assertEquals("user-1", result.userId);
         assertEquals("Example University", result.school);
         assertNotNull(result.id);
+        assertFalse(result.isStudying);
+    }
+
+    @Test
+    void updateProfileWithCareerPreferencesAndDemographics() {
+        Profile profile = new Profile();
+        profile.userId = "user-1";
+        profile.createdAt = Instant.parse("2025-01-01T00:00:00Z");
+        when(profiles.findByUserId("user-1")).thenReturn(Optional.of(profile));
+        when(profiles.save(any(Profile.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Instant dob = Instant.parse("1998-05-15T00:00:00Z");
+        ProfileUpdateRequest request = new ProfileUpdateRequest(
+                "Nguyen Van A", "a@example.com", "+84901234567", "Senior Dev", "Summary",
+                "Hanoi", "http://avatar", dob, "MALE", "123 Cau Giay",
+                "Tech Lead", 30000000L, 50000000L, "VND", "Hanoi Hybrid", 6, "ACTIVELY_LOOKING",
+                true, true, false
+        );
+
+        Profile result = service.updateProfile("user-1", mock(Claims.class), request);
+
+        assertEquals("MALE", result.gender);
+        assertEquals(dob, result.dob);
+        assertEquals("123 Cau Giay", result.address);
+        assertEquals("Tech Lead", result.desiredJobTitle);
+        assertEquals(30000000L, result.minDesiredSalary);
+        assertEquals(50000000L, result.maxDesiredSalary);
+        assertEquals("VND", result.currency);
+        assertEquals("Hanoi Hybrid", result.desiredLocation);
+        assertEquals(6, result.yearsOfExperience);
+        assertEquals("ACTIVELY_LOOKING", result.jobSearchStatus);
+        assertTrue(result.privacy.isSearchable);
+    }
+
+    @Test
+    void addEducationWithIsStudyingTrue() {
+        when(educations.save(any(Education.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Education result = service.addEducation("user-1",
+                new EducationRequest("HUST", "MSc", "CS", "Research", Instant.now(), null, true));
+
+        assertEquals("user-1", result.userId);
+        assertEquals("HUST", result.school);
+        assertTrue(result.isStudying);
     }
 }

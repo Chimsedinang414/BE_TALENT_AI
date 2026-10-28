@@ -14,9 +14,12 @@ public class Resume {
     @Field("cv_id") @Indexed public String cvId;
     @Field("object_key") public String objectKey;
     @Field("file_name") public String fileName;
+    @Field("cv_title") public String cvTitle;
     @Field("content_type") public String contentType;
     @Field("size_bytes") public long sizeBytes;
     public int version;
     @Field("is_default") public boolean isDefault;
+    @Field("parsing_status") public String parsingStatus = "PENDING";
+    @Field("parsed_at") public Instant parsedAt;
     @Field("created_at") public Instant createdAt;
 }

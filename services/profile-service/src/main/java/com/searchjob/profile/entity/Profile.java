@@ -20,6 +20,20 @@ public class Profile {
     public String summary;
     public String location;
     @Field("avatar_url") public String avatarUrl;
+
+    // Các trường thông tin bổ sung từ thiết kế ứng viên
+    public Instant dob;
+    public String gender;
+    public String address;
+
+    @Field("desired_job_title") public String desiredJobTitle;
+    @Field("min_desired_salary") public Long minDesiredSalary;
+    @Field("max_desired_salary") public Long maxDesiredSalary;
+    public String currency = "VND";
+    @Field("desired_location") public String desiredLocation;
+    @Field("years_of_experience") public Integer yearsOfExperience;
+    @Field("job_search_status") public String jobSearchStatus;
+
     public Privacy privacy = new Privacy();
     public List<String> skills = new ArrayList<>();
     @Field("created_at") public Instant createdAt;
@@ -30,5 +44,4 @@ public class Profile {
         @Field("show_email") public boolean showEmail;
         @Field("show_phone") public boolean showPhone;
     }
-
 }
