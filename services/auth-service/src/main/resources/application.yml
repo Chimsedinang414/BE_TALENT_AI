@@ -7,9 +7,9 @@ spring:
   application:
     name: auth-service
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:searchjob_auth}?currentSchema=${DB_SCHEMA:auth}
-    username: ${DB_USER:svc_auth}
-    password: ${DB_PASSWORD:auth_dev_password}
+    url: jdbc:postgresql://${AUTH_DB_HOST:localhost}:${AUTH_DB_PORT:5432}/${AUTH_DB_NAME:searchjob_auth}?currentSchema=${AUTH_DB_SCHEMA:auth}
+    username: ${AUTH_DB_USER:svc_auth}
+    password: ${AUTH_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 15
@@ -19,12 +19,17 @@ spring:
       max-lifetime: 1200000
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     show-sql: false
     properties:
       hibernate:
         format_sql: true
-        default_schema: ${DB_SCHEMA:auth}
+        default_schema: ${AUTH_DB_SCHEMA:auth}
+  flyway:
+    default-schema: ${AUTH_DB_SCHEMA:auth}
+    schemas: ${AUTH_DB_SCHEMA:auth}
+    baseline-on-migrate: true
+    baseline-version: 0
 
 management:
   endpoints:
@@ -37,7 +42,7 @@ management:
 
 jwt:
   # Secret key (Base64-encoded or raw 256-bit+ string)
-  secret: ${JWT_SECRET:dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==}
+  secret: ${JWT_SECRET}
   # 15 minutes = 900,000 ms
   access-token-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
   # 7 days = 604,800,000 ms
