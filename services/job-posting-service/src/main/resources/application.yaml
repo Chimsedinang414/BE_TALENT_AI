@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: job-posting-service
+
+  server:
+    port: 3004
+
+datasource:
+
+
+
+
+
