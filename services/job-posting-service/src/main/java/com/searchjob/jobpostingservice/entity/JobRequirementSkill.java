@@ -1,6 +1,7 @@
 package com.searchjob.jobpostingservice.entity;
 
 import jakarta.persistence.*;
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -8,18 +9,26 @@ import lombok.Setter;
 @Setter
 @Getter
 @Table(
-        name = "job_skills",
-        schema = "job_posting",
+        name = "job_requirement_skills",
+        schema = "jobs",
         uniqueConstraints = @UniqueConstraint(
                 columnNames = {"job_post_id", "skill_id"}
         ))
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class JobRequirementSkill {
-    @Id
-    @ManyToOne
+    @EmbeddedId
+    @EqualsAndHashCode.Include
+    private JobRequirementSkillId id = new JobRequirementSkillId();
+
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @MapsId("jobPostId")
+    @JoinColumn(name = "job_post_id")
     private JobPost jobPost;
 
-    @Id
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
+    @MapsId("skillId")
+    @JoinColumn(name = "skill_id")
     private Skill skill;
 
 
