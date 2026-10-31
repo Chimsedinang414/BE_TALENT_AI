@@ -4,6 +4,7 @@ public enum ExperienceLevel {
     INTERN,
     FRESHER,
     JUNIOR,
+    MIDDLE,
     SENIOR,
     EXPERT
 }

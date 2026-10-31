@@ -6,7 +6,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -14,7 +16,7 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@Table(name = "job_posts", schema = "job_posting")
+@Table(name = "job_posts", schema = "jobs")
 public class JobPost {
 
     @Id
@@ -26,59 +28,101 @@ public class JobPost {
     private UUID companyId;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "category_id", nullable = false)
+    @JoinColumn(name = "category_id")
     private JobCategory category;
 
+    @Column(length = 200)
     private String title;
 
+    @Column(columnDefinition = "text")
     private String description;
 
+    @Column(columnDefinition = "text")
     private String requirements;
 
+    @Column(columnDefinition = "text")
     private String benefits;
 
-    @OneToMany
-    private JobRequirementSkill skills;
+    @OneToMany(mappedBy = "jobPost", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<JobRequirementSkill> skills = new ArrayList<>();
 
-    private Integer salary;
+    private Long salaryMin;
 
-    private String salaryCurrency;
+    private Long salaryMax;
+
+    @Column(length = 3)
+    private String salaryCurrency = "VND";
 
     @Enumerated(EnumType.STRING)
     private JobType jobType;
 
-    private Boolean isSalaryNegotiable;// luong theo thỏa thuận
+    @Column(name = "is_salary_negotiable", nullable = false)
+    private Boolean isSalaryNegotiable = false;
+
+    @Column(length = 500)
+    private String location;
+
+    @Enumerated(EnumType.STRING)
+    private ExperienceLevel experienceLevel;
 
     @Enumerated(EnumType.STRING)
     private WorkMode workMode;
 
     private Integer headCount;
 
-    private LocalDateTime deadline;
+    private Instant deadline;
 
-    @Column(name = "post_status")
+    @Column(name = "post_status", nullable = false)
     @Enumerated(EnumType.STRING)
-    private PostStatus status;
+    private PostStatus status = PostStatus.DRAFT;
 
-    @Column(name = "view_count")
-    private Long viewCount;
+    @Column(name = "view_count", nullable = false)
+    private Long viewCount = 0L;
 
-    @Column(name = "application_count")
-    private Long applicationCount;
+    @Column(name = "application_count", nullable = false)
+    private Long applicationCount = 0L;
 
-    private LocalDateTime publishedAt;
+    private Instant publishedAt;
 
-    private LocalDateTime createdAt;
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
 
-    private LocalDateTime updatedAt;
+    @Column(nullable = false)
+    private Instant updatedAt;
 
+    @Column(name = "is_deleted", nullable = false)
     private boolean isDeleted;
 
-    private LocalDateTime deletedAt;
+    private Instant deletedAt;
 
+    private Instant closedAt;
 
+    @Column(length = 500)
+    private String closeReason;
 
+    @Column(nullable = false, updatable = false)
+    private UUID createdBy;
 
+    @Version
+    @Column(nullable = false)
+    private Long version;
 
+    @PrePersist
+    void onCreate() {
+        Instant now = Instant.now();
+        createdAt = now;
+        updatedAt = now;
+    }
 
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public void addSkill(Skill skill) {
+        JobRequirementSkill requirement = new JobRequirementSkill();
+        requirement.setJobPost(this);
+        requirement.setSkill(skill);
+        skills.add(requirement);
+    }
 }

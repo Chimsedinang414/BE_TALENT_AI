@@ -1,9 +1,9 @@
 package com.searchjob.jobpostingservice.entity;
 
 public enum PostStatus {
-    PENDING,
-    REJECTED,
     DRAFT,
-    PUBLISHED,
+    ACTIVE,
+    PAUSED,
+    CLOSED,
     EXPIRED
 }
