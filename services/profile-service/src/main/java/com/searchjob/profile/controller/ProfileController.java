@@ -20,9 +20,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -70,6 +72,35 @@ public class ProfileController {
         return data(service.updateProfile(principal.userId(), principal.claims(), request));
     }
 
+    @Tag(name = "Candidate Profile")
+    @Operation(
+            summary = "Tải lên ảnh đại diện ứng viên (Cloudinary)",
+            description = "Tải lên file ảnh (JPEG, PNG, WEBP, GIF tối đa 5MB) lưu trữ trực tiếp trên Cloudinary với định dạng và chất lượng tự động tối ưu hóa."
+    )
+    @ApiResponse(responseCode = "200", description = "Tải lên ảnh đại diện thành công")
+    @ApiResponse(responseCode = "400", description = "File không hợp lệ hoặc quá kích thước quy định", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực hoặc token không hợp lệ", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @PostMapping(path = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadAvatar(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @Parameter(description = "File ảnh đại diện (JPG, PNG, WEBP, GIF - tối đa 5MB)", required = true)
+            @RequestPart("file") MultipartFile file) {
+        return data(service.uploadAvatar(principal.userId(), principal.claims(), file));
+    }
+
+    @Tag(name = "Candidate Profile")
+    @Operation(
+            summary = "Xóa ảnh đại diện ứng viên",
+            description = "Xóa ảnh đại diện hiện tại khỏi Cloudinary và làm rỗng trường avatarUrl trong hồ sơ."
+    )
+    @ApiResponse(responseCode = "200", description = "Xóa ảnh đại diện thành công")
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @DeleteMapping("/avatar")
+    public Map<String, Object> deleteAvatar(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal) {
+        return data(service.deleteAvatar(principal.userId(), principal.claims()));
+    }
+
     // ==========================================
     // 2. Candidate Skills
     // ==========================================
@@ -84,7 +115,7 @@ public class ProfileController {
     @GetMapping("/skills")
     public Map<String, Object> getSkills(
             @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal) {
-        return data(Map.of("skills", service.getSkills(principal.userId(), principal.claims())));
+        return data(Map.of("skills", service.getOrCreate(principal.userId(), principal.claims()).skills));
     }
 
     @Tag(name = "Candidate Skills")
@@ -99,7 +130,7 @@ public class ProfileController {
     public Map<String, Object> setSkills(
             @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
             @Valid @RequestBody SkillsRequest request) {
-        return data(Map.of("skills", service.setSkills(principal.userId(), principal.claims(), request.skills()).skills));
+        return data(Map.of("skills", service.updateSkills(principal.userId(), principal.claims(), request.skills()).skills));
     }
 
     // ==========================================
