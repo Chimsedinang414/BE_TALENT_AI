@@ -32,7 +32,7 @@
                 },
                 "experience_level": {
                   "type": "string",
-                  "enum": ["intern", "junior", "mid", "senior", "lead", "manager"]
+                  "enum": ["intern","fresher", "junior", "middle", "senior", "expert"]
                 },
                 "employment_type": {
                   "type": "string",
