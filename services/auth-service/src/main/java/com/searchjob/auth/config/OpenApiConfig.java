@@ -5,7 +5,6 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
-import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,7 +36,10 @@ public class OpenApiConfig {
                 .description(
                     "Microservice quản lý xác thực và phân quyền (Authentication & Authorization) "
                     + "cho nền tảng TalentAI. Bao gồm đăng ký, đăng nhập, quản lý token JWT, "
-                    + "đổi/reset mật khẩu, đăng nhập mạng xã hội, và kiểm tra quyền RBAC."
+                    + "đổi/reset mật khẩu, đăng nhập mạng xã hội, và kiểm tra quyền RBAC. "
+                    + "Cách thử: register hoặc login → sao chép data.tokens.accessToken → Authorize "
+                    + "(dán riêng token, không thêm Bearer) → gọi /api/v1/auth/me. "
+                    + "Refresh/logout nhận refreshToken trong body. Các token ví dụ chỉ minh họa, cần thay bằng token thật."
                 )
                 .version("1.0.0")
                 .contact(new Contact()
@@ -62,9 +64,6 @@ public class OpenApiConfig {
                     .bearerFormat("JWT")
                     .description("Nhập Access Token nhận được từ API Login hoặc Register")
                 )
-            )
-            .addSecurityItem(new SecurityRequirement()
-                .addList(SECURITY_SCHEME_NAME)
             );
     }
 }

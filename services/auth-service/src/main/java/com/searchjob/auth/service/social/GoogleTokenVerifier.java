@@ -6,6 +6,7 @@ import com.searchjob.auth.exception.SocialAuthException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
@@ -22,9 +23,12 @@ public class GoogleTokenVerifier implements SocialTokenVerifier {
     private static final String GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo?id_token={token}";
 
     private final RestTemplate restTemplate;
+    private final String clientId;
 
-    public GoogleTokenVerifier(RestTemplate restTemplate) {
+    public GoogleTokenVerifier(RestTemplate restTemplate,
+                               @Value("${oauth.google.client-id:}") String clientId) {
         this.restTemplate = restTemplate;
+        this.clientId = clientId.trim();
     }
 
     @Override
@@ -36,6 +40,10 @@ public class GoogleTokenVerifier implements SocialTokenVerifier {
     public SocialUserProfile verify(String token) {
         if (token == null || token.isBlank()) {
             throw new SocialAuthException("Google ID token cannot be empty");
+        }
+        if (clientId.isBlank()) {
+            throw new SocialAuthException("Google login is not configured",
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE);
         }
 
         try {
@@ -51,6 +59,9 @@ public class GoogleTokenVerifier implements SocialTokenVerifier {
             Map<String, Object> body = response.getBody();
             if (body == null || !body.containsKey("sub")) {
                 throw new SocialAuthException("Invalid token response from Google");
+            }
+            if (!clientId.equals(body.get("aud"))) {
+                throw new SocialAuthException("Google token was not issued for this application");
             }
 
             String providerUserId = (String) body.get("sub");
@@ -74,10 +85,10 @@ public class GoogleTokenVerifier implements SocialTokenVerifier {
                 .build();
 
         } catch (HttpStatusCodeException ex) {
-            log.warn("[GoogleOAuth] Verification failed with status {}: {}", ex.getStatusCode(), ex.getResponseBodyAsString());
+            log.warn("[GoogleOAuth] Verification failed with status {}", ex.getStatusCode());
             throw new SocialAuthException("Google token verification failed: " + ex.getStatusText());
         } catch (RestClientException ex) {
-            log.error("[GoogleOAuth] Error communicating with Google tokeninfo endpoint", ex);
+            log.error("[GoogleOAuth] Error communicating with Google tokeninfo endpoint");
             throw new SocialAuthException("Could not connect to Google authentication service");
         }
     }

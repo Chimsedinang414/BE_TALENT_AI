@@ -1,5 +1,7 @@
 package com.searchjob.auth.dto.response;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.time.Instant;
@@ -16,9 +18,13 @@ public class ErrorResponse {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class ErrorDetails {
+        @Schema(description = "Mã lỗi nghiệp vụ để client xử lý.", example = "VALIDATION_ERROR")
         private String code;
+        @Schema(description = "Mô tả lỗi.", example = "Request validation failed")
         private String message;
+        @Schema(description = "Chi tiết lỗi; với validation là object ánh xạ tên trường tới thông báo lỗi.", example = "{\"email\":\"Invalid email address format\"}")
         private Object details;
+        @Schema(description = "Thời điểm lỗi theo ISO 8601 UTC.", example = "2026-11-02T03:00:00Z")
         private Instant timestamp;
 
         public ErrorDetails() {}
