@@ -1,7 +1,11 @@
 package com.searchjob.auth.dto.response;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 public class CheckPermissionResponse {
+    @Schema(description = "Có quyền thực hiện hành động hay không.", example = "true")
     private boolean allowed;
+    @Schema(description = "Lý do từ chối; null khi được phép.", example = "User lacks permission 'job_post:create'")
     private String reason;
 
     public CheckPermissionResponse() {}

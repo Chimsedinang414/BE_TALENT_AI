@@ -1,0 +1,82 @@
+server:
+  port: ${PORT:3009}
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: subscription-service
+
+  datasource:
+    url: jdbc:postgresql://${SUB_DB_HOST:localhost}:${SUB_DB_PORT:15432}/${SUB_DB_NAME:searchjob_subscriptions}?currentSchema=${SUB_DB_SCHEMA:subscription}
+    username: ${SUB_DB_USER:svc_subscription}
+    password: ${SUB_DB_PASSWORD:dev_sub_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 15
+      minimum-idle: 5
+      connection-timeout: 20000
+      idle-timeout: 300000
+      max-lifetime: 1200000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: ${SUB_DB_SCHEMA:subscription}
+
+  flyway:
+    enabled: true
+    default-schema: ${SUB_DB_SCHEMA:subscription}
+    schemas: ${SUB_DB_SCHEMA:subscription}
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    consumer:
+      group-id: ${KAFKA_SUBSCRIPTION_GROUP:subscription-service-group}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+jwt:
+  secret: ${JWT_SECRET:dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==}
+
+subscription:
+  kafka:
+    payment-topic: ${PAYMENT_KAFKA_TOPIC:searchjob.payment.events}
+  scheduling:
+    enabled: ${SUBSCRIPTION_SCHEDULING_ENABLED:true}
+    expiration-cron: ${SUBSCRIPTION_EXPIRATION_CRON:0 0 * * * *} # Hourly expiration sweep
+  internal:
+    api-secret: ${INTERNAL_API_SECRET:dev_internal_api_secret_key_2026}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    try-it-out-enabled: true
+
+logging:
+  level:
+    root: INFO
+    com.searchjob.subscription: DEBUG
+    org.springframework.security: WARN
+

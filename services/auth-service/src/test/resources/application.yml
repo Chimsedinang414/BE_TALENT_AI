@@ -12,6 +12,8 @@ spring:
     properties:
       hibernate:
         default_schema: 
+  flyway:
+    enabled: false
 
 jwt:
   secret: dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==
