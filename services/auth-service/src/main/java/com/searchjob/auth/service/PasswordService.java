@@ -14,6 +14,7 @@ import com.searchjob.auth.repository.PasswordResetTokenRepository;
 import com.searchjob.auth.repository.RefreshTokenRepository;
 import com.searchjob.auth.repository.UserRepository;
 import com.searchjob.auth.security.jwt.JwtTokenProvider;
+import com.searchjob.auth.service.mail.EmailService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -38,6 +39,21 @@ public class PasswordService {
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EmailService emailService;
+
+    public PasswordService(
+        UserRepository userRepository,
+        PasswordResetTokenRepository passwordResetTokenRepository,
+        RefreshTokenRepository refreshTokenRepository,
+        PasswordEncoder passwordEncoder,
+        EmailService emailService
+    ) {
+        this.userRepository = userRepository;
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.emailService = emailService;
+    }
 
     public PasswordService(
         UserRepository userRepository,
@@ -45,10 +61,7 @@ public class PasswordService {
         RefreshTokenRepository refreshTokenRepository,
         PasswordEncoder passwordEncoder
     ) {
-        this.userRepository = userRepository;
-        this.passwordResetTokenRepository = passwordResetTokenRepository;
-        this.refreshTokenRepository = refreshTokenRepository;
-        this.passwordEncoder = passwordEncoder;
+        this(userRepository, passwordResetTokenRepository, refreshTokenRepository, passwordEncoder, null);
     }
 
     @Transactional
@@ -113,6 +126,17 @@ public class PasswordService {
 
         passwordResetTokenRepository.save(resetToken);
         log.info("[PasswordService] Password reset token generated for user id={}, email={}", user.getId(), user.getEmail());
+
+        if (emailService != null) {
+            String recipientName = (user.getDisplayName() != null && !user.getDisplayName().isBlank())
+                ? user.getDisplayName()
+                : user.getEmail();
+            try {
+                emailService.sendPasswordResetEmail(user.getEmail(), recipientName, rawToken);
+            } catch (Exception ex) {
+                log.error("[PasswordService] Error requesting email dispatch for {}: {}", user.getEmail(), ex.getMessage());
+            }
+        }
 
         return Optional.of(rawToken);
     }

@@ -1,5 +1,7 @@
 package com.searchjob.profile.service;
 
+import com.searchjob.profile.cloudinary.CloudinaryService;
+import com.searchjob.profile.cloudinary.CloudinaryUploadResult;
 import com.searchjob.profile.dto.EducationRequest;
 import com.searchjob.profile.dto.ProfileUpdateRequest;
 import com.searchjob.profile.entity.Education;
@@ -10,13 +12,17 @@ import com.searchjob.profile.repository.ExperienceRepository;
 import com.searchjob.profile.repository.ProfileRepository;
 import io.jsonwebtoken.Claims;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -26,6 +32,7 @@ class ProfileServiceTest {
     private EducationRepository educations;
     private ExperienceRepository experiences;
     private CertificateRepository certificates;
+    private CloudinaryService cloudinaryService;
     private ProfileService service;
 
     @BeforeEach
@@ -34,14 +41,27 @@ class ProfileServiceTest {
         educations = mock(EducationRepository.class);
         experiences = mock(ExperienceRepository.class);
         certificates = mock(CertificateRepository.class);
-        service = new ProfileService(profiles, educations, experiences, certificates);
+        cloudinaryService = mock(CloudinaryService.class);
+        service = new ProfileService(profiles, educations, experiences, certificates, cloudinaryService);
+    }
+
+    private Claims fakeClaims(String email, String displayName) {
+        return (Claims) Proxy.newProxyInstance(
+                Claims.class.getClassLoader(),
+                new Class<?>[]{Claims.class},
+                (proxy, method, args) -> {
+                    if ("get".equals(method.getName()) && args != null && args.length == 2) {
+                        if ("email".equals(args[0])) return email;
+                        if ("displayName".equals(args[0])) return displayName;
+                    }
+                    return null;
+                }
+        );
     }
 
     @Test
     void createsProfileFromAuthenticatedUserClaimsOnFirstRead() {
-        Claims claims = mock(Claims.class);
-        when(claims.get("email", String.class)).thenReturn("candidate@example.com");
-        when(claims.get("displayName", String.class)).thenReturn("Candidate");
+        Claims claims = fakeClaims("candidate@example.com", "Candidate");
         when(profiles.findByUserId("user-1")).thenReturn(Optional.empty());
         when(profiles.save(any(Profile.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -65,7 +85,7 @@ class ProfileServiceTest {
         when(profiles.findByUserId("user-1")).thenReturn(Optional.of(profile));
         when(profiles.save(any(Profile.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Profile result = service.updateProfile("user-1", mock(Claims.class),
+        Profile result = service.updateProfile("user-1", fakeClaims(null, null),
                 new ProfileUpdateRequest("New name", null, null, "Engineer", null, null, null, false, null, null));
 
         assertEquals("New name", result.fullName);
@@ -82,7 +102,7 @@ class ProfileServiceTest {
         when(profiles.findByUserId("user-1")).thenReturn(Optional.of(profile));
         when(profiles.save(any(Profile.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Profile result = service.setSkills("user-1", mock(Claims.class), List.of(" Java ", "Java", " ", "Spring"));
+        Profile result = service.setSkills("user-1", fakeClaims(null, null), List.of(" Java ", "Java", " ", "Spring"));
 
         assertEquals(List.of("Java", "Spring"), result.skills);
     }
@@ -123,12 +143,12 @@ class ProfileServiceTest {
         Instant dob = Instant.parse("1998-05-15T00:00:00Z");
         ProfileUpdateRequest request = new ProfileUpdateRequest(
                 "Nguyen Van A", "a@example.com", "+84901234567", "Senior Dev", "Summary",
-                "Hanoi", "http://avatar", dob, "MALE", "123 Cau Giay",
+                "Hanoi", "http://avatar", dob, "MALE", "123 Đà Nẵng",
                 "Tech Lead", 30000000L, 50000000L, "VND", "Hanoi Hybrid", 6, "ACTIVELY_LOOKING",
                 true, true, false
         );
 
-        Profile result = service.updateProfile("user-1", mock(Claims.class), request);
+        Profile result = service.updateProfile("user-1", fakeClaims(null, null), request);
 
         assertEquals("MALE", result.gender);
         assertEquals(dob, result.dob);
@@ -153,5 +173,53 @@ class ProfileServiceTest {
         assertEquals("user-1", result.userId);
         assertEquals("HUST", result.school);
         assertTrue(result.isStudying);
+    }
+
+    @Test
+    @DisplayName("Should upload avatar to Cloudinary and update profile with avatarUrl and avatarPublicId")
+    void should_upload_avatar_to_cloudinary_and_update_profile() {
+        Profile profile = new Profile();
+        profile.userId = "user-1";
+        profile.avatarPublicId = "old_avatar_id";
+        when(profiles.findByUserId("user-1")).thenReturn(Optional.of(profile));
+        when(profiles.save(any(Profile.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        MockMultipartFile file = new MockMultipartFile("file", "avatar.png", "image/png", "img".getBytes());
+        CloudinaryUploadResult uploadResult = new CloudinaryUploadResult(
+                "new_avatar_id",
+                "http://res.cloudinary.com/demo/image/upload/avatar.png",
+                "https://res.cloudinary.com/demo/image/upload/avatar.png",
+                "png",
+                "image",
+                100L,
+                200,
+                200,
+                Instant.now()
+        );
+        when(cloudinaryService.uploadImage(eq(file), eq("avatars/user-1"))).thenReturn(uploadResult);
+
+        Profile result = service.uploadAvatar("user-1", fakeClaims(null, null), file);
+
+        verify(cloudinaryService).delete("old_avatar_id", "image");
+        verify(cloudinaryService).uploadImage(eq(file), eq("avatars/user-1"));
+        assertThat(result.avatarUrl).isEqualTo("https://res.cloudinary.com/demo/image/upload/avatar.png");
+        assertThat(result.avatarPublicId).isEqualTo("new_avatar_id");
+    }
+
+    @Test
+    @DisplayName("Should delete avatar from Cloudinary and clear profile fields")
+    void should_delete_avatar_from_cloudinary_and_clear_profile() {
+        Profile profile = new Profile();
+        profile.userId = "user-1";
+        profile.avatarUrl = "https://res.cloudinary.com/demo/avatar.png";
+        profile.avatarPublicId = "avatar_to_delete";
+        when(profiles.findByUserId("user-1")).thenReturn(Optional.of(profile));
+        when(profiles.save(any(Profile.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Profile result = service.deleteAvatar("user-1", fakeClaims(null, null));
+
+        verify(cloudinaryService).delete("avatar_to_delete", "image");
+        assertThat(result.avatarUrl).isNull();
+        assertThat(result.avatarPublicId).isNull();
     }
 }
