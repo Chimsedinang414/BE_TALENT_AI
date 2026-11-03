@@ -1,11 +1,14 @@
 package com.searchjob.company.controller;
 
+import com.searchjob.company.dto.request.CompanySearchRequest;
 import com.searchjob.company.dto.request.CompanyUpsertRequest;
 import com.searchjob.company.dto.request.VerificationDecisionRequest;
 import com.searchjob.company.dto.response.*;
 import com.searchjob.company.service.CompanyService;
 import com.searchjob.company.entity.VerificationStatus;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
@@ -25,10 +28,18 @@ public class CompanyController {
         return ApiResponse.success(service.getOwn(userId));
     }
 
+
     @PutMapping("/recruiter/company")
     ApiResponse<CompanyResponse> upsert(@AuthenticationPrincipal UUID userId,
                                        @Valid @RequestBody CompanyUpsertRequest request) {
         return ApiResponse.success(service.upsert(userId, request));
+    }
+
+    @GetMapping
+    public ResponseEntity<Page<CompanySearchResponse>> searchCompanies(@Valid @ModelAttribute CompanySearchRequest request) {
+        return ResponseEntity.ok(
+                service.searchCompanies(request)
+        );
     }
 
     @GetMapping("/companies/{id}")
