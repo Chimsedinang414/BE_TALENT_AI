@@ -35,7 +35,7 @@ public class CompanyController {
         return ApiResponse.success(service.upsert(userId, request));
     }
 
-    @GetMapping
+    @GetMapping("/companies")
     public ResponseEntity<Page<CompanySearchResponse>> searchCompanies(@Valid @ModelAttribute CompanySearchRequest request) {
         return ResponseEntity.ok(
                 service.searchCompanies(request)
