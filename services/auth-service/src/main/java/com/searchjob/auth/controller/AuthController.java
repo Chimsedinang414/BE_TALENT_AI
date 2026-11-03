@@ -58,7 +58,8 @@ public class AuthController {
     @Operation(
         summary = "Đăng ký tài khoản mới",
         description = "Tạo tài khoản mới với role CANDIDATE hoặc RECRUITER. "
-            + "Trả về thông tin user kèm JWT access token và refresh token."
+            + "Trả về thông tin user kèm JWT access token và refresh token. Không cần Authorize. "
+            + "Mật khẩu 8–128 ký tự, gồm chữ hoa, chữ thường và chữ số. ADMIN được chuyển thành CANDIDATE."
     )
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Đăng ký thành công"),
@@ -99,7 +100,9 @@ public class AuthController {
     @Operation(
         summary = "Đăng nhập bằng mạng xã hội",
         description = "Xác thực qua Google hoặc Facebook OAuth2 token. "
-            + "Nếu tài khoản chưa tồn tại, hệ thống tự tạo mới."
+            + "Google ID token phải có aud khớp GOOGLE_CLIENT_ID. Facebook user access token phải qua "
+            + "debug_token và có app_id khớp FACEBOOK_CLIENT_ID. Token sai ứng dụng hoặc không hợp lệ trả 401; "
+            + "chưa cấu hình nhà cung cấp trả 503. Nếu tài khoản chưa tồn tại, hệ thống tự tạo mới."
     )
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Đăng nhập mạng xã hội thành công"),
@@ -186,12 +189,13 @@ public class AuthController {
     @Tag(name = "Password Management")
     @Operation(
         summary = "Yêu cầu đặt lại mật khẩu (Forgot password)",
-        description = "Gửi email chứa reset token. Trong môi trường dev, "
-            + "resetToken được trả trực tiếp trong response body để tiện test."
+        description = "Hiện chưa tích hợp gửi email. Khi tài khoản tồn tại và hoạt động, "
+            + "resetToken được trả trực tiếp trong response để thử reset-password; token dùng một lần, hạn 15 phút. "
+            + "Email không tồn tại vẫn trả 200 nhưng không có resetToken. Tài khoản bị vô hiệu hóa trả 403."
     )
     @ApiResponses({
         @ApiResponse(responseCode = "200",
-            description = "Yêu cầu được ghi nhận (luôn trả 200 để tránh lộ email)")
+            description = "Yêu cầu được ghi nhận; resetToken chỉ xuất hiện khi tạo token thành công")
     })
     @PostMapping("/forgot-password")
     public ResponseEntity<Map<String, Object>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
@@ -256,7 +260,8 @@ public class AuthController {
     @Operation(
         summary = "Kiểm tra quyền của user",
         description = "Kiểm tra xem user có permission cụ thể hay không. "
-            + "Dùng nội bộ (internal) giữa các microservices."
+            + "API hiện yêu cầu đăng nhập; chưa giới hạn riêng tài khoản service. "
+            + "Khi thiếu quyền vẫn trả HTTP 200 với allowed=false, không phải HTTP 403."
     )
     @SecurityRequirement(name = "Bearer Authentication")
     @ApiResponses({

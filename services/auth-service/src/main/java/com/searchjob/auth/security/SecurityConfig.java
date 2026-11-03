@@ -63,6 +63,11 @@ public class SecurityConfig {
                     "/api/v1/auth/reset-password"
                 ).permitAll()
                 .requestMatchers("/actuator/**", "/health", "/ready").permitAll()
+                .requestMatchers(
+                    "/swagger-ui/**",
+                    "/swagger-ui.html",
+                    "/v3/api-docs/**"
+                ).permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .anyRequest().authenticated()
             );
