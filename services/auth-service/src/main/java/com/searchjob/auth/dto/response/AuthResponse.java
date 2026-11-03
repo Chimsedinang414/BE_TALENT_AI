@@ -19,14 +19,34 @@ public class AuthResponse {
         private UserResponse user;
         private TokenResponse tokens;
 
-        public Builder user(UserResponse user) { this.user = user; return this; }
-        public Builder tokens(TokenResponse tokens) { this.tokens = tokens; return this; }
-        public AuthResponse build() { return new AuthResponse(user, tokens); }
+        public Builder user(UserResponse user) {
+            this.user = user;
+            return this;
+        }
+
+        public Builder tokens(TokenResponse tokens) {
+            this.tokens = tokens;
+            return this;
+        }
+
+        public AuthResponse build() {
+            return new AuthResponse(user, tokens);
+        }
     }
 
-    public UserResponse getUser() { return user; }
-    public void setUser(UserResponse user) { this.user = user; }
+    public UserResponse getUser() {
+        return user;
+    }
 
-    public TokenResponse getTokens() { return tokens; }
-    public void setTokens(TokenResponse tokens) { this.tokens = tokens; }
+    public void setUser(UserResponse user) {
+        this.user = user;
+    }
+
+    public TokenResponse getTokens() {
+        return tokens;
+    }
+
+    public void setTokens(TokenResponse tokens) {
+        this.tokens = tokens;
+    }
 }

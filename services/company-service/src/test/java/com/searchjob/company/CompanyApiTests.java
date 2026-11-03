@@ -177,6 +177,24 @@ class CompanyApiTests {
         mvc.perform(patch(path).header("Authorization", admin)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"VERIFIED\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationStatus").value("VERIFIED"));
+        // Updating non-identity fields preserves the original verification.
+        mvc.perform(put(OWN).header("Authorization", recruiter)
+                        .contentType(MediaType.APPLICATION_JSON).content(profile("TAX-VERIFY")
+                                .replace("Company description", "Updated description")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationStatus").value("VERIFIED"));
+        mvc.perform(put(OWN).header("Authorization", recruiter)
+                        .contentType(MediaType.APPLICATION_JSON).content(profile("TAX-VERIFY")
+                                .replace(" Talent AI ", "New Company Name")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationStatus").value("UNVERIFIED"));
+        // Restoring the old name does not automatically restore verification.
+        mvc.perform(put(OWN).header("Authorization", recruiter)
+                        .contentType(MediaType.APPLICATION_JSON).content(profile("TAX-VERIFY")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationStatus").value("UNVERIFIED"));
+        mvc.perform(post(OWN + "/verification").header("Authorization", recruiter))
+                .andExpect(status().isOk());
+        mvc.perform(patch(path).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"VERIFIED\"}"))
+                .andExpect(status().isOk());
         mvc.perform(put(OWN).header("Authorization", recruiter)
                         .contentType(MediaType.APPLICATION_JSON).content(profile("TAX-VERIFY-NEW")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationStatus").value("UNVERIFIED"));

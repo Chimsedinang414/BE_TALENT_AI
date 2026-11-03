@@ -1,11 +1,4 @@
-# BÁO CÁO TRIỂN KHAI TÍNH NĂNG AUTH SERVICE
-**Dự án:** Talent AI Platform — Microservices  
-**Dịch vụ:** `auth-service` (Spring Boot 3.5.16, Java 21)  
-**Công cụ Build:** Maven (Multi-stage Docker)  
-**Thời gian hoàn thành:** 19/10/2026  
-**Trạng thái:** Hoàn thành & Passed 100% Tests (26/26)
 
----
 
 ## 1. Tổng Quan Nhiệm Vụ (Executive Summary)
 

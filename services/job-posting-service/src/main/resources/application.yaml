@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: job-posting-service
+  task:
+    scheduling:
+      pool:
+        size: 2
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:15432/searchjob_jobs?currentSchema=jobs}
+    username: ${DB_USERNAME:svc_jobs}
+    password: ${DB_PASSWORD}
+    driverClassName: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    default-schema: jobs
+    schemas: jobs
+    create-schemas: false
+    user: ${MIGRATION_DB_USERNAME:${DB_USERNAME:svc_jobs}}
+    password: ${MIGRATION_DB_PASSWORD:${DB_PASSWORD}}
+    baseline-on-migrate: true
+    baseline-version: 0
+
+jwt:
+  secret: ${JWT_SECRET}
+
+clients:
+  company:
+    base-url: ${COMPANY_SERVICE_URL:http://localhost:3003}
+    connect-timeout: 2s
+    read-timeout: 3s
+
+server:
+  port: 3004
+
+jobs:
+  scheduling-enabled: ${JOBS_SCHEDULING_ENABLED:true}
+  company-refresh-delay-ms: ${COMPANY_REFRESH_DELAY_MS:30000}
+  expiration-delay-ms: ${JOB_EXPIRATION_DELAY_MS:30000}
