@@ -12,7 +12,7 @@ The database and `jobs` schema must already exist. Flyway runs V1 for business t
 
 Flyway uses baseline version 0 when an initialized `jobs` schema contains infrastructure's `outbox` but no schema history. It does not recreate or modify outbox. An empty `jobs` schema also migrates successfully. These migrations target a database without legacy business tables; an existing Hibernate-created business schema must be assessed and migrated explicitly before rollout. Do not mark legacy tables as migrated or drop them automatically.
 
-V1 deliberately allows missing draft content, category and deadline. Publish/resume and ACTIVE edits now enforce required content in the service. Auth users and companies are logical UUID references without cross-database foreign keys. Soft delete requires is_deleted and deleted_at to agree. Saved jobs have a unique user/job pair. V3 company_visibility is a local, expiring projection, not the Company Service source of truth.
+V1 deliberately allows missing draft content, category and deadline. Publish/resume and ACTIVE edits now enforce required content in the service. Auth users and companies are logical UUID references without cross-database foreign keys. Soft delete requires is_deleted and deleted_at to agree. Saved jobs have a unique user/job pair. V4 removes the verification expiry column. company_visibility is a local, durable projection, not the Company Service source of truth.
 
 ## Start and test
 
@@ -26,7 +26,7 @@ For this task, PostgreSQL 17 was initialized in `target/pg-test`, listening only
 
 `JOBS_SCHEDULING_ENABLED` defaults to true. Expiration runs every `JOB_EXPIRATION_DELAY_MS` (default 30000) and updates up to 100 due rows using SKIP LOCKED and optimistic-version increments. Public and saved predicates check deadline directly and do not wait for the worker.
 
-`COMPANY_VISIBILITY_TTL` defaults to PT2M. `COMPANY_REFRESH_DELAY_MS` defaults to 30000; each run checks up to 100 distinct active/paused job companies, oldest check first. It calls the public Company endpoint; no recruiter token is stored. Verification failures or expired observations hide jobs. Increase capacity or adjust TTL based on observed backlog and availability requirements, not to bypass ownership. The scheduling pool has two threads so a slow Company refresh does not occupy the only expiration thread.
+Company verification has no TTL. V4 drops valid_until; apply this migration with the service deployment. COMPANY_VISIBILITY_TTL is no longer used. `COMPANY_REFRESH_DELAY_MS` defaults to 30000; each run synchronizes up to 100 companies with active/paused jobs. A valid Company response of UNVERIFIED/PENDING/REJECTED hides jobs until verification succeeds again. Connection or response failures preserve the last known state. Company Service resets verification only when name or tax code changes. Other profile edits preserve VERIFIED. The scheduling pool has two threads so a slow synchronization does not occupy the expiration thread.
 
 GET never refreshes company state or writes counters. /health has no dependency; /ready checks DB only. See `docs/design-decisions.md` for availability and consistency trade-offs.
 

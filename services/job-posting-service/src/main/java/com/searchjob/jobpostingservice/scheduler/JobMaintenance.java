@@ -53,7 +53,8 @@ public class JobMaintenance {
             var observedAt = clock.instant();
             boolean eligible;
             try { eligible = "VERIFIED".equals(companies.getPublic(id).verificationStatus()); }
-            catch (com.searchjob.jobpostingservice.exception.JobException exception) { eligible = false; }
+            // Transport failures do not revoke a company's existing verification.
+            catch (com.searchjob.jobpostingservice.exception.JobException exception) { continue; }
             visibility.record(id, eligible, observedAt);
         }
     }

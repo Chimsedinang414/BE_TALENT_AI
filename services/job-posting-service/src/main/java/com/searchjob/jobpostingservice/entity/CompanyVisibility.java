@@ -17,6 +17,4 @@ public class CompanyVisibility {
     private boolean eligible;
     @Column(nullable = false)
     private Instant checkedAt;
-    @Column(nullable = false)
-    private Instant validUntil;
 }
