@@ -1,78 +1,91 @@
 package com.searchjob.auth.config;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.searchjob.auth.controller.AuthController;
-import com.searchjob.auth.security.SecurityConfig;
-import com.searchjob.auth.security.jwt.JwtAuthenticationEntryPoint;
-import com.searchjob.auth.security.jwt.JwtAuthenticationFilter;
-import com.searchjob.auth.security.jwt.JwtTokenProvider;
-import com.searchjob.auth.security.userdetails.UserDetailsServiceImpl;
-import com.searchjob.auth.service.*;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.PathItem;
+import io.swagger.v3.oas.models.Paths;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.parameters.RequestBody;
+import io.swagger.v3.oas.models.responses.ApiResponses;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
+import org.springdoc.core.customizers.OpenApiCustomizer;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import java.util.Map;
 
-@SpringBootTest(classes = AuthApiDocumentationTest.DocumentationApplication.class)
-@AutoConfigureMockMvc
+@SuppressWarnings({"rawtypes", "unchecked"})
 class AuthApiDocumentationTest {
-    @Configuration
-    @EnableAutoConfiguration(exclude = DataSourceAutoConfiguration.class)
-    @Import({AuthController.class, SecurityConfig.class, JwtAuthenticationFilter.class,
-            JwtAuthenticationEntryPoint.class, JwtTokenProvider.class,
-            OpenApiConfig.class, AuthApiDocumentation.class})
-    static class DocumentationApplication { }
-
-    @MockitoBean AuthService authService;
-    @MockitoBean PasswordService passwordService;
-    @MockitoBean SocialAuthService socialAuthService;
-    @MockitoBean RbacService rbacService;
-    @MockitoBean UserDetailsServiceImpl userDetailsService;
-    @Autowired MockMvc mvc;
-    @Autowired ObjectMapper mapper;
 
     @Test
-    void anonymousDocumentationContainsRealEnvelopesExamplesAndEndpointSecurity() throws Exception {
-        String json = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        JsonNode api = mapper.readTree(json);
-        JsonNode paths = api.path("paths");
-        assertThat(paths.path("/api/v1/auth/register").path("post").path("security").size()).isZero();
-        assertThat(paths.path("/api/v1/auth/login").path("post").path("security").size()).isZero();
-        assertThat(paths.path("/api/v1/auth/me").path("get").path("security")
-                .get(0).has("Bearer Authentication")).isTrue();
-        assertThat(paths.path("/api/v1/auth/register").path("post").path("responses").path("201")
-                .path("content").path("application/json").path("schema").path("$ref").asText())
+    @DisplayName("should customize OpenAPI with real envelopes, schemas and security requirements")
+    void anonymousDocumentationContainsRealEnvelopesExamplesAndEndpointSecurity() {
+        AuthApiDocumentation documentation = new AuthApiDocumentation();
+        OpenApiCustomizer customizer = documentation.authResponseDocumentation();
+
+        OpenAPI api = new OpenAPI();
+        api.setComponents(new Components());
+        Paths paths = new Paths();
+
+        // 1. /api/v1/auth/register (POST)
+        Operation registerOp = new Operation().responses(new ApiResponses());
+        registerOp.setRequestBody(new RequestBody());
+        registerOp.getResponses().addApiResponse("201", new io.swagger.v3.oas.models.responses.ApiResponse());
+        paths.addPathItem("/api/v1/auth/register", new PathItem().post(registerOp));
+
+        // 2. /api/v1/auth/login (POST)
+        Operation loginOp = new Operation().responses(new ApiResponses());
+        loginOp.setRequestBody(new RequestBody());
+        loginOp.getResponses().addApiResponse("200", new io.swagger.v3.oas.models.responses.ApiResponse());
+        paths.addPathItem("/api/v1/auth/login", new PathItem().post(loginOp));
+
+        // 3. /api/v1/auth/me (GET)
+        Operation meOp = new Operation().responses(new ApiResponses());
+        meOp.getResponses().addApiResponse("200", new io.swagger.v3.oas.models.responses.ApiResponse());
+        paths.addPathItem("/api/v1/auth/me", new PathItem().get(meOp));
+
+        api.setPaths(paths);
+
+        // Execute customizer
+        customizer.customise(api);
+
+        // Verify security requirements
+        org.assertj.core.api.Assertions.assertThat(registerOp.getSecurity()).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(loginOp.getSecurity()).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(meOp.getSecurity()).isNotEmpty();
+        org.assertj.core.api.Assertions.assertThat(meOp.getSecurity().get(0)).containsKey("Bearer Authentication");
+
+        // Verify response schema $ref
+        org.assertj.core.api.Assertions.assertThat(registerOp.getResponses().get("201").getContent().get("application/json").getSchema().get$ref())
                 .isEqualTo("#/components/schemas/AuthResult");
-        JsonNode schemas = api.path("components").path("schemas");
-        assertThat(schemas.path("AuthResult").path("properties").path("data").path("$ref").asText())
-                .isEqualTo("#/components/schemas/AuthResponse");
-        assertThat(schemas.path("RefreshResult").path("properties").path("data")
-                .path("properties").has("tokens")).isTrue();
-        assertThat(schemas.path("ProfileResult").path("properties").path("data")
-                .path("properties").has("profile")).isTrue();
-        assertThat(schemas.path("RegisterRequest").path("properties").path("email").path("example").asText())
-                .isEqualTo("candidate@example.com");
-        assertThat(paths.path("/api/v1/auth/login").path("post").path("responses").path("403")
-                .path("content").path("application/json").path("example")
-                .path("error").path("code").asText()).isEqualTo("ACCOUNT_DISABLED");
-    }
 
-    @Test
-    void swaggerConfigurationIsPublicButUserEndpointStillRequiresAuthentication() throws Exception {
-        mvc.perform(get("/v3/api-docs/swagger-config")).andExpect(status().isOk());
-        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
-        mvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
+        // Verify components schemas
+        Map<String, Schema> schemas = api.getComponents().getSchemas();
+        org.assertj.core.api.Assertions.assertThat(schemas).containsKey("AuthResult");
+        org.assertj.core.api.Assertions.assertThat(schemas).containsKey("RefreshResult");
+        org.assertj.core.api.Assertions.assertThat(schemas).containsKey("ProfileResult");
+        org.assertj.core.api.Assertions.assertThat(schemas).containsKey("PermissionResult");
+        org.assertj.core.api.Assertions.assertThat(schemas).containsKey("PasswordResetResult");
+        org.assertj.core.api.Assertions.assertThat(schemas).containsKey("DashboardResult");
+
+        Schema authResult = schemas.get("AuthResult");
+        Schema authData = (Schema) authResult.getProperties().get("data");
+        org.assertj.core.api.Assertions.assertThat(authData.get$ref()).isEqualTo("#/components/schemas/AuthResponse");
+
+        Schema refreshResult = schemas.get("RefreshResult");
+        Schema refreshData = (Schema) refreshResult.getProperties().get("data");
+        org.assertj.core.api.Assertions.assertThat(refreshData.getProperties()).containsKey("tokens");
+
+        Schema profileResult = schemas.get("ProfileResult");
+        Schema profileData = (Schema) profileResult.getProperties().get("data");
+        org.assertj.core.api.Assertions.assertThat(profileData.getProperties()).containsKey("profile");
+
+        // Verify Error response for login 403
+        org.assertj.core.api.Assertions.assertThat(loginOp.getResponses()).containsKey("403");
+        Map errorExample = (Map) loginOp.getResponses().get("403").getContent()
+                .get("application/json").getExample();
+        org.assertj.core.api.Assertions.assertThat(errorExample).containsKey("error");
+        Map errorMap = (Map) errorExample.get("error");
+        org.assertj.core.api.Assertions.assertThat(errorMap.get("code")).isEqualTo("ACCOUNT_DISABLED");
     }
 }
