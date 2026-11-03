@@ -1,10 +1,13 @@
 package com.searchjob.auth.dto.request;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import jakarta.validation.constraints.NotBlank;
 
 public class RefreshTokenRequest {
 
     @NotBlank(message = "Refresh token is required")
+    @Schema(description = "Refresh token nhận từ register/login/refresh, không phải access token. Dùng giá trị thật khi thử API.", example = "eyJhbGciOiJIUzI1NiJ9.example-refresh.signature")
     private String refreshToken;
 
     public RefreshTokenRequest() {}

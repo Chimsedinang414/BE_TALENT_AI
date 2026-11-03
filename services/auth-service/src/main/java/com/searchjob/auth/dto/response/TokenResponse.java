@@ -1,9 +1,15 @@
 package com.searchjob.auth.dto.response;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 public class TokenResponse {
+    @Schema(description = "JWT dùng cho nút Authorize; dán riêng token. Mặc định hết hạn sau 15 phút.", example = "eyJhbGciOiJIUzI1NiJ9.example-access.signature")
     private String accessToken;
+    @Schema(description = "Token dùng trong body refresh/logout. Mặc định hết hạn sau 7 ngày.", example = "eyJhbGciOiJIUzI1NiJ9.example-refresh.signature")
     private String refreshToken;
+    @Schema(description = "Kiểu xác thực HTTP.", example = "Bearer")
     private String tokenType = "Bearer";
+    @Schema(description = "Thời hạn access token, đơn vị giây; phụ thuộc cấu hình.", example = "900")
     private long expiresInSeconds;
 
     public TokenResponse() {}

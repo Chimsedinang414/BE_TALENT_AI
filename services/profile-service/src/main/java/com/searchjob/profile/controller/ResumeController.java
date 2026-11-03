@@ -1,0 +1,144 @@
+package com.searchjob.profile.controller;
+
+import com.searchjob.profile.exception.ErrorResponse;
+import com.searchjob.profile.security.ProfilePrincipal;
+import com.searchjob.profile.service.ResumeService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/v1/cvs")
+@Tag(name = "Candidate Resumes (CVs)", description = "Quản lý tải lên CV, xem chi tiết, phân chia phiên bản và thiết lập CV mặc định")
+@SecurityRequirement(name = "Bearer Authentication")
+public class ResumeController {
+
+    private final ResumeService service;
+
+    public ResumeController(ResumeService service) {
+        this.service = service;
+    }
+
+    @Operation(
+            summary = "Lấy danh sách CV của ứng viên",
+            description = "Trả về toàn bộ danh sách các CV mà ứng viên đã tải lên, sắp xếp theo thời gian mới nhất."
+    )
+    @ApiResponse(responseCode = "200", description = "Lấy danh sách CV thành công")
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực hoặc token không hợp lệ", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @GetMapping
+    public Map<String, Object> list(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal) {
+        return data(Map.of("items", service.list(principal.userId())));
+    }
+
+    @Operation(
+            summary = "Tải lên CV mới",
+            description = "Tải lên file CV định dạng PDF hoặc DOCX (tối đa 5 MB). File được lưu trữ an toàn trong kho lưu trữ đối tượng S3/MinIO và tạo bản ghi metadata CV version 1. Nếu chưa có CV nào, hệ thống sẽ tự động đặt CV này làm mặc định."
+    )
+    @ApiResponse(responseCode = "201", description = "Tải lên CV thành công")
+    @ApiResponse(responseCode = "400", description = "File không đúng định dạng (chỉ chấp nhận PDF/DOCX) hoặc vượt quá 5MB", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực hoặc token không hợp lệ", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> upload(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @Parameter(description = "File CV tải lên (PDF hoặc DOCX, dung lượng tối đa 5 MB)", required = true)
+            @RequestPart("file") MultipartFile file) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(data(service.upload(principal.userId(), file, null)));
+    }
+
+    @Operation(
+            summary = "Lấy chi tiết một CV",
+            description = "Trả về thông tin chi tiết của một CV (tên file, định dạng, dung lượng, phiên bản, cờ mặc định, thời gian tạo) theo ID."
+    )
+    @ApiResponse(responseCode = "200", description = "Lấy chi tiết CV thành công")
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy CV hoặc không thuộc quyền sở hữu", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @GetMapping("/{id}")
+    public Map<String, Object> get(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @Parameter(description = "Mã định danh (ID) của CV", example = "d4e5f6a7-b8c9-0d1e-2f3a-4b5c6d7e8f9a")
+            @PathVariable String id) {
+        return data(service.get(principal.userId(), id));
+    }
+
+    @Operation(
+            summary = "Xóa CV",
+            description = "Xóa file CV khỏi kho lưu trữ S3/MinIO và xóa bản ghi metadata trong cơ sở dữ liệu. Nếu CV bị xóa đang là mặc định, hệ thống sẽ tự động gán mặc định cho CV còn lại gần nhất."
+    )
+    @ApiResponse(responseCode = "204", description = "Xóa CV thành công (không có nội dung phản hồi)")
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy CV", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @Parameter(description = "Mã định danh (ID) của CV cần xóa", example = "d4e5f6a7-b8c9-0d1e-2f3a-4b5c6d7e8f9a")
+            @PathVariable String id) {
+        service.delete(principal.userId(), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(
+            summary = "Lấy các phiên bản của một CV",
+            description = "Trả về danh sách tất cả các phiên bản (v1, v2, v3...) thuộc cùng một CV gốc (cvId hoặc ID của một CV bất kỳ trong chuỗi phiên bản)."
+    )
+    @ApiResponse(responseCode = "200", description = "Lấy danh sách phiên bản thành công")
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy CV", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @GetMapping("/{id}/versions")
+    public Map<String, Object> versions(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @Parameter(description = "Mã định danh gốc (cvId) hoặc ID của CV", example = "d4e5f6a7-b8c9-0d1e-2f3a-4b5c6d7e8f9a")
+            @PathVariable String id) {
+        return data(Map.of("items", service.versions(principal.userId(), id)));
+    }
+
+    @Operation(
+            summary = "Tải lên phiên bản mới của CV",
+            description = "Tải lên một file CV mới (PDF hoặc DOCX <= 5MB) liên kết với CV gốc hiện tại. Số phiên bản sẽ tự động tăng dần (v1 -> v2, v3...)."
+    )
+    @ApiResponse(responseCode = "201", description = "Tải lên phiên bản mới thành công")
+    @ApiResponse(responseCode = "400", description = "File không đúng định dạng hoặc vượt quá dung lượng", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy CV gốc", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @PostMapping(path = "/{id}/versions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> addVersion(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @Parameter(description = "Mã định danh gốc (cvId) hoặc ID của CV", example = "d4e5f6a7-b8c9-0d1e-2f3a-4b5c6d7e8f9a")
+            @PathVariable String id,
+            @Parameter(description = "File CV phiên bản mới (PDF hoặc DOCX, dung lượng tối đa 5 MB)", required = true)
+            @RequestPart("file") MultipartFile file) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(data(service.upload(principal.userId(), file, id)));
+    }
+
+    @Operation(
+            summary = "Đặt làm CV mặc định",
+            description = "Thiết lập CV chỉ định làm CV mặc định khi ứng viên nộp hồ sơ ứng tuyển việc làm. Tất cả các CV khác của ứng viên sẽ được chuyển về không mặc định."
+    )
+    @ApiResponse(responseCode = "204", description = "Đặt CV mặc định thành công (không có nội dung phản hồi)")
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy CV", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @PatchMapping("/{id}/default")
+    public ResponseEntity<Void> setDefault(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @Parameter(description = "Mã định danh (ID) của CV", example = "d4e5f6a7-b8c9-0d1e-2f3a-4b5c6d7e8f9a")
+            @PathVariable String id) {
+        service.setDefault(principal.userId(), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    private Map<String, Object> data(Object value) {
+        return Map.of("success", true, "data", value);
+    }
+}
