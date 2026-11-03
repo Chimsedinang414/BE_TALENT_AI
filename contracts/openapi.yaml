@@ -272,7 +272,7 @@
           "$ref": "#/components/responses/400"
         "401":
           "$ref": "#/components/responses/401"
-      "description": "Only ACTIVE, future deadline, not deleted, and company eligibility checked within its TTL. No REST call or write occurs in GET. Keyword matches literal case-insensitive substring of title or description; location is literal substring. Numeric salary filters use inclusive range overlap, require salaryCurrency and exclude negotiable jobs. No currency conversion. Pagination uses zero-based offset and stable ID tie-breaker; concurrent mutations may shift pages."
+      "description": "Only ACTIVE, future deadline, not deleted, and last known company eligibility is true. Company verification has no time limit; name or tax-code changes require verification again. Background synchronization preserves the last known state during Company outages. No REST call or write occurs in GET. Keyword matches literal case-insensitive substring of title or description; location is literal substring. Numeric salary filters use inclusive range overlap, require salaryCurrency and exclude negotiable jobs. No currency conversion. Pagination uses zero-based offset and stable ID tie-breaker; concurrent mutations may shift pages."
       "parameters":
         -
           "$ref": "#/components/parameters/Page"

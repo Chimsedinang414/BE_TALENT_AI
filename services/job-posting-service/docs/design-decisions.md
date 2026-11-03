@@ -10,15 +10,15 @@ Lựa chọn này tận dụng API Company đang có, không đọc database ser
 
 Tin khác công ty trả 404 thay vì 403 để hạn chế lộ sự tồn tại của tài nguyên. Điều này khiến FE không phân biệt được ID sai với thiếu ownership; đây là hành vi có chủ đích.
 
-## Public visibility có thời hạn trong database
+## Permanent company verification
 
-Không gọi Company REST cho từng item public. Publish/resume/sửa ACTIVE lưu kết quả VERIFIED vào jobs.company_visibility; worker kiểm tra lại công ty có tin ACTIVE/PAUSED còn hạn qua GET /api/v1/companies/{id}. Query public kiểm tra projection bằng EXISTS cùng status/deadline/soft delete, nên tổng số và phân trang không bị sai do lọc sau khi đọc một trang.
+Company Service keeps VERIFIED indefinitely while the company name and tax code remain unchanged. Changing either field resets verification to UNVERIFIED and requires submission and admin approval again. Other profile edits preserve verification.
 
-TTL mặc định 2 phút, worker mỗi 30 giây, một batch tối đa 100 công ty. Lỗi REST, response không hợp lệ hoặc không còn VERIFIED làm eligible=false; hết TTL thì query cũng tự ẩn. Worker ghi observedAt và không cho kết quả bắt đầu kiểm tra cũ hơn ghi đè lần kiểm tra mới. Không ghi lại projection từ GET.
+Job Posting stores a durable projection in jobs.company_visibility, with no TTL. Publish, resume and ACTIVE edits require VERIFIED. Public and saved queries require eligible=true, an ACTIVE job, a future deadline and no soft delete. GET performs no Company REST call or database write.
 
-Trade-off là consistency có độ trễ: công ty vừa mất xác minh có thể còn hiển thị đến TTL, cộng thời gian request đang thực hiện. Khi Company outage kéo dài hoặc nhiều hơn số công ty worker xử lý kịp, tin sẽ bị ẩn và availability giảm. Tránh được N+1 REST và giữ query thuần đọc, nhưng thêm bảng và maintenance worker. Không có event Company phù hợp hiện tại; sau này nên dùng event có version để giảm polling. Schema visibility chỉ là projection cục bộ, không phải nguồn sự thật của Company.
+The background worker synchronizes the existing Company status; it does not re-verify the business. Only a valid response reporting a status other than VERIFIED hides jobs. Transport and response failures preserve the last known status. Reapproval restores eligible jobs after the next successful synchronization.
 
-Nhiều instance có thể kiểm tra cùng một công ty; timestamp upsert ngăn kết quả cũ ghi đè kết quả mới nhưng không claim độc quyền HTTP request. Trade-off là có REST trùng khi scale ngang; nếu tải này đáng kể, cần cơ chế claim/lease hoặc consumer event, không tuyên bố polling hiện tại exactly once.
+Identity changes propagate asynchronously. Company outages and the 100-company batch limit can delay synchronization; the previous status remains in effect until a successful response. There is no expiry-based revocation. Versioned Company events are a possible future improvement.
 
 ## PUT thay toàn bộ nội dung và optimistic locking
 
@@ -68,6 +68,6 @@ Trade-off của ON CONFLICT là phụ thuộc PostgreSQL, phù hợp database d�
 
 ## Health readiness và phạm vi nghiệm thu
 
-/health chỉ kiểm tra process; /ready kiểm tra DB vì hầu hết API phụ thuộc DB. Company tắt không làm cả instance unready: public vẫn đọc được projection còn hạn, catalog vẫn dùng được, còn recruiter báo 503. Hai thread scheduling tách thời gian chờ refresh Company khỏi expiration, nhưng không giải quyết backlog vô hạn; TTL vẫn là rào chắn cuối.
+/health checks the process; /ready checks the database. Company outages preserve the last known verification state. Two scheduler threads separate Company synchronization from job expiration. A backlog can delay propagation of identity changes.
 
 Test dùng HTTP thật vào Spring và PostgreSQL thật; Company Service dùng HTTP stub để tái hiện VERIFIED, REJECTED và outage. Kết quả này xác nhận nội bộ REST và SQL, không thay thế chạy với Auth/Company thật, FE/BFF hoặc benchmark tải lớn. Payment được tạm hoãn; gRPC, Kafka/outbox, Docker và benchmark không được đánh dấu hoàn thành chỉ vì REST đã chạy.

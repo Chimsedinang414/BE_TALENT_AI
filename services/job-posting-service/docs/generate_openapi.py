@@ -187,7 +187,7 @@ paths = {
                             description="Requires RECRUITER and job_post:delete or job_post:*. Immediately hidden from all read APIs. Repeat delete of an owned deleted row is 204; never-owned or missing ID is 404."),
     },
     "/api/v1/jobs": {"get": operation("searchJobs", "Search visible active jobs", ref("JobSummaryPage"), params=filters, errors=(400, 401), description=(
-        "Only ACTIVE, future deadline, not deleted, and company eligibility checked within its TTL. No REST call or write occurs in GET. "
+        "Only ACTIVE, future deadline, not deleted, and last known company eligibility is true. Company verification has no time limit; name or tax-code changes require verification again. Background synchronization preserves the last known state during Company outages. No REST call or write occurs in GET. "
         "Keyword matches literal case-insensitive substring of title or description; location is literal substring. Numeric salary filters use inclusive range overlap, "
         "require salaryCurrency and exclude negotiable jobs. No currency conversion. Pagination uses zero-based offset and stable ID tie-breaker; concurrent mutations may shift pages."))},
     "/api/v1/jobs/{id}": {"get": operation("getPublicJob", "Read a visible job", ref("PublicJobDetail"), params=[p("Id")], errors=(400, 401, 404), description="Same visibility predicate as search and saved jobs. Hidden jobs return 404. GET never increases counters.")},

@@ -44,6 +44,5 @@ server:
 
 jobs:
   scheduling-enabled: ${JOBS_SCHEDULING_ENABLED:true}
-  company-visibility-ttl: ${COMPANY_VISIBILITY_TTL:PT2M}
   company-refresh-delay-ms: ${COMPANY_REFRESH_DELAY_MS:30000}
   expiration-delay-ms: ${JOB_EXPIRATION_DELAY_MS:30000}

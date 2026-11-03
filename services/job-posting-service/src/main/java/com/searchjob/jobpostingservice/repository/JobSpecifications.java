@@ -14,7 +14,7 @@ public final class JobSpecifications {
         var company = companies.from(CompanyVisibility.class);
         companies.select(company.get("companyId")).where(
                 cb.equal(company.get("companyId"), job.get("companyId")),
-                cb.isTrue(company.get("eligible")), cb.greaterThan(company.get("validUntil"), now));
+                cb.isTrue(company.get("eligible")));
         return cb.and(cb.isFalse(job.get("isDeleted")), cb.equal(job.get("status"), PostStatus.ACTIVE),
                 cb.greaterThan(job.get("deadline"), now), cb.exists(companies));
     }

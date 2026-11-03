@@ -96,7 +96,7 @@ Các bộ lọc: keyword, categoryId, location, salaryMin, salaryMax, salaryCurr
 
 - Keyword tìm substring không phân biệt hoa thường trong title hoặc description; location tìm substring tương tự. `%`, `_` và `\` được escape, không coi là wildcard do người dùng nhập. Không tìm full text, không bỏ dấu tiếng Việt.
 - Salary dùng giao nhau hai khoảng, kể cả biên: job.salaryMax >= filter.salaryMin và job.salaryMin <= filter.salaryMax khi có từng đầu mút. Lọc tiền bắt buộc gửi salaryCurrency, loại tin thương lượng và không quy đổi tiền tệ. Có thể lọc riêng isSalaryNegotiable=true khi không lọc khoảng tiền.
-- Public chỉ có ACTIVE, chưa xóa, deadline tương lai và company visibility còn hạn, eligible=true. Công ty mất xác minh có thể còn hiển thị trong TTL kiểm tra, mặc định tối đa khoảng 2 phút cộng thời gian request đang thực hiện; lỗi kiểm tra hoặc hết TTL thì ẩn.
+- Public jobs must be ACTIVE, not deleted, before their deadline and have company eligibility=true. Verification has no TTL. Name or tax-code changes require approval again. Background synchronization updates eligibility from Company Service; failed requests preserve the last known status, so identity changes propagate after a successful synchronization.
 
 Envelope danh sách:
 

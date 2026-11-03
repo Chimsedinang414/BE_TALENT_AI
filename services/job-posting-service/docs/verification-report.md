@@ -1,5 +1,14 @@
 # Báo cáo kiểm thử REST API ngày 31 tháng 10 năm 2026
 
+## Cập nhật ngày 03/11/2026: xác minh một lần
+
+- Xác minh công ty không còn TTL. Migration V4 bỏ cột `valid_until`; V1–V3 giữ nguyên.
+- Worker chỉ đồng bộ trạng thái Company; lỗi HTTP giữ kết quả đã biết, không tự ẩn tin.
+- Company chỉ yêu cầu xác minh lại khi đổi tên hoặc mã số thuế; sửa mô tả vẫn giữ VERIFIED.
+- Đã chạy lại 27 test Job Posting trên PostgreSQL thử nghiệm, gồm nâng cấp V4 và kiểm tra không hết hạn sau 121 giây: tất cả đạt.
+- Đã chạy 9 Company API test trên H2: tất cả đạt, gồm sửa mô tả, đổi tên, khôi phục tên cũ, duyệt lại và đổi mã số thuế.
+- Các kết quả bên dưới là báo cáo lịch sử của ngày 31/10; hành vi TTL được thay thế bởi cập nhật này. Chưa kiểm tra tích hợp hai service thật; Job Posting dùng HTTP stub cho Company.
+
 Đã kiểm tra REST API, migration và đóng gói bằng JDK 21, Spring Boot 4.1.2 và PostgreSQL 17.6 local trên Windows. Kết quả hiện tại không xác nhận tích hợp FE, Auth/Company thật hoặc toàn mốc A/B.
 
 ## Kết quả

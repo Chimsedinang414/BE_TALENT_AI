@@ -213,18 +213,22 @@ class JobRestApiIntegrationTests {
         assertEquals("EXPIRED", jdbc.queryForObject("SELECT post_status FROM jobs.job_posts WHERE job_post_id=?", String.class, id));
         assertEquals(job.path("version").asLong() + 1, jdbc.queryForObject("SELECT version FROM jobs.job_posts WHERE job_post_id=?", Long.class, id));
     }
-    @Test void publicVisibilityExpiresAndRefreshRevalidatesCompany() throws Exception {
+    @Test void verificationDoesNotExpireAndCompanyOutageDoesNotHideJobs() throws Exception {
         var job = published("Company visibility", false);
         assertEquals(200, request("GET", publicPath(job), null, null).statusCode());
         assertEquals(0, publicCompanyCalls.get());
         TEST_CLOCK.advance(121);
-        assertEquals(404, request("GET", publicPath(job), null, null).statusCode());
-        verification.put(COMPANY_A, "REJECTED"); maintenance().refreshCompanies();
+        assertEquals(200, request("GET", publicPath(job), null, null).statusCode());
+        assertEquals(0, publicCompanyCalls.get());
+        companyHttpStatus = 503; maintenance().refreshCompanies();
+        assertEquals(200, request("GET", publicPath(job), null, null).statusCode());
+        companyHttpStatus = 200;
+        verification.put(COMPANY_A, "UNVERIFIED"); maintenance().refreshCompanies();
         assertEquals(404, request("GET", publicPath(job), null, null).statusCode());
         TEST_CLOCK.advance(31); verification.put(COMPANY_A, "VERIFIED"); maintenance().refreshCompanies();
         assertEquals(200, request("GET", publicPath(job), null, null).statusCode());
         TEST_CLOCK.advance(31); companyHttpStatus = 503; maintenance().refreshCompanies();
-        assertEquals(404, request("GET", publicPath(job), null, null).statusCode());
+        assertEquals(200, request("GET", publicPath(job), null, null).statusCode());
     }
     @Test void filtersSalaryOverlapCurrencyKeywordAndPagination() throws Exception {
         published("100% Backend", false);
