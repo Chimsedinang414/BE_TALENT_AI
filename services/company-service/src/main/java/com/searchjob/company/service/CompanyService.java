@@ -54,7 +54,7 @@ public class CompanyService {
     }
 
     @Transactional(readOnly = true)
-    public Page<CompanySearchResponse> searchCompanies(CompanySearchRequest request, int page, int size) {
+    public Page<CompanySearchResponse> searchCompanies(CompanySearchRequest request) {
         if (request.getMinSize() != null
                 && request.getMaxSize() != null
                 && request.getMinSize() > request.getMaxSize()) {
