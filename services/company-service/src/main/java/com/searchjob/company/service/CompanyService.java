@@ -1,15 +1,21 @@
 package com.searchjob.company.service;
 
+import com.searchjob.company.dto.request.CompanySearchRequest;
 import com.searchjob.company.dto.request.CompanyUpsertRequest;
 import com.searchjob.company.dto.response.*;
 import com.searchjob.company.entity.*;
 import com.searchjob.company.exception.CompanyException;
 import com.searchjob.company.repository.*;
+import com.searchjob.company.utils.CompanySpecification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Objects;
@@ -21,7 +27,6 @@ public class CompanyService {
     private final CompanyRepository companies;
     private final IndustryRepository industries;
     private final LocationRepository locations;
-
     public CompanyService(CompanyRepository companies, IndustryRepository industries, LocationRepository locations) {
         this.companies = companies;
         this.industries = industries;
@@ -47,6 +52,35 @@ public class CompanyService {
         return new CompanyPageResponse(result.getContent().stream().map(this::response).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages());
     }
+
+    @Transactional(readOnly = true)
+    public Page<CompanySearchResponse> searchCompanies(CompanySearchRequest request, int page, int size) {
+        if (request.getMinSize() != null
+                && request.getMaxSize() != null
+                && request.getMinSize() > request.getMaxSize()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "minSize must be <= maxSize"
+            );
+        }
+
+        Pageable pageable = PageRequest.of(
+                request.getPage(),
+                request.getSize(),
+                Sort.by("name").ascending()
+                        .and(Sort.by("id").ascending())
+        );
+
+        Specification<Company> specification =
+                CompanySpecification.filter(request);
+
+        // Query database and convert to DTO
+        return companies
+                .findAll(specification, pageable)
+                .map(this::toResponse);
+    }
+
 
     @Transactional
     public CompanyResponse upsert(UUID userId, CompanyUpsertRequest request) {
@@ -151,4 +185,25 @@ public class CompanyService {
     private LocationResponse locationResponse(Location l) {
         return l == null ? null : new LocationResponse(l.getId(), l.getName(), l.getRegion());
     }
+
+
+
+    /////
+    private CompanySearchResponse toResponse(Company company) {
+
+        return new CompanySearchResponse(
+                company.getId(),
+                company.getName(),
+                company.getLogoUrl(),
+                company.getDescription(),
+                company.getWebsite(),
+                company.getCompanySize(),
+                company.getAddress(),
+                company.getIndustry() != null
+                        ? company.getIndustry().getId() : null,
+                company.getLocation() != null
+                        ? company.getLocation().getId() : null
+        );
+    }
 }
+
