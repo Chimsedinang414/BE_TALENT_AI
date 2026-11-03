@@ -75,5 +75,7 @@ htmlcov/
 logs/
 *.log
 
-# ---- Documentation ----
-/docs/
+# ---- Reports (Internal Documentation) ----
+docs/reports/*.md
+**/reports/*.md
+

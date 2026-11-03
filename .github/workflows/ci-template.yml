@@ -1,29 +1,27 @@
 # ============================================
-# CI Pipeline Template — Per Service
+# CI Pipeline — Auth Service
 # ============================================
-# Copy and customize this template for each service.
-# Replace <SERVICE_NAME> with actual service name.
 #
 # Pipeline: lint → type-check → unit-test → build → integration-test
 
-name: CI — <SERVICE_NAME>
+name: CI — auth-service
 
 on:
   push:
     branches: [main, develop]
     paths:
-      - 'services/<SERVICE_NAME>/**'
-      - 'shared/**'
+      - "services/auth-service/**"
+      - "shared/**"
   pull_request:
     branches: [main, develop]
     paths:
-      - 'services/<SERVICE_NAME>/**'
-      - 'shared/**'
+      - "services/auth-service/**"
+      - "shared/**"
 
 env:
-  SERVICE_DIR: services/<SERVICE_NAME>
-  REGISTRY: ghcr.io/${{ github.repository_owner }}
-  IMAGE_NAME: searchjob-<SERVICE_NAME>
+  SERVICE_DIR: services/auth-service
+  REGISTRY: ghcr.io/chimsedinang414
+  IMAGE_NAME: searchjob-auth-service
 
 jobs:
   lint-and-test:
@@ -63,14 +61,13 @@ jobs:
       # - run: npm run test:unit -- --coverage
       #   working-directory: ${{ env.SERVICE_DIR }}
 
-      # ---- Java/Kotlin (Gradle) ----
-      # - uses: actions/setup-java@v4
-      #   with:
-      #     distribution: 'temurin'
-      #     java-version: '21'
-      #     cache: 'gradle'
-      # - run: ./gradlew check
-      #   working-directory: ${{ env.SERVICE_DIR }}
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: services/auth-service/pom.xml
 
       # ---- Python ----
       # - uses: actions/setup-python@v5
@@ -94,8 +91,9 @@ jobs:
       # - run: go test -race -coverprofile=coverage.out ./...
       #   working-directory: ${{ env.SERVICE_DIR }}
 
-      - name: Placeholder
-        run: echo "Configure CI steps for your chosen language"
+      - name: Build and test
+        run: mvn -B verify
+        working-directory: ${{ env.SERVICE_DIR }}
 
   build:
     name: Build Docker Image

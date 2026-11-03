@@ -1,5 +1,7 @@
 package com.searchjob.auth.dto.request;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import com.searchjob.auth.entity.RoleName;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -11,6 +13,7 @@ public class RegisterRequest {
     @NotBlank(message = "Email is required")
     @Email(message = "Invalid email address format")
     @Size(max = 255, message = "Email cannot exceed 255 characters")
+    @Schema(description = "Email duy nhất của tài khoản.", example = "candidate@example.com")
     private String email;
 
     @NotBlank(message = "Password is required")
@@ -19,12 +22,15 @@ public class RegisterRequest {
         regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$",
         message = "Password must contain at least one uppercase letter, one lowercase letter, and one number"
     )
+    @Schema(description = "Mật khẩu 8–128 ký tự, gồm chữ hoa, chữ thường và chữ số.", example = "Password@123")
     private String password;
 
     @NotBlank(message = "Display name is required")
     @Size(min = 2, max = 100, message = "Display name must be between 2 and 100 characters")
+    @Schema(description = "Tên hiển thị, từ 2 đến 100 ký tự.", example = "Nguyen Van A")
     private String displayName;
 
+    @Schema(description = "Vai trò đăng ký: CANDIDATE hoặc RECRUITER. Mặc định CANDIDATE; ADMIN bị chuyển thành CANDIDATE.", example = "CANDIDATE")
     private RoleName role = RoleName.CANDIDATE;
 
     public RegisterRequest() {}

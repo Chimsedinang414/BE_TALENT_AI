@@ -1,5 +1,7 @@
 package com.searchjob.auth.dto.request;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -8,12 +10,15 @@ import java.util.UUID;
 public class CheckPermissionRequest {
 
     @NotNull(message = "User ID is required")
+    @Schema(description = "UUID người dùng cần kiểm tra. Thay bằng ID thật từ register/login/me.", example = "123e4567-e89b-12d3-a456-426614174000")
     private UUID userId;
 
     @NotBlank(message = "Resource is required")
+    @Schema(description = "Tên tài nguyên trong RBAC.", example = "job_post")
     private String resource;
 
     @NotBlank(message = "Action is required")
+    @Schema(description = "Hành động cần kiểm tra trên tài nguyên.", example = "create")
     private String action;
 
     public CheckPermissionRequest() {}

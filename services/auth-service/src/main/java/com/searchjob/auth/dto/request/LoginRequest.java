@@ -1,5 +1,7 @@
 package com.searchjob.auth.dto.request;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
@@ -7,9 +9,11 @@ public class LoginRequest {
 
     @NotBlank(message = "Email is required")
     @Email(message = "Invalid email address format")
+    @Schema(description = "Email đã đăng ký.", example = "candidate@example.com")
     private String email;
 
     @NotBlank(message = "Password is required")
+    @Schema(description = "Mật khẩu tài khoản; tài khoản chỉ đăng nhập xã hội có thể chưa có mật khẩu.", example = "Password@123")
     private String password;
 
     public LoginRequest() {}
