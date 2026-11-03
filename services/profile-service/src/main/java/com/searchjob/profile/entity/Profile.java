@@ -20,6 +20,7 @@ public class Profile {
     public String summary;
     public String location;
     @Field("avatar_url") public String avatarUrl;
+    @Field("avatar_public_id") public String avatarPublicId;
 
     // Các trường thông tin bổ sung từ thiết kế ứng viên
     public Instant dob;
