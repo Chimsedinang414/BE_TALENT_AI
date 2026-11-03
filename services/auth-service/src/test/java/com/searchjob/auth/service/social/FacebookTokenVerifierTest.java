@@ -4,109 +4,155 @@ import com.searchjob.auth.dto.response.SocialUserProfile;
 import com.searchjob.auth.entity.AuthProvider;
 import com.searchjob.auth.exception.SocialAuthException;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
-
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.when;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
-@ExtendWith(MockitoExtension.class)
 class FacebookTokenVerifierTest {
-
-    @Mock
+    private static final String BASE = "https://graph.facebook.com/v23.0/";
     private RestTemplate restTemplate;
-
-    private FacebookTokenVerifier facebookTokenVerifier;
+    private MockRestServiceServer server;
+    private FacebookTokenVerifier verifier;
 
     @BeforeEach
     void setUp() {
-        facebookTokenVerifier = new FacebookTokenVerifier(restTemplate);
+        restTemplate = new RestTemplate();
+        server = MockRestServiceServer.bindTo(restTemplate).build();
+        verifier = new FacebookTokenVerifier(restTemplate, "app-123", "test-secret", "v23.0");
     }
 
     @Test
-    @DisplayName("should verify Facebook token successfully and return user profile")
-    void should_verify_facebook_token_successfully() {
-        Map<String, Object> pictureData = Map.of("data", Map.of("url", "https://fb.com/avatar.jpg"));
-        Map<String, Object> fbResponse = Map.of(
-            "id", "fb_98765",
-            "name", "Facebook User",
-            "email", "fb.user@facebook.com",
-            "picture", pictureData
-        );
-
-        when(restTemplate.exchange(
-            anyString(),
-            eq(HttpMethod.GET),
-            isNull(),
-            any(ParameterizedTypeReference.class),
-            eq("valid_fb_token")
-        )).thenReturn(ResponseEntity.ok(fbResponse));
-
-        SocialUserProfile profile = facebookTokenVerifier.verify("valid_fb_token");
-
-        assertThat(profile).isNotNull();
+    void acceptsValidUserTokenForConfiguredApp() {
+        expectDebug(validDebug());
+        expectProfile("""
+                {"id":"fb-123","email":"user@example.com","name":"Facebook User",
+                 "picture":{"data":{"url":"https://example.com/avatar.jpg"}}}
+                """);
+        SocialUserProfile profile = verifier.verify("user-token");
         assertThat(profile.getProvider()).isEqualTo(AuthProvider.FACEBOOK);
-        assertThat(profile.getProviderUserId()).isEqualTo("fb_98765");
-        assertThat(profile.getEmail()).isEqualTo("fb.user@facebook.com");
-        assertThat(profile.getDisplayName()).isEqualTo("Facebook User");
-        assertThat(profile.getAvatarUrl()).isEqualTo("https://fb.com/avatar.jpg");
+        assertThat(profile.getProviderUserId()).isEqualTo("fb-123");
+        assertThat(profile.getEmail()).isEqualTo("user@example.com");
+        assertThat(profile.getAvatarUrl()).isEqualTo("https://example.com/avatar.jpg");
+        server.verify();
     }
 
     @Test
-    @DisplayName("should throw SocialAuthException when Facebook token is blank")
-    void should_throw_when_token_is_blank() {
-        assertThatThrownBy(() -> facebookTokenVerifier.verify("  "))
-            .isInstanceOf(SocialAuthException.class)
-            .hasMessageContaining("empty");
+    void rejectsOtherAppBeforeRequestingProfile() {
+        expectDebug(validDebug().replace("app-123", "other-app"));
+        assertRejected("not issued for this application");
     }
 
     @Test
-    @DisplayName("should throw SocialAuthException when email is not provided by Facebook")
-    void should_throw_when_email_missing() {
-        Map<String, Object> fbResponse = Map.of(
-            "id", "fb_no_email",
-            "name", "No Email User"
-        );
-
-        when(restTemplate.exchange(
-            anyString(),
-            eq(HttpMethod.GET),
-            isNull(),
-            any(ParameterizedTypeReference.class),
-            eq("token_without_email")
-        )).thenReturn(ResponseEntity.ok(fbResponse));
-
-        assertThatThrownBy(() -> facebookTokenVerifier.verify("token_without_email"))
-            .isInstanceOf(SocialAuthException.class)
-            .hasMessageContaining("did not grant email permission");
+    void rejectsInvalidTokenBeforeRequestingProfile() {
+        expectDebug("{\"data\":{\"is_valid\":false}}");
+        assertRejected("invalid or expired");
     }
 
     @Test
-    @DisplayName("should throw SocialAuthException when Facebook Graph API returns 401 Unauthorized")
-    void should_throw_when_facebook_api_errors() {
-        when(restTemplate.exchange(
-            anyString(),
-            eq(HttpMethod.GET),
-            isNull(),
-            any(ParameterizedTypeReference.class),
-            eq("expired_token")
-        )).thenThrow(new HttpClientErrorException(HttpStatus.UNAUTHORIZED, "Unauthorized"));
+    void rejectsMissingDebugData() {
+        expectDebug("{}");
+        assertRejected("invalid or expired");
+    }
 
-        assertThatThrownBy(() -> facebookTokenVerifier.verify("expired_token"))
-            .isInstanceOf(SocialAuthException.class)
-            .hasMessageContaining("Facebook token verification failed");
+    @Test
+    void rejectsMissingAppId() {
+        expectDebug(validDebug().replace("\"app_id\":\"app-123\",", ""));
+        assertRejected("not issued for this application");
+    }
+
+    @Test
+    void rejectsPageToken() {
+        expectDebug(validDebug().replace("USER", "PAGE"));
+        assertRejected("user access token is required");
+    }
+
+    @Test
+    void rejectsExpiredTokenEvenWhenProviderSaysValid() {
+        expectDebug(validDebug().replace("4102444800", "1"));
+        assertRejected("expired");
+    }
+
+    @Test
+    void rejectsExpiredDataAccess() {
+        expectDebug(validDebug().replace("\"data_access_expires_at\":0", "\"data_access_expires_at\":1"));
+        assertRejected("expired");
+    }
+
+    @Test
+    void rejectsProfileIdentityDifferentFromInspectedUser() {
+        expectDebug(validDebug());
+        expectProfile("{\"id\":\"someone-else\",\"email\":\"user@example.com\"}");
+        assertRejected("does not match profile");
+    }
+
+    @Test
+    void rejectsMissingEmail() {
+        expectDebug(validDebug());
+        expectProfile("{\"id\":\"fb-123\",\"name\":\"No Email\"}");
+        assertRejected("did not grant email permission");
+    }
+
+    @Test
+    void rejectsProviderHttpError() {
+        server.expect(requestTo(BASE + "debug_token?input_token=user-token"))
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+        assertRejected("Facebook token verification failed");
+    }
+
+    @Test
+    void rejectsBlankTokenWithoutCallingProvider() {
+        assertThatThrownBy(() -> verifier.verify(" ")).isInstanceOf(SocialAuthException.class)
+                .hasMessageContaining("empty");
+        server.verify();
+    }
+
+    @Test
+    void missingConfigurationDisablesFacebookWithoutCallingProvider() {
+        for (String[] credentials : new String[][]{{"", "secret"}, {"app", " "}}) {
+            FacebookTokenVerifier unconfigured = new FacebookTokenVerifier(restTemplate,
+                    credentials[0], credentials[1], "");
+            assertThatThrownBy(() -> unconfigured.verify("user-token"))
+                    .isInstanceOf(SocialAuthException.class).hasMessageContaining("not configured");
+        }
+        server.verify();
+    }
+
+    @Test
+    void rejectsInvalidApiVersion() {
+        assertThatThrownBy(() -> new FacebookTokenVerifier(restTemplate, "app", "secret", "bad/version"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("FACEBOOK_API_VERSION");
+    }
+
+    private String validDebug() {
+        return """
+                {"data":{"is_valid":true,"app_id":"app-123","type":"USER",
+                 "user_id":"fb-123","expires_at":4102444800,"data_access_expires_at":0}}
+                """;
+    }
+
+    private void expectDebug(String response) {
+        server.expect(requestTo(BASE + "debug_token?input_token=user-token"))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer app-123|test-secret"))
+                .andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
+    }
+
+    private void expectProfile(String response) {
+        server.expect(requestTo(BASE + "me?fields=id,name,email,picture.width(250).height(250)"))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
+                .andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
+    }
+
+    private void assertRejected(String message) {
+        assertThatThrownBy(() -> verifier.verify("user-token"))
+                .isInstanceOf(SocialAuthException.class).hasMessageContaining(message);
+        server.verify();
     }
 }

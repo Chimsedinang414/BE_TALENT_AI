@@ -4,6 +4,9 @@ server:
     context-path: /
 
 spring:
+  config:
+    # Resolve the repository-root .env when running from services/auth-service.
+    import: optional:file:../../.env[.properties]
   application:
     name: auth-service
   datasource:
@@ -48,6 +51,14 @@ jwt:
   access-token-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
   # 7 days = 604,800,000 ms
   refresh-token-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+
+oauth:
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+  facebook:
+    client-id: ${FACEBOOK_CLIENT_ID:}
+    client-secret: ${FACEBOOK_CLIENT_SECRET:}
+    api-version: ${FACEBOOK_API_VERSION:}
 
 logging:
   level:

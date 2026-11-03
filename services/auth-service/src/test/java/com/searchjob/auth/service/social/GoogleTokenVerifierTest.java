@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class GoogleTokenVerifierTest {
@@ -33,7 +34,7 @@ class GoogleTokenVerifierTest {
 
     @BeforeEach
     void setUp() {
-        googleTokenVerifier = new GoogleTokenVerifier(restTemplate);
+        googleTokenVerifier = new GoogleTokenVerifier(restTemplate, "talentai.apps.googleusercontent.com");
     }
 
     @Test
@@ -41,6 +42,7 @@ class GoogleTokenVerifierTest {
     void should_verify_google_token_successfully() {
         Map<String, Object> googleResponse = Map.of(
             "sub", "google_12345",
+            "aud", "talentai.apps.googleusercontent.com",
             "email", "candidate@gmail.com",
             "name", "Candidate Name",
             "picture", "https://avatar.url/pic.jpg",
@@ -64,6 +66,35 @@ class GoogleTokenVerifierTest {
         assertThat(profile.getDisplayName()).isEqualTo("Candidate Name");
         assertThat(profile.getAvatarUrl()).isEqualTo("https://avatar.url/pic.jpg");
         assertThat(profile.isEmailVerified()).isTrue();
+    }
+
+    @Test
+    void rejectsTokenIssuedForAnotherApplication() {
+        stubResponse(Map.of("sub", "google_12345", "aud", "another-app", "email", "user@gmail.com"));
+        assertThatThrownBy(() -> googleTokenVerifier.verify("token"))
+                .isInstanceOf(SocialAuthException.class).hasMessageContaining("not issued for this application");
+    }
+
+    @Test
+    void rejectsMissingAudience() {
+        stubResponse(Map.of("sub", "google_12345", "email", "user@gmail.com"));
+        assertThatThrownBy(() -> googleTokenVerifier.verify("token"))
+                .isInstanceOf(SocialAuthException.class).hasMessageContaining("not issued for this application");
+    }
+
+    @Test
+    void missingClientIdDisablesGoogleLoginWithoutCallingProvider() {
+        GoogleTokenVerifier unconfigured = new GoogleTokenVerifier(restTemplate, " ");
+        assertThatThrownBy(() -> unconfigured.verify("token"))
+                .isInstanceOf(SocialAuthException.class).hasMessageContaining("not configured");
+        verifyNoInteractions(restTemplate);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void stubResponse(Map<String, Object> response) {
+        when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), isNull(),
+                any(ParameterizedTypeReference.class), eq("token")))
+                .thenReturn(ResponseEntity.ok(response));
     }
 
     @Test
