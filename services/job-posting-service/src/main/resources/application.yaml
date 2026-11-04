@@ -40,7 +40,16 @@ clients:
     read-timeout: 3s
 
 server:
-  port: 3004
+  port: ${JOB_SERVICE_PORT:3004}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    try-it-out-enabled: true
 
 jobs:
   scheduling-enabled: ${JOBS_SCHEDULING_ENABLED:true}

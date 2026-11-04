@@ -1,12 +1,18 @@
 package com.searchjob.company.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+
 import java.util.Map;
 
 @RestController
+@Tag(name = "Health & Readiness", description = "Endpoints kiểm tra trạng thái hoạt động của service")
 public class HealthController {
     private final JdbcTemplate jdbc;
 
@@ -15,12 +21,21 @@ public class HealthController {
     }
 
     @GetMapping("/health")
-    Map<String, String> health() {
+    @Operation(summary = "Liveness probe", description = "Kiểm tra service còn sống hay không")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Service đang hoạt động bình thường")
+    })
+    public Map<String, String> health() {
         return Map.of("status", "UP", "service", "company-service");
     }
 
     @GetMapping("/ready")
-    ResponseEntity<Map<String, String>> ready() {
+    @Operation(summary = "Readiness probe", description = "Kiểm tra kết nối cơ sở dữ liệu để tiếp nhận traffic")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Database kết nối thành công, sẵn sàng nhận request"),
+            @ApiResponse(responseCode = "503", description = "Database không khả dụng, service chưa sẵn sàng")
+    })
+    public ResponseEntity<Map<String, String>> ready() {
         try {
             jdbc.queryForObject("SELECT 1", Integer.class);
             return ResponseEntity.ok(Map.of("status", "UP"));
