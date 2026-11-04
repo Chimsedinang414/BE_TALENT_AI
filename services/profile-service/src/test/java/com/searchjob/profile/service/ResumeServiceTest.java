@@ -158,6 +158,23 @@ class ResumeServiceTest {
     }
 
     @Test
+    @DisplayName("Should fail upload without writing to local S3 when fallback is disabled")
+    void should_fail_upload_without_s3_when_fallback_is_disabled() {
+        ResumeService cloudOnlyService = new ResumeService(
+                resumeRepository, s3Client, cloudinaryService, "resume-bucket", "CLOUDINARY", false);
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "my resume.pdf", "application/pdf", "%PDF-1.7 sample".getBytes());
+        cloudinaryService.throwException = new RuntimeException("Cloudinary unavailable");
+
+        assertThatThrownBy(() -> cloudOnlyService.upload("user-1", file, null))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(500));
+
+        assertThat(cloudinaryService.uploadCount.get()).isEqualTo(1);
+        assertThat(s3PutCalled.get()).isFalse();
+    }
+
+    @Test
     @DisplayName("Should delete asset from Cloudinary and S3 when deleting resume")
     void should_delete_from_storage_when_deleting_resume() {
         Resume resume = new Resume();
