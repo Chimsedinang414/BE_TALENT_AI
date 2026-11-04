@@ -5,6 +5,9 @@ import com.searchjob.company.dto.request.CompanyUpsertRequest;
 import com.searchjob.company.dto.request.VerificationDecisionRequest;
 import com.searchjob.company.dto.response.*;
 import com.searchjob.company.service.CompanyService;
+import com.searchjob.company.service.CompanyImageService;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 import com.searchjob.company.entity.VerificationStatus;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -18,9 +21,23 @@ import java.util.UUID;
 @RequestMapping("/api/v1")
 public class CompanyController {
     private final CompanyService service;
+    private final CompanyImageService imageService;
 
-    public CompanyController(CompanyService service) {
+    public CompanyController(CompanyService service, CompanyImageService imageService) {
         this.service = service;
+        this.imageService = imageService;
+    }
+
+    @PostMapping(value = "/recruiter/company/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ApiResponse<CompanyResponse> uploadLogo(@AuthenticationPrincipal UUID userId,
+                                            @RequestParam("file") MultipartFile file) {
+        return ApiResponse.success(imageService.uploadLogo(userId, file));
+    }
+
+    @PostMapping(value = "/recruiter/company/cover", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ApiResponse<CompanyResponse> uploadCover(@AuthenticationPrincipal UUID userId,
+                                             @RequestParam("file") MultipartFile file) {
+        return ApiResponse.success(imageService.uploadCover(userId, file));
     }
 
     @GetMapping("/recruiter/company")
