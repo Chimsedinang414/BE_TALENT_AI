@@ -17,6 +17,12 @@ Each developer runs isolated database containers and volumes locally. Database s
 
 To inspect service health, run `docker compose -f docker-compose.infra.yml ps`. Database volumes are persistent and local to each developer. Removing them with `docker compose -f docker-compose.infra.yml down -v` permanently deletes local database data.
 
+## Shared cloud file storage
+
+The currently implemented file-upload endpoints are in profile-service: candidate avatars and CVs. Both use Cloudinary. Configure every developer's local `.env` with the same team's `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`; keep `STORAGE_PRIMARY_PROVIDER=CLOUDINARY` and `STORAGE_FALLBACK_ENABLED=false`. With fallback disabled (the default), a Cloudinary error fails the upload instead of storing a CV on that developer's local MinIO.
+
+Cloudinary stores file contents, not profile-service records. To see the same profiles, avatar metadata, and CV list across team members, their profile-service instances must also connect to the same secured `searchjob_profiles` MongoDB database. Keep both services private and credentials in `.env` or a secret manager, never in Git. CV raw assets currently use ordinary Cloudinary delivery URLs; do not upload real personal CVs until the team's access-control/privacy policy accounts for that.
+
 ## Payment provider sandbox setup
 
 The payment service supports PayOS, MoMo, and ZaloPay. Select the provider per order by sending `paymentMethod` as `PAYOS`, `MOMO`, or `ZALOPAY` to `POST /api/v1/orders`; omitted values default to PayOS. The selected provider is saved on the order and determines which signed webhook is accepted.
