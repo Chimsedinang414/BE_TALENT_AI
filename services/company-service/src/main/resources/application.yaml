@@ -1,4 +1,10 @@
 spring:
+  config:
+    import: "optional:file:./.env[.properties]"
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   application:
     name: company-service
 
@@ -27,14 +33,18 @@ spring:
 server:
   port: ${COMPANY_SERVICE_PORT:3003}
 
+app:
+  cors:
+    allowed-origins: ${COMPANY_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173}
+
 jwt:
   # Must match the signing secret configured in auth-service.
   secret: ${JWT_SECRET:dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==}
 
 cloudinary:
-  cloud-name: ${CLOUDINARY_CLOUD_NAME:demo}
-  api-key: ${CLOUDINARY_API_KEY:}
-  api-secret: ${CLOUDINARY_API_SECRET:}
+  cloud-name: ${CLOUDINARY_CLOUD_NAME}
+  api-key: ${CLOUDINARY_API_KEY}
+  api-secret: ${CLOUDINARY_API_SECRET}
   folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}
 
 springdoc:
