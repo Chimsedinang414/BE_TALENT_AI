@@ -105,7 +105,7 @@ Môi trường thực thi đã dùng Maven 3.10.0 có sẵn với JAVA_HOME đ�
 - Xác minh hiện là luồng trạng thái quản trị; chưa có upload hồ sơ pháp lý hoặc lịch sử người duyệt/lý do từ chối.
 - API danh mục chỉ đọc. Dữ liệu được quản trị bằng SQL; seed chỉ là dữ liệu mẫu.
 - JWT được kiểm tra tại chỗ. Thu hồi quyền/khóa tài khoản ở auth-service chưa làm access token hiện hành mất hiệu lực tức thời.
-- Chưa thêm upload ảnh/S3, Kafka publisher hoặc API xóa công ty.
+- Chưa thêm upload ảnh, Kafka publisher hoặc API xóa công ty.
 - Bảng outbox trong init chung được giữ lại, chưa có cơ chế phát sự kiện.
 - Chưa có contracts/openapi.yaml trong repository; API được ghi lại trong docs/api.md, chưa thể xác minh đầy đủ hợp đồng FE ngoài các endpoint đã ghi trong quy tắc dự án.
 - Database thật của người dùng cần chạy script nâng cấp trước khi khởi động bản service có cột version.

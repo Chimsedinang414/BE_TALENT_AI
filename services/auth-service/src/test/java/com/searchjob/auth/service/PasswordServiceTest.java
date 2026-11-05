@@ -211,10 +211,9 @@ class PasswordServiceTest {
     void should_request_password_reset_and_dispatch_email_when_user_exists() {
         ForgotPasswordRequest request = new ForgotPasswordRequest("user@example.com");
 
-        Optional<String> tokenOpt = passwordService.requestPasswordReset(request);
+        passwordService.requestPasswordReset(request);
 
-        assertThat(tokenOpt).isPresent();
-        String rawToken = tokenOpt.get();
+        String rawToken = sentRawToken.get();
         assertThat(rawToken).hasSize(64); // 32 bytes hex = 64 characters
 
         assertThat(deletedTokenUserIds).contains(sampleUser.getId());
@@ -231,13 +230,12 @@ class PasswordServiceTest {
     }
 
     @Test
-    @DisplayName("should return empty optional and not send email when user not found")
+    @DisplayName("should not create a token or send email when user not found")
     void should_return_empty_when_email_not_found() {
         ForgotPasswordRequest request = new ForgotPasswordRequest("unknown@example.com");
 
-        Optional<String> tokenOpt = passwordService.requestPasswordReset(request);
+        passwordService.requestPasswordReset(request);
 
-        assertThat(tokenOpt).isEmpty();
         assertThat(savedTokens).isEmpty();
         assertThat(emailSent.get()).isFalse();
     }
@@ -304,9 +302,8 @@ class PasswordServiceTest {
         );
 
         ForgotPasswordRequest request = new ForgotPasswordRequest("user@example.com");
-        Optional<String> tokenOpt = serviceWithFailingEmail.requestPasswordReset(request);
+        serviceWithFailingEmail.requestPasswordReset(request);
 
-        assertThat(tokenOpt).isPresent();
         assertThat(savedTokens).hasSize(1);
     }
 }
