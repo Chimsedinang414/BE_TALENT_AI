@@ -164,6 +164,53 @@ class ProfileServiceTest {
     }
 
     @Test
+    void updateProfileWithJobPreferencesAndKeepsLegacyLocationInSync() {
+        Profile profile = new Profile();
+        profile.userId = "user-1";
+        profile.createdAt = Instant.parse("2025-01-01T00:00:00Z");
+        when(profiles.findByUserId("user-1")).thenReturn(Optional.of(profile));
+        when(profiles.save(any(Profile.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProfileUpdateRequest request = new ProfileUpdateRequest(
+                null, null, null, null, null, null, null, null, null, null,
+                "Digital marketing", 15_000_000L, 20_000_000L, "VND", null, 0, null,
+                null, null, null,
+                List.of("IT Phần cứng - Mạng", "IT Phần mềm", "Ngân hàng"),
+                "UNDER_1_YEAR", true,
+                List.of("Đà Nẵng"), List.of("Mới tốt nghiệp"), List.of("Freelance"),
+                new ProfileUpdateRequest.WorkPreferencesRequest(false, true, true)
+        );
+
+        Profile result = service.updateProfile("user-1", fakeClaims(null, null), request);
+
+        assertEquals(List.of("IT Phần cứng - Mạng", "IT Phần mềm", "Ngân hàng"), result.desiredIndustries);
+        assertEquals("UNDER_1_YEAR", result.experienceLevel);
+        assertTrue(result.salaryNegotiable);
+        assertEquals(List.of("Đà Nẵng"), result.desiredLocations);
+        assertEquals("Đà Nẵng", result.desiredLocation);
+        assertEquals(List.of("Mới tốt nghiệp"), result.currentSeniorityLevels);
+        assertEquals(List.of("Freelance"), result.employmentTypes);
+        assertFalse(result.workPreferences.hybrid);
+        assertTrue(result.workPreferences.thirteenthMonthSalary);
+        assertTrue(result.workPreferences.healthInsurance);
+    }
+
+    @Test
+    void legacyDesiredLocationUpdatesDesiredLocations() {
+        Profile profile = new Profile();
+        profile.userId = "user-1";
+        when(profiles.findByUserId("user-1")).thenReturn(Optional.of(profile));
+        when(profiles.save(any(Profile.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Profile result = service.updateProfile("user-1", fakeClaims(null, null),
+                new ProfileUpdateRequest(null, null, null, null, null, null, null, null, null, null,
+                        null, null, null, "VND", "Hà Nội", null, null, null, null, null));
+
+        assertEquals("Hà Nội", result.desiredLocation);
+        assertEquals(List.of("Hà Nội"), result.desiredLocations);
+    }
+
+    @Test
     void addEducationWithIsStudyingTrue() {
         when(educations.save(any(Education.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -204,6 +251,27 @@ class ProfileServiceTest {
         verify(cloudinaryService).uploadImage(eq(file), eq("avatars/user-1"));
         assertThat(result.avatarUrl).isEqualTo("https://res.cloudinary.com/demo/image/upload/avatar.png");
         assertThat(result.avatarPublicId).isEqualTo("new_avatar_id");
+    }
+
+    @Test
+    @DisplayName("Should preserve the previous avatar when Cloudinary upload fails")
+    void should_preserve_previous_avatar_when_cloudinary_upload_fails() {
+        Profile profile = new Profile();
+        profile.userId = "user-1";
+        profile.avatarUrl = "https://res.cloudinary.com/demo/avatar-old.png";
+        profile.avatarPublicId = "old_avatar_id";
+        when(profiles.findByUserId("user-1")).thenReturn(Optional.of(profile));
+
+        MockMultipartFile file = new MockMultipartFile("file", "avatar.png", "image/png", "img".getBytes());
+        when(cloudinaryService.uploadImage(eq(file), eq("avatars/user-1")))
+                .thenThrow(new RuntimeException("Cloudinary unavailable"));
+
+        assertThrows(RuntimeException.class, () -> service.uploadAvatar("user-1", fakeClaims(null, null), file));
+
+        assertEquals("https://res.cloudinary.com/demo/avatar-old.png", profile.avatarUrl);
+        assertEquals("old_avatar_id", profile.avatarPublicId);
+        verify(profiles, never()).save(any(Profile.class));
+        verify(cloudinaryService, never()).delete(anyString(), anyString());
     }
 
     @Test

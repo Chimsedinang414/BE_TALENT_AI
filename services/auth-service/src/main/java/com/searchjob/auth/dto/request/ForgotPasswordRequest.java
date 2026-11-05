@@ -9,7 +9,7 @@ public class ForgotPasswordRequest {
 
     @NotBlank(message = "Email is required")
     @Email(message = "Invalid email format")
-    @Schema(description = "Email cần đặt lại mật khẩu. Hiện trả resetToken trực tiếp khi tài khoản tồn tại; chưa tích hợp gửi email.", example = "candidate@example.com")
+    @Schema(description = "Email nhận hướng dẫn đặt lại mật khẩu. API luôn trả cùng một thông báo để bảo vệ quyền riêng tư.", example = "candidate@example.com")
     private String email;
 
     public ForgotPasswordRequest() {}

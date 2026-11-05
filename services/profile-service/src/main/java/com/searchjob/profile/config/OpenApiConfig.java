@@ -38,7 +38,7 @@ public class OpenApiConfig {
                 .description(
                     "Microservice quản lý hồ sơ ứng viên (Candidate Profile), kỹ năng (Skills), "
                     + "học vấn (Education), kinh nghiệm làm việc (Experience), chứng chỉ (Certificates), "
-                    + "và tải lên/quản lý CV (Resumes) với kho lưu trữ đối tượng S3/MinIO cho nền tảng TalentAI."
+                    + "và tải lên/quản lý CV (Resumes) trên Cloudinary cho nền tảng TalentAI."
                 )
                 .version("1.0.0")
                 .contact(new Contact()

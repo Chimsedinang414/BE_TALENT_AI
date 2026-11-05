@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 public class ResetPasswordRequest {
 
     @NotBlank(message = "Reset token is required")
-    @Schema(description = "Reset token thực nhận từ forgot-password, dùng một lần, hết hạn sau 15 phút.", example = "replace-with-resetToken-from-forgot-password")
+    @Schema(description = "Reset token trong liên kết nhận qua email; dùng một lần, hết hạn sau 15 phút.", example = "paste-token-from-reset-email")
     private String token;
 
     @NotBlank(message = "New password is required")

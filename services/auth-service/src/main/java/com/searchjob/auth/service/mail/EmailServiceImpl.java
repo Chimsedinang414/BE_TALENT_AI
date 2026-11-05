@@ -42,8 +42,7 @@ public class EmailServiceImpl implements EmailService {
 
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
         if (mailSender == null) {
-            log.warn("[EmailService] JavaMailSender is not configured. Simulating email dispatch.");
-            log.warn("[EmailService] Password reset link for [{}]: {}", recipientEmail, resetUrl);
+            log.error("[EmailService] JavaMailSender is not configured; password reset email was not sent");
             return;
         }
 
@@ -66,8 +65,7 @@ public class EmailServiceImpl implements EmailService {
             mailSender.send(message);
             log.info("[EmailService] Password reset email successfully dispatched to {}", recipientEmail);
         } catch (MessagingException | RuntimeException ex) {
-            log.error("[EmailService] Failed to send password reset email to {}: {}. Fallback reset URL: {}",
-                    recipientEmail, ex.getMessage(), resetUrl);
+            log.error("[EmailService] Failed to send password reset email: {}", ex.getMessage());
         }
     }
 
