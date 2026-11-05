@@ -1,6 +1,8 @@
 server:
-  port: ${PORT:3002}
+  port: ${PORT:${PROFILE_SERVICE_PORT:3002}}
 spring:
+  config:
+    import: "optional:file:../../.env[.properties]"
   application:
     name: profile-service
   servlet:

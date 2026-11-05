@@ -1,7 +1,12 @@
 spring:
     application:
         name: company-service
-
+    config:
+        import: "optional:file:../../.env[.properties]"
+    servlet:
+        multipart:
+            max-file-size: 5MB
+            max-request-size: 6MB
     datasource:
         url: jdbc:postgresql://${COMPANY_DB_HOST:localhost}:${COMPANY_DB_PORT:15432}/${COMPANY_DB_NAME:searchjob_company}?currentSchema=${COMPANY_DB_SCHEMA:company}
         username: ${COMPANY_DB_USER:svc_company}
@@ -25,6 +30,10 @@ spring:
 
 server:
     port: ${COMPANY_SERVICE_PORT:3003}
+
+app:
+    cors:
+        allowed-origins: ${COMPANY_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173}
 
 jwt:
     # Must match the signing secret configured in auth-service.

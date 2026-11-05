@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: "optional:file:../../.env[.properties]"
   application:
     name: job-posting-service
   task:
@@ -7,9 +9,9 @@ spring:
         size: 2
 
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:15432/searchjob_jobs?currentSchema=jobs}
-    username: ${DB_USERNAME:svc_jobs}
-    password: ${DB_PASSWORD}
+    url: ${DB_URL:jdbc:postgresql://${JOBS_DB_HOST:localhost}:${JOBS_DB_PORT:15432}/${JOBS_DB_NAME:searchjob_jobs}?currentSchema=${JOBS_DB_SCHEMA:jobs}}
+    username: ${DB_USERNAME:${JOBS_DB_USER:svc_jobs}}
+    password: ${DB_PASSWORD:${JOBS_DB_PASSWORD}}
     driverClassName: org.postgresql.Driver
 
   jpa:
@@ -22,11 +24,11 @@ spring:
           time_zone: UTC
   flyway:
     enabled: ${FLYWAY_ENABLED:true}
-    default-schema: jobs
-    schemas: jobs
+    default-schema: ${JOBS_DB_SCHEMA:jobs}
+    schemas: ${JOBS_DB_SCHEMA:jobs}
     create-schemas: false
-    user: ${MIGRATION_DB_USERNAME:${DB_USERNAME:svc_jobs}}
-    password: ${MIGRATION_DB_PASSWORD:${DB_PASSWORD}}
+    user: ${MIGRATION_DB_USERNAME:${DB_USERNAME:${JOBS_DB_USER:svc_jobs}}}
+    password: ${MIGRATION_DB_PASSWORD:${DB_PASSWORD:${JOBS_DB_PASSWORD}}}
     baseline-on-migrate: true
     baseline-version: 0
 
@@ -40,7 +42,7 @@ clients:
     read-timeout: 3s
 
 server:
-  port: ${JOB_SERVICE_PORT:3004}
+  port: ${JOB_SERVICE_PORT:${JOBS_SERVICE_PORT:3004}}
 
 springdoc:
   api-docs:
