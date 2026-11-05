@@ -3,6 +3,7 @@ package com.searchjob.auth.service.social;
 import com.searchjob.auth.dto.response.SocialUserProfile;
 import com.searchjob.auth.entity.AuthProvider;
 import com.searchjob.auth.exception.SocialAuthException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +26,7 @@ public class GoogleTokenVerifier implements SocialTokenVerifier {
     private final RestTemplate restTemplate;
     private final String expectedClientId;
 
+    @Autowired
     public GoogleTokenVerifier(
             RestTemplate restTemplate,
             @Value("${oauth.google.client-id:${GOOGLE_CLIENT_ID:}}") String expectedClientId

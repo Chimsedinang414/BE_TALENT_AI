@@ -39,6 +39,18 @@ class CompanyApiTests {
     @Autowired private LocationRepository locations;
 
     @Test
+    void allowsAnonymousCompanySearchWithFilters() throws Exception {
+        mvc.perform(get("/api/v1/companies")
+                        .param("name", "Example")
+                        .param("industryId", "1")
+                        .param("locationId", "1")
+                        .param("page", "0")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+    }
+
+    @Test
     void requiresAuthenticationAndRecruiterRole() throws Exception {
         mvc.perform(get(OWN)).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));

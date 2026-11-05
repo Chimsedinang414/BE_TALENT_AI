@@ -14,6 +14,7 @@ import com.searchjob.profile.repository.ProfileRepository;
 import io.jsonwebtoken.Claims;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,6 +34,7 @@ public class ProfileService {
     private final CertificateRepository certificateRepository;
     private final CloudinaryService cloudinaryService;
 
+    @Autowired
     public ProfileService(ProfileRepository repository, EducationRepository educationRepository,
                           ExperienceRepository experienceRepository, CertificateRepository certificateRepository,
                           CloudinaryService cloudinaryService) {
@@ -79,7 +81,7 @@ public class ProfileService {
         if (request.desiredLocation() != null) p.desiredLocation = request.desiredLocation();
         if (request.yearsOfExperience() != null) p.yearsOfExperience = request.yearsOfExperience();
         if (request.jobSearchStatus() != null) p.jobSearchStatus = request.jobSearchStatus();
-        if (request.isSearchable() != null) p.privacy.isSearchable = request.isSearchable();
+        if (request.searchable() != null) p.privacy.isSearchable = request.searchable();
         if (request.showEmail() != null) p.privacy.showEmail = request.showEmail();
         if (request.showPhone() != null) p.privacy.showPhone = request.showPhone();
         return save(p);
@@ -138,13 +140,15 @@ public class ProfileService {
 
     public List<Education> getEducation(String userId) { return educationRepository.findAllByUserIdOrderByStartDateDesc(userId); }
     public Education addEducation(String userId, EducationRequest r) {
-        Education e = new Education(); e.id = UUID.randomUUID().toString(); e.userId = userId; e.institution = r.institution();
-        e.degree = r.degree(); e.fieldOfStudy = r.fieldOfStudy(); e.startDate = r.startDate(); e.endDate = r.endDate(); e.gpa = r.gpa();
+        Education e = new Education(); e.id = UUID.randomUUID().toString(); e.userId = userId; e.school = r.school();
+        e.degree = r.degree(); e.fieldOfStudy = r.fieldOfStudy(); e.startDate = r.startDate(); e.endDate = r.endDate();
+        e.description = r.description(); e.isStudying = r.isStudying();
         return educationRepository.save(e);
     }
     public Education updateEducation(String userId, String id, EducationRequest r) {
         Education e = educationRepository.findByUserIdAndId(userId, id).orElseThrow(() -> notFound("Education not found"));
-        e.institution = r.institution(); e.degree = r.degree(); e.fieldOfStudy = r.fieldOfStudy(); e.startDate = r.startDate(); e.endDate = r.endDate(); e.gpa = r.gpa();
+        e.school = r.school(); e.degree = r.degree(); e.fieldOfStudy = r.fieldOfStudy(); e.startDate = r.startDate(); e.endDate = r.endDate();
+        e.description = r.description(); e.isStudying = r.isStudying();
         return educationRepository.save(e);
     }
     public void deleteEducation(String userId, String id) { educationRepository.delete(educationRepository.findByUserIdAndId(userId, id).orElseThrow(() -> notFound("Education not found"))); }

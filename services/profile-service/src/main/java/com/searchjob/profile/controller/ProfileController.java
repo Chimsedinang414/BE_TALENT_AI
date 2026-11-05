@@ -130,7 +130,7 @@ public class ProfileController {
     public Map<String, Object> setSkills(
             @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
             @Valid @RequestBody SkillsRequest request) {
-        return data(Map.of("skills", service.updateSkills(principal.userId(), principal.claims(), request.skills()).skills));
+        return data(Map.of("skills", service.setSkills(principal.userId(), principal.claims(), request.skills()).skills));
     }
 
     // ==========================================

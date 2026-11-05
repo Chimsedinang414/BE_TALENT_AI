@@ -6,6 +6,7 @@ import com.searchjob.profile.entity.Resume;
 import com.searchjob.profile.repository.ResumeRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,7 @@ public class ResumeService {
     private final String primaryProvider;
     private final boolean fallbackEnabled;
 
+    @Autowired
     public ResumeService(ResumeRepository repository,
                          S3Client s3,
                          CloudinaryService cloudinaryService,
