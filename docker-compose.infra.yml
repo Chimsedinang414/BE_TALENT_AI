@@ -112,26 +112,6 @@ services:
       timeout: 10s
       retries: 5
 
-  # ---- MinIO (S3-compatible object storage) ----
-  minio:
-    image: minio/minio:latest
-    container_name: searchjob-minio
-    restart: unless-stopped
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
-    command: server /data --console-address ":9001"
-    volumes:
-      - minio_data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 15s
-      timeout: 10s
-      retries: 5
-
   # ---- Jaeger (Distributed Tracing) ----
   jaeger:
     image: jaegertracing/all-in-one:1.54
@@ -154,4 +134,3 @@ volumes:
   redis_data:
   elasticsearch_data:
   kafka_data:
-  minio_data:
