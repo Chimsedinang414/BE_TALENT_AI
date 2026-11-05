@@ -51,6 +51,84 @@ class CompanyApiTests {
     }
 
     @Test
+    void publicEndpointsAllowAnonymousFrontendRequests() throws Exception {
+        for (String path : List.of("/api/v1/companies", "/api/v1/industries",
+                "/api/v1/locations", "/health", "/ready")) {
+            mvc.perform(get(path).header("Origin", "http://localhost:5173"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+        }
+        // A public detail endpoint reaches the controller without authentication.
+        mvc.perform(get("/api/v1/companies/" + UUID.randomUUID())
+                        .header("Origin", "http://localhost:3000"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("COMPANY_NOT_FOUND"))
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"));
+    }
+
+    @Test
+    void frontendPreflightsDoNotRequireJwtOnPublicRecruiterOrAdminEndpoints() throws Exception {
+        String[][] endpoints = {
+                {"/api/v1/companies", "GET"},
+                {"/api/v1/companies/" + UUID.randomUUID(), "GET"},
+                {"/api/v1/industries", "GET"},
+                {"/api/v1/locations", "GET"},
+                {OWN, "GET"}, {OWN, "PUT"},
+                {OWN + "/logo", "POST"}, {OWN + "/cover", "POST"},
+                {OWN + "/verification", "POST"},
+                {"/api/v1/admin/companies", "GET"},
+                {"/api/v1/admin/companies/" + UUID.randomUUID() + "/verification", "PATCH"}
+        };
+        for (String origin : List.of("http://localhost:3000", "http://localhost:5173",
+                "http://127.0.0.1:3000", "http://127.0.0.1:5173")) {
+            for (String[] endpoint : endpoints) {
+                mvc.perform(options(endpoint[0]).header("Origin", origin)
+                                .header("Access-Control-Request-Method", endpoint[1])
+                                .header("Access-Control-Request-Headers", "authorization,content-type,x-correlation-id"))
+                        .andExpect(status().isOk())
+                        .andExpect(header().string("Access-Control-Allow-Origin", origin))
+                        .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+            }
+        }
+    }
+
+    @Test
+    void corsRetainsAuthenticationRoleChecksAndRejectsUnlistedOrigins() throws Exception {
+        String origin = "http://localhost:5173";
+        mvc.perform(get(OWN).header("Origin", origin))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("Access-Control-Allow-Origin", origin));
+        mvc.perform(get(OWN).header("Origin", origin)
+                        .header("Authorization", token(UUID.randomUUID(), "CANDIDATE")))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("Access-Control-Allow-Origin", origin));
+        mvc.perform(get("/api/v1/admin/companies").header("Origin", origin)
+                        .header("Authorization", token(UUID.randomUUID(), "RECRUITER")))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("Access-Control-Allow-Origin", origin));
+        mvc.perform(get(OWN).header("Origin", origin).header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("Access-Control-Allow-Origin", origin));
+        mvc.perform(options(OWN).header("Origin", "https://unlisted.example")
+                        .header("Access-Control-Request-Method", "PUT"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test
+    void authorizedFrontendCanUpdateCompanyAndAdminCanListCompanies() throws Exception {
+        mvc.perform(put(OWN).header("Origin", "http://localhost:5173")
+                        .header("Authorization", token(UUID.randomUUID(), "RECRUITER"))
+                        .contentType(MediaType.APPLICATION_JSON).content(profile("TAX-CORS")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+        mvc.perform(get("/api/v1/admin/companies").header("Origin", "http://localhost:3000")
+                        .header("Authorization", token(UUID.randomUUID(), "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"));
+    }
+
+    @Test
     void requiresAuthenticationAndRecruiterRole() throws Exception {
         mvc.perform(get(OWN)).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
