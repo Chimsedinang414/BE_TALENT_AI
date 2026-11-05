@@ -79,6 +79,10 @@ public class CloudinaryServiceImpl implements CloudinaryService {
             String publicId = (String) uploadResult.get("public_id");
             String url = (String) uploadResult.get("url");
             String secureUrl = (String) uploadResult.get("secure_url");
+            if (publicId == null || publicId.isBlank() || secureUrl == null || secureUrl.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "Cloudinary returned an incomplete upload result");
+            }
             String format = (String) uploadResult.get("format");
             String resType = (String) uploadResult.get("resource_type");
             long bytes = uploadResult.get("bytes") instanceof Number n ? n.longValue() : file.getSize();

@@ -10,14 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
-import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.*;
-
-import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,9 +21,6 @@ class ResumeServiceTest {
 
     private FakeResumeRepository resumeRepository;
     private FakeCloudinaryService cloudinaryService;
-    private S3Client s3Client;
-    private AtomicBoolean s3PutCalled;
-    private AtomicBoolean s3DeleteCalled;
 
     private ResumeService service;
 
@@ -37,30 +28,7 @@ class ResumeServiceTest {
     void setUp() {
         resumeRepository = new FakeResumeRepository();
         cloudinaryService = new FakeCloudinaryService();
-        s3PutCalled = new AtomicBoolean(false);
-        s3DeleteCalled = new AtomicBoolean(false);
-
-        s3Client = (S3Client) Proxy.newProxyInstance(
-                S3Client.class.getClassLoader(),
-                new Class<?>[]{S3Client.class},
-                (proxy, method, args) -> {
-                    if ("putObject".equals(method.getName())) {
-                        s3PutCalled.set(true);
-                        return PutObjectResponse.builder().build();
-                    }
-                    if ("deleteObject".equals(method.getName())) {
-                        s3DeleteCalled.set(true);
-                        return DeleteObjectResponse.builder().build();
-                    }
-                    if ("headBucket".equals(method.getName())) {
-                        return HeadBucketResponse.builder().build();
-                    }
-                    return null;
-                }
-        );
-
-        // Mặc định: CLOUDINARY là primary, S3 là backup/fallback
-        service = new ResumeService(resumeRepository, s3Client, cloudinaryService, "resume-bucket", "CLOUDINARY", true);
+        service = new ResumeService(resumeRepository, cloudinaryService);
     }
 
     @Test
@@ -73,7 +41,6 @@ class ResumeServiceTest {
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
 
         assertThat(cloudinaryService.uploadCount.get()).isEqualTo(0);
-        assertThat(s3PutCalled.get()).isFalse();
     }
 
     @Test
@@ -86,7 +53,6 @@ class ResumeServiceTest {
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
 
         assertThat(cloudinaryService.uploadCount.get()).isEqualTo(0);
-        assertThat(s3PutCalled.get()).isFalse();
     }
 
     @Test
@@ -100,12 +66,11 @@ class ResumeServiceTest {
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
 
         assertThat(cloudinaryService.uploadCount.get()).isEqualTo(0);
-        assertThat(s3PutCalled.get()).isFalse();
     }
 
     @Test
-    @DisplayName("Should upload to Cloudinary as primary storage without calling S3")
-    void should_upload_to_cloudinary_as_primary_storage_without_calling_s3() {
+    @DisplayName("Should upload resume to Cloudinary")
+    void should_upload_resume_to_cloudinary() {
         byte[] pdf = "%PDF-1.7 sample".getBytes();
         MockMultipartFile file = new MockMultipartFile("file", "my resume.pdf", "application/pdf", pdf);
 
@@ -129,65 +94,38 @@ class ResumeServiceTest {
         assertThat(result.storageProvider).isEqualTo("CLOUDINARY");
         assertThat(result.fileUrl).isEqualTo("https://res.cloudinary.com/demo/raw/upload/my_resume.pdf");
         assertThat(result.cloudinaryPublicId).isEqualTo("searchjob/resumes/user-1/my_resume_123");
-        assertThat(result.objectKey).isNull(); // S3 KHÔNG được lưu khi Cloudinary thành công!
         assertThat(result.isDefault).isTrue();
 
         assertThat(cloudinaryService.uploadCount.get()).isEqualTo(1);
-        assertThat(s3PutCalled.get()).isFalse(); // Xác minh S3 không bị gọi
     }
 
     @Test
-    @DisplayName("Should fallback to S3 when Cloudinary upload fails and fallback is enabled")
-    void should_fallback_to_s3_when_cloudinary_upload_fails() {
+    @DisplayName("Should fail upload when Cloudinary is unavailable")
+    void should_fail_upload_when_cloudinary_is_unavailable() {
         byte[] pdf = "%PDF-1.7 sample".getBytes();
         MockMultipartFile file = new MockMultipartFile("file", "my resume.pdf", "application/pdf", pdf);
 
-        // Giả lập Cloudinary lỗi
         cloudinaryService.throwException = new RuntimeException("Cloudinary network timeout");
 
-        Resume result = service.upload("user-1", file, null);
-
-        assertThat(result.userId).isEqualTo("user-1");
-        assertThat(result.fileName).isEqualTo("my_resume.pdf");
-        assertThat(result.storageProvider).isEqualTo("S3");
-        assertThat(result.objectKey).isNotNull();
-        assertThat(result.cloudinaryPublicId).isNull();
-
-        assertThat(cloudinaryService.uploadCount.get()).isEqualTo(1); // Đã thử Cloudinary
-        assertThat(s3PutCalled.get()).isTrue(); // Tự động fallback sang S3 thành công!
-    }
-
-    @Test
-    @DisplayName("Should fail upload without writing to local S3 when fallback is disabled")
-    void should_fail_upload_without_s3_when_fallback_is_disabled() {
-        ResumeService cloudOnlyService = new ResumeService(
-                resumeRepository, s3Client, cloudinaryService, "resume-bucket", "CLOUDINARY", false);
-        MockMultipartFile file = new MockMultipartFile(
-                "file", "my resume.pdf", "application/pdf", "%PDF-1.7 sample".getBytes());
-        cloudinaryService.throwException = new RuntimeException("Cloudinary unavailable");
-
-        assertThatThrownBy(() -> cloudOnlyService.upload("user-1", file, null))
+        assertThatThrownBy(() -> service.upload("user-1", file, null))
                 .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(500));
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(502));
 
         assertThat(cloudinaryService.uploadCount.get()).isEqualTo(1);
-        assertThat(s3PutCalled.get()).isFalse();
     }
 
     @Test
-    @DisplayName("Should delete asset from Cloudinary and S3 when deleting resume")
+    @DisplayName("Should delete asset from Cloudinary when deleting resume")
     void should_delete_from_storage_when_deleting_resume() {
         Resume resume = new Resume();
         resume.id = "resume-1";
         resume.userId = "user-1";
         resume.cloudinaryPublicId = "searchjob/resumes/user-1/my_resume_123";
-        resume.objectKey = "user-1/cv-1/1-resume-1-my_resume.pdf";
         resumeRepository.save(resume);
 
         service.delete("user-1", "resume-1");
 
         assertThat(cloudinaryService.deletedPublicId).isEqualTo("searchjob/resumes/user-1/my_resume_123");
-        assertThat(s3DeleteCalled.get()).isTrue();
         assertThat(resumeRepository.findById("resume-1")).isEmpty();
     }
 

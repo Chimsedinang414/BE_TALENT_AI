@@ -9,7 +9,7 @@
     { "key": "BASE_URL", "value": "http://localhost:3001", "type": "string" },
     { "key": "ACCESS_TOKEN", "value": "", "type": "string" },
     { "key": "REFRESH_TOKEN", "value": "", "type": "string" },
-    { "key": "RESET_TOKEN", "value": "", "type": "string" }
+    { "key": "RESET_TOKEN", "value": "paste token from reset email", "type": "string" }
   ],
   "item": [
     {
@@ -203,23 +203,8 @@
           }
         },
         {
-          "name": "Forgot Password (lấy resetToken)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 200) {",
-                  "  const json = pm.response.json();",
-                  "  if (json.resetToken) {",
-                  "    pm.collectionVariables.set('RESET_TOKEN', json.resetToken);",
-                  "    console.log('Reset Token saved:', json.resetToken);",
-                  "  }",
-                  "}"
-                ]
-              }
-            }
-          ],
+          "name": "Forgot Password (nhận reset link qua email)",
+          "description": "Cấu hình SMTP cho auth-service. Sau request, lấy token trong email và dán vào collection variable RESET_TOKEN.",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -231,7 +216,7 @@
           }
         },
         {
-          "name": "Reset Password (dùng resetToken từ bước trên)",
+          "name": "Reset Password (dùng token từ email)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
