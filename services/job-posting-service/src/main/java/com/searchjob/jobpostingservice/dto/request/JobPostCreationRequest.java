@@ -36,6 +36,10 @@ public class JobPostCreationRequest {
     private Boolean isSalaryNegotiable = false;
     @Size(max = 500)
     private String location;
+
+    // Omitted/null preserves structured locations on updates; [] explicitly clears them.
+    @Size(max = 20)
+    private List<@jakarta.validation.Valid @NotNull JobLocationRequest> locations;
     private ExperienceLevel experienceLevel;
     private JobType jobType;
     private WorkMode workMode;

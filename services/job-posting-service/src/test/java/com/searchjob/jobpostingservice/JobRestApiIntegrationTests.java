@@ -130,6 +130,64 @@ class JobRestApiIntegrationTests {
     String publicPath(JsonNode job) { return "/api/v1/jobs/" + job.path("jobPostId").asText(); }
     JobMaintenance maintenance() { return new JobMaintenance(jdbc, companyClient, visibility, TEST_CLOCK); }
 
+    String structuredBody(String title, String addresses) {
+        return fullBody(title, false).replace("\"location\":\"Da Nang\"", "\"locations\":" + addresses);
+    }
+    @Test void catalogsAndStructuredLocationsSupportExactFiltersWithoutDuplicateJobs() throws Exception {
+        var provinces = data(request("GET", "/api/v1/job-locations", null, null), 200);
+        assertEquals(34, provinces.size());
+        long province = provinces.get(0).path("id").asLong();
+        var wards = data(request("GET", "/api/v1/job-locations?parentId=" + province, null, null), 200);
+        assertTrue(wards.size() >= 2);
+        long ward1 = wards.get(0).path("id").asLong(), ward2 = wards.get(1).path("id").asLong();
+        String addresses = "[{\"provinceId\":%d,\"wardId\":%d,\"addressLine\":\"123 Test\"},{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(province, ward1, province, ward2);
+        var job = command(create(structuredBody("Structured", addresses)), "publish");
+        assertEquals(2, job.path("locations").size());
+        assertTrue(job.path("location").asText().contains(wards.get(0).path("name").asText()));
+        assertEquals(2, data(request("GET", publicPath(job), null, null), 200).path("locations").size());
+        String base = "/api/v1/jobs?companyId=" + COMPANY_A;
+        var page = data(request("GET", base + "&provinceId=" + province + "&size=1", null, null), 200);
+        assertEquals(1, page.path("totalElements").asLong());
+        assertEquals(2, page.path("items").get(0).path("locations").size());
+        assertEquals(1, data(request("GET", base + "&wardId=" + ward2, null, null), 200).path("totalElements").asLong());
+        long otherProvince = provinces.get(1).path("id").asLong();
+        long otherWard = data(request("GET", "/api/v1/job-locations?parentId=" + otherProvince, null, null), 200).get(0).path("id").asLong();
+        var multi = command(create(structuredBody("Two cities", "[{\"provinceId\":%d,\"wardId\":%d},{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(province, ward1, otherProvince, otherWard))), "publish");
+        assertEquals(0, data(request("GET", base + "&provinceId=" + province + "&wardId=" + otherWard, null, null), 200).path("totalElements").asLong());
+        assertEquals(1, data(request("GET", base + "&provinceId=" + otherProvince + "&wardId=" + otherWard, null, null), 200).path("totalElements").asLong());
+        assertEquals(2, data(request("GET", "/api/v1/recruiter/jobs?provinceId=" + province, null, recruiterA), 200).path("totalElements").asLong());
+        assertEquals(200, request("POST", "/api/v1/saved-jobs", "{\"jobPostId\":\"" + multi.path("jobPostId").asText() + "\"}", candidateA).statusCode());
+        assertEquals(200, request("GET", "/api/v1/saved-jobs", null, candidateA).statusCode());
+    }
+    @Test void validatesLocationTypesHierarchyAndNestedFields() throws Exception {
+        var provinces = data(request("GET", "/api/v1/job-locations", null, null), 200);
+        long province = provinces.get(0).path("id").asLong(), other = provinces.get(1).path("id").asLong();
+        long ward = data(request("GET", "/api/v1/job-locations?parentId=" + other, null, null), 200).get(0).path("id").asLong();
+        for (String addresses : List.of("[null]", "[{}]", "[{\"provinceId\":-1}]", "[{\"provinceId\":999999999}]",
+                "[{\"provinceId\":" + ward + "}]", "[{\"provinceId\":" + province + ",\"wardId\":" + ward + "}]",
+                "[{\"provinceId\":" + province + ",\"districtId\":" + ward + "}]")) {
+            assertEquals(400, request("POST", "/api/v1/recruiter/jobs", structuredBody("Invalid", addresses), recruiterA).statusCode(), addresses);
+        }
+        assertEquals(400, request("GET", "/api/v1/job-locations?parentId=-1", null, null).statusCode());
+        assertEquals(400, request("GET", "/api/v1/job-locations?parentId=999999999", null, null).statusCode());
+        for (String query : List.of("provinceId=-1", "wardId=0", "districtId=abc"))
+            assertEquals(400, request("GET", "/api/v1/jobs?" + query, null, null).statusCode());
+    }
+    @Test void legacyUpdatesPreserveLocationsAndExplicitEmptyArrayClearsThem() throws Exception {
+        long province = jdbc.queryForObject("SELECT min(id) FROM jobs.locations WHERE type='PROVINCE'", Long.class);
+        var job = command(create(structuredBody("Before", "[{\"provinceId\":" + province + "}]")), "publish");
+        job = data(request("PUT", jobPath(job), fullBody("Legacy update", false).strip().replaceFirst("\\}$", ",\"version\":" + job.path("version").asLong() + "}"), recruiterA), 200);
+        assertEquals(1, job.path("locations").size());
+        assertNotEquals("Da Nang", job.path("location").asText());
+        String body = fullBody("Cleared", false).strip().replaceFirst("\\}$", ",\"locations\":[],\"version\":" + job.path("version").asLong() + "}");
+        job = data(request("PUT", jobPath(job), body, recruiterA), 200);
+        assertEquals(0, job.path("locations").size());
+        assertEquals("Da Nang", job.path("location").asText());
+        assertEquals(0, data(request("GET", "/api/v1/jobs?companyId=" + COMPANY_A + "&provinceId=" + province, null, null), 200).path("totalElements").asLong());
+    }
+
     @Test void supportsWholeLifecycleAndReadOnlyPublicGet() throws Exception {
         var job = published("Lifecycle", false);
         String id = job.path("jobPostId").asText();
@@ -317,17 +375,25 @@ class JobRestApiIntegrationTests {
         assertEquals(job.path("version").asLong() + 1, jdbc.queryForObject("SELECT version FROM jobs.job_posts WHERE job_post_id=?", Long.class, id));
     }
     @Test void listQueriesDoNotGrowPerJob() throws Exception {
-        for (int i = 0; i < 5; i++) published("Query count " + i, false);
+        long province = jdbc.queryForObject("SELECT min(id) FROM jobs.locations WHERE type='PROVINCE'", Long.class);
+        for (int i = 0; i < 5; i++) command(create(structuredBody("Query count " + i,
+                "[{\"provinceId\":" + province + "}]")), "publish");
         var statistics = entityManagerFactory.unwrap(org.hibernate.SessionFactory.class).getStatistics();
         statistics.setStatisticsEnabled(true);
         try {
             statistics.clear();
             var result = data(request("GET", "/api/v1/jobs?companyId=" + COMPANY_A + "&size=2", null, null), 200);
             assertEquals(5, result.path("totalElements").asLong());
-            assertTrue(statistics.getPrepareStatementCount() <= 2, "Public list must use page and count queries only");
+            assertTrue(statistics.getPrepareStatementCount() <= 3, "Public list must use page, count and one batch for locations");
             statistics.clear();
             data(request("GET", "/api/v1/recruiter/jobs?size=2", null, recruiterA), 200);
-            assertTrue(statistics.getPrepareStatementCount() <= 3, "Recruiter list must hydrate associations in one batch");
+            assertTrue(statistics.getPrepareStatementCount() <= 4, "Recruiter list must batch skills and locations");
+            statistics.clear();
+            data(request("GET", "/api/v1/jobs?companyId=" + COMPANY_A + "&size=4", null, null), 200);
+            assertTrue(statistics.getPrepareStatementCount() <= 3, "More jobs must not add per-job location queries");
+            statistics.clear();
+            data(request("GET", "/api/v1/recruiter/jobs?size=4", null, recruiterA), 200);
+            assertTrue(statistics.getPrepareStatementCount() <= 4, "More recruiter jobs must not add per-job association queries");
         } finally { statistics.setStatisticsEnabled(false); }
     }
     @Autowired jakarta.persistence.EntityManagerFactory entityManagerFactory;

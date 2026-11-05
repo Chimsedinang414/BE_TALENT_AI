@@ -51,6 +51,10 @@ creation = {
     "salaryCurrency": text(pattern="^[A-Z]{3}$", default="VND"),
     "isSalaryNegotiable": scalar("boolean", default=False),
     "location": text(nullable=True, maxLength=500),
+    "locations": array(ref("JobLocationRequest"), nullable=True, maxItems=20, description=(
+        "Omitted/null preserves structured addresses on PUT; [] clears them. A nonempty list replaces them and "
+        "generates legacy location display text, ignoring the supplied location. IDs belong to Job Service. "
+        "provinceId includes cities at province level. Ward may belong directly to province.")),
     "experienceLevel": text(nullable=True, enum=experience),
     "jobType": text(nullable=True, enum=job_types),
     "workMode": text(nullable=True, enum=work_modes),
@@ -59,7 +63,7 @@ creation = {
 }
 summary = {
     "jobPostId": uuid, "companyId": uuid, "categoryId": integer(), "title": text(),
-    "location": text(), "salaryMin": integer(nullable=True), "salaryMax": integer(nullable=True),
+    "location": text(), "locations": array(ref("JobLocation")), "salaryMin": integer(nullable=True), "salaryMax": integer(nullable=True),
     "salaryCurrency": text(), "isSalaryNegotiable": scalar("boolean"),
     "experienceLevel": text(enum=experience), "jobType": text(enum=job_types), "workMode": text(enum=work_modes),
     "deadline": instant, "publishedAt": instant,
@@ -68,16 +72,30 @@ recruiter_detail = {**creation, "jobPostId": uuid, "companyId": uuid, "status": 
                     "createdAt": instant, "updatedAt": instant, "version": integer(minimum=0),
                     "publishedAt": text(format="date-time", nullable=True), "closedAt": text(format="date-time", nullable=True),
                     "closeReason": text(nullable=True, maxLength=500)}
+recruiter_detail["location"] = text(nullable=True)
+recruiter_detail["locations"] = array(ref("JobLocation"))
 public_detail = {**summary, "description": text(), "requirements": text(), "benefits": text(nullable=True),
                  "skills": array(ref("Skill")), "headCount": integer(minimum=1)}
 
 schemas = {
+    "JobLocationRequest": obj({
+        "provinceId": integer(minimum=1), "districtId": integer(nullable=True, minimum=1),
+        "wardId": integer(nullable=True, minimum=1), "addressLine": text(nullable=True, maxLength=500),
+    }, ["provinceId"], description="IDs must exist, have the correct type and form a valid parent-child chain."),
+    "JobLocation": obj({
+        "provinceId": integer(), "districtId": integer(nullable=True), "wardId": integer(nullable=True),
+        "addressLine": text(nullable=True),
+    }, ["provinceId"], description="Structured job address. Legacy jobs have an empty locations array."),
+    "AdministrativeLocation": obj({
+        "id": integer(), "code": text(), "name": text(), "type": text(enum=["PROVINCE", "DISTRICT", "WARD"]),
+        "parentId": integer(nullable=True),
+    }, ["id", "code", "name", "type", "parentId"]),
     "JobPostCreationRequest": obj(creation, description=(
         "Draft content may be omitted. Explicit null is rejected for skillIds, salaryCurrency and isSalaryNegotiable. "
         "salaryMin must not exceed salaryMax. Category and skills must exist. Deadline, if provided, must be in the future. "
         "Unknown fields including companyId, status, counters and audit fields are ignored.")),
     "JobPostUpdateRequest": {"allOf": [ref("JobPostCreationRequest"), obj({"version": integer(minimum=0)}, ["version"])],
-                             "description": "PUT fully replaces content and skills. Omitted content resets to null or its creation default. ACTIVE content must satisfy publish validation."},
+                             "description": "PUT replaces content and skills. Omitted content resets to null/default, except omitted/null locations preserves existing structured addresses and their display text. Send locations: [] to clear them and use supplied legacy location. ACTIVE content must satisfy publish validation."},
     "JobCommandRequest": obj({"version": integer(minimum=0), "reason": text(nullable=True, maxLength=500)}, ["version"],
                              description="reason is used only by close; a blank or omitted reason becomes closed_by_recruiter."),
     "JobPostResponse": obj(recruiter_detail, ["jobPostId", "companyId", "status", "skillIds", "version", "createdAt", "updatedAt"],
@@ -131,12 +149,15 @@ parameters = {
 }
 filter_fields = {
     "keyword": text(maxLength=200), "categoryId": integer(minimum=1), "location": text(maxLength=500),
+    "provinceId": integer(minimum=1), "districtId": integer(minimum=1), "wardId": integer(minimum=1),
     "salaryMin": integer(minimum=0), "salaryMax": integer(minimum=0), "salaryCurrency": text(pattern="^[A-Z]{3}$"),
     "isSalaryNegotiable": scalar("boolean"), "experienceLevel": text(enum=experience),
     "jobType": text(enum=job_types), "workMode": text(enum=work_modes), "companyId": uuid,
 }
 for name, schema in filter_fields.items():
     parameters[name] = param(name, schema)
+for name in ["provinceId", "districtId", "wardId"]:
+    parameters[name]["description"] = "Exact Job Service location ID; all provided IDs must match one address. Unknown or incompatible IDs return an empty page."
 
 
 def p(name):
@@ -182,13 +203,13 @@ paths = {
     "/api/v1/recruiter/jobs/{id}": {
         "get": operation("getRecruiterJob", "Read an owned job", ref("JobPostResponse"), authenticated=True, params=[p("Id")], errors=(400, 401, 403, 404, 503)),
         "put": operation("replaceRecruiterJob", "Replace content and skill selection", ref("JobPostResponse"), authenticated=True, params=[p("Id")], request="JobPostUpdateRequest", errors=auth_errors,
-                         description="Requires RECRUITER and job_post:update or job_post:*. DRAFT/ACTIVE/PAUSED only. ACTIVE updates also require current verified company and full publish validation. All content is replaced; client cannot set status or audit fields."),
+                         description="Requires RECRUITER and job_post:update or job_post:*. DRAFT/ACTIVE/PAUSED only. ACTIVE updates also require current verified company and full publish validation. Content is replaced except omitted/null structured locations are preserved; client cannot set status or audit fields."),
         "delete": operation("deleteRecruiterJob", "Soft delete an owned job", status=204, authenticated=True, params=[p("Id"), p("Version")], errors=auth_errors,
                             description="Requires RECRUITER and job_post:delete or job_post:*. Immediately hidden from all read APIs. Repeat delete of an owned deleted row is 204; never-owned or missing ID is 404."),
     },
     "/api/v1/jobs": {"get": operation("searchJobs", "Search visible active jobs", ref("JobSummaryPage"), params=filters, errors=(400, 401), description=(
         "Only ACTIVE, future deadline, not deleted, and last known company eligibility is true. Company verification has no time limit; name or tax-code changes require verification again. Background synchronization preserves the last known state during Company outages. No REST call or write occurs in GET. "
-        "Keyword matches literal case-insensitive substring of title or description; location is literal substring. Numeric salary filters use inclusive range overlap, "
+        "Keyword matches literal case-insensitive substring of title or description; location is literal substring. Location ID filters match the same address without duplicate jobs. Legacy jobs need mapped IDs to match these filters. Numeric salary filters use inclusive range overlap, "
         "require salaryCurrency and exclude negotiable jobs. No currency conversion. Pagination uses zero-based offset and stable ID tie-breaker; concurrent mutations may shift pages."))},
     "/api/v1/jobs/{id}": {"get": operation("getPublicJob", "Read a visible job", ref("PublicJobDetail"), params=[p("Id")], errors=(400, 401, 404), description="Same visibility predicate as search and saved jobs. Hidden jobs return 404. GET never increases counters.")},
     "/api/v1/saved-jobs": {
@@ -221,9 +242,15 @@ for endpoint in ["health", "ready"]:
     if endpoint == "ready":
         paths["/ready"]["get"]["responses"]["503"] = {"description": "Database unavailable", "content": {"application/json": {"schema": ref("Health")}}}
 
+paths["/api/v1/job-locations"] = {"get": operation("listJobLocations", "List provinces/cities or direct children of parentId",
+    array(ref("AdministrativeLocation")), params=[param("parentId", integer(minimum=1))], errors=(400, 401),
+    description=("Local snapshot; no runtime external API calls. Without parentId returns root provinces/cities. "
+                 "With parentId returns direct children; unknown parentId returns 400. IDs differ from Company Service locationId. "
+                 "Current seed has province/city to ward; DISTRICT is available for separately curated catalogs."))}
+
 contract = {
     "openapi": "3.0.3",
-    "info": {"title": "Job Posting REST API", "version": "0.2.0", "description": (
+    "info": {"title": "Job Posting REST API", "version": "0.3.0", "description": (
         "REST contract for recruiter CRUD, lifecycle, public search, saved jobs and catalogs. Payment/quota is deferred. "
         "gRPC and Kafka/outbox are not implemented by this REST release. All time values are ISO-8601 UTC. "
         "An Authorization header, if supplied on public routes, must still contain a valid access token.")},
@@ -270,7 +297,7 @@ def yaml_lines(value, depth=0):
 if __name__ == "__main__":
     validate_references(contract)
     operations = [op["operationId"] for path in paths.values() for op in path.values()]
-    assert len(operations) == len(set(operations)) == 18
+    assert len(operations) == len(set(operations)) == 19
     destination = ROOT / "openapi.yaml"
     destination.write_text("\n".join(yaml_lines(contract)) + "\n", encoding="utf-8")
     print(f"Generated {destination.name}: {len(operations)} operations; all local refs resolved")
