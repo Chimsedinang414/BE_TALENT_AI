@@ -22,13 +22,15 @@ public class JobPostService {
     private final SkillRepository skills;
     private final CompanyVisibilityService visibility;
     private final Clock clock;
+    private final JobLocationService jobLocations;
     public JobPostService(JobPostRepository jobs, JobCategoryRepository categories, SkillRepository skills,
-                          CompanyVisibilityService visibility, Clock clock) {
+                          CompanyVisibilityService visibility, Clock clock, JobLocationService jobLocations) {
         this.jobs = jobs;
         this.categories = categories;
         this.skills = skills;
         this.visibility = visibility;
         this.clock = clock;
+        this.jobLocations = jobLocations;
     }
     @Transactional
     public JobPostResponse createDraft(UUID userId, CompanyClient.Company company, JobPostCreationRequest request) {
@@ -134,7 +136,16 @@ public class JobPostService {
         job.setRequirements(request.getRequirements()); job.setBenefits(request.getBenefits());
         job.setSalaryMin(request.getSalaryMin()); job.setSalaryMax(request.getSalaryMax());
         job.setSalaryCurrency(request.getSalaryCurrency()); job.setIsSalaryNegotiable(request.getIsSalaryNegotiable());
-        job.setLocation(request.getLocation()); job.setExperienceLevel(request.getExperienceLevel());
+        if (request.getLocations() != null) {
+            var resolved = jobLocations.resolve(request.getLocations());
+            job.getLocations().clear();
+            job.getLocations().addAll(resolved.locations());
+            // Preserve the legacy display field; structured data is authoritative when supplied.
+            job.setLocation(resolved.locations().isEmpty() ? request.getLocation() : resolved.label());
+        } else if (job.getLocations().isEmpty()) {
+            job.setLocation(request.getLocation());
+        }
+        job.setExperienceLevel(request.getExperienceLevel());
         job.setJobType(request.getJobType()); job.setWorkMode(request.getWorkMode());
         job.setHeadCount(request.getHeadCount()); job.setDeadline(request.getDeadline());
         // Collection-only edits must also dirty the parent so @Version detects races.
