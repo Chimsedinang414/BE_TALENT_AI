@@ -16,8 +16,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class JobClientTransportTests {
     static final String TOKEN="client-transport-test-credential-32-characters";
-    static final String CERT="../job-posting-service/src/test/resources/grpc/test-cert.pem";
-    static final String KEY="../job-posting-service/src/test/resources/grpc/test-key.pem";
+    static final String CERT="src/test/resources/grpc/test-cert.pem";
+    static final String KEY="src/test/resources/grpc/test-key.pem";
     static final UUID JOB=UUID.randomUUID();
     @Test void actualTlsAndServiceCredentialWorkForBothRpcMethods() throws Exception {
         ServerInterceptor authentication=new ServerInterceptor() {
@@ -56,7 +56,7 @@ class JobClientTransportTests {
         } finally { client.close(); server.shutdownNow().awaitTermination(5,TimeUnit.SECONDS); }
     }
     @Test void unreachableServerHasBoundedDeadline() throws Exception {
-        var server=ServerBuilder.forPort(0).addService(new JobServiceGrpc.JobServiceImplBase()).build().start();
+        var server=ServerBuilder.forPort(0).addService(new JobServiceGrpc.JobServiceImplBase() {}).build().start();
         int port=server.getPort(); server.shutdownNow().awaitTermination(5,TimeUnit.SECONDS);
         var client=new JobClient("127.0.0.1",port,TOKEN,true,"",Duration.ofMillis(100));
         long start=System.nanoTime();

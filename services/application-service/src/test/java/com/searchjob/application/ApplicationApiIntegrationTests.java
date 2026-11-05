@@ -1,5 +1,13 @@
 package com.searchjob.application;
 
+import com.cloudinary.Cloudinary;
+import com.cloudinary.Uploader;
+import com.cloudinary.Api;
+import com.cloudinary.api.ApiResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import java.io.IOException;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
 import com.searchjob.job.grpc.JobServiceGrpc;
 import com.searchjob.job.grpc.JobServiceOuterClass.*;
 import com.sun.net.httpserver.*;
@@ -35,7 +43,8 @@ class ApplicationApiIntegrationTests {
     static final UUID JOB = UUID.fromString("c4000000-0000-0000-0000-000000000001");
     static final UUID RESUME = UUID.fromString("c5000000-0000-0000-0000-000000000001");
     static final byte[] PDF = "%PDF-1.4 test application resume".getBytes(StandardCharsets.UTF_8);
-    static final String SOURCE = "/source-resumes/" + USER + "/cv/1-resume.pdf";
+    static final String SOURCE = "searchjob/resumes/" + USER + "/1-resume.pdf";
+    static final String SOURCE_URL = "https://res.cloudinary.com/test-cloud/raw/upload/v1/" + SOURCE;
     static final Map<String,byte[]> OBJECTS = new ConcurrentHashMap<>();
     static volatile boolean accepting = true;
     static volatile int jobFailure = 0, remoteFailure = 0;
@@ -44,7 +53,7 @@ class ApplicationApiIntegrationTests {
     static final AtomicInteger STATUS_CALLS = new AtomicInteger();
     static volatile boolean closeAfterCopy = false;
     static final HttpServer REMOTE;
-    static final HttpServer S3;
+    static final HttpServer MEDIA;
     static final Server JOB_SERVER;
     static final HttpClient HTTP = HttpClient.newHttpClient();
     static {
@@ -65,37 +74,20 @@ class ApplicationApiIntegrationTests {
                             + "\",\"email\":\"candidate@example.com\",\"phone\":\"0900000000\",\"skills\":[\"Java\"],\"yearsOfExperience\":2}}";
                 } else if (path.equals("/api/v1/cvs/" + RESUME) && actor.equals(USER.toString())) {
                     body = "{\"success\":true,\"data\":{\"id\":\"" + RESUME + "\",\"userId\":\"" + (wrongResumeOwner ? OTHER_USER : USER)
-                            + "\",\"objectKey\":\"" + USER + "/cv/1-resume.pdf\",\"fileName\":\"resume.pdf\",\"contentType\":\"application/pdf\",\"sizeBytes\":"
+                            + "\",\"fileUrl\":\"" + SOURCE_URL + "\",\"storageProvider\":\"CLOUDINARY\",\"cloudinaryPublicId\":\"" + SOURCE
+                            + "\",\"fileName\":\"resume.pdf\",\"contentType\":\"application/pdf\",\"sizeBytes\":"
                             + (sourceMetadataMismatch ? PDF.length + 1 : PDF.length) + ",\"version\":1}}";
                 } else { send(exchange,404,"application/json", "{}".getBytes(StandardCharsets.UTF_8)); return; }
                 send(exchange,200,"application/json",body.getBytes(StandardCharsets.UTF_8));
             });
             REMOTE.start();
-            S3 = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
-            S3.createContext("/", exchange -> {
-                String path = exchange.getRequestURI().getPath();
-                if (storageFailure) { send(exchange,503,"application/xml","<Error><Code>ServiceUnavailable</Code></Error>".getBytes(StandardCharsets.UTF_8)); return; }
-                if (exchange.getRequestMethod().equals("DELETE")) { OBJECTS.remove(path); exchange.sendResponseHeaders(204,-1); exchange.close(); return; }
-                if (exchange.getRequestMethod().equals("PUT")) {
-                    String source = exchange.getRequestHeaders().getFirst("x-amz-copy-source");
-                    source = source == null ? "" : URLDecoder.decode(source,StandardCharsets.UTF_8);
-                    if (!source.startsWith("/")) source = "/" + source;
-                    if (!OBJECTS.containsKey(source)) { send(exchange,404,"application/xml","<Error><Code>NoSuchKey</Code></Error>".getBytes(StandardCharsets.UTF_8)); return; }
-                    OBJECTS.put(path, OBJECTS.get(source).clone());
-                    if (closeAfterCopy) accepting=false;
-                    send(exchange,200,"application/xml","<CopyObjectResult><LastModified>2026-11-02T00:00:00Z</LastModified><ETag>&quot;fixture-etag&quot;</ETag></CopyObjectResult>".getBytes(StandardCharsets.UTF_8)); return;
-                }
-                if (path.equals("/application-resumes") || path.equals("/application-resumes/")) {
-                    exchange.sendResponseHeaders(200,-1); exchange.close(); return;
-                }
-                byte[] body = OBJECTS.get(path);
-                if (body == null) { send(exchange,404,"application/xml","<Error><Code>NoSuchKey</Code></Error>".getBytes(StandardCharsets.UTF_8)); return; }
-                exchange.getResponseHeaders().set("ETag", "\"fixture-etag\"");
-                exchange.getResponseHeaders().set("Content-Length", Integer.toString(body.length));
-                if (exchange.getRequestMethod().equals("HEAD")) { exchange.sendResponseHeaders(200,-1); exchange.close(); }
+            MEDIA = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+            MEDIA.createContext("/", exchange -> {
+                byte[] body = OBJECTS.get(exchange.getRequestURI().getPath().substring(1));
+                if (body == null) send(exchange,404,"application/json",new byte[0]);
                 else send(exchange,200,"application/pdf",body);
             });
-            S3.start();
+            MEDIA.start();
             ServerInterceptor credential = new ServerInterceptor() {
                 @Override public <Q,R> ServerCall.Listener<Q> interceptCall(ServerCall<Q,R> call, Metadata headers, ServerCallHandler<Q,R> next) {
                     if (!("Bearer " + SERVICE_TOKEN).equals(headers.get(Metadata.Key.of("authorization",Metadata.ASCII_STRING_MARSHALLER)))) {
@@ -135,10 +127,9 @@ class ApplicationApiIntegrationTests {
         r.add("clients.jobs.host",()->"127.0.0.1"); r.add("clients.jobs.port",JOB_SERVER::getPort);
         r.add("clients.jobs.service-token",()->SERVICE_TOKEN); r.add("clients.jobs.plaintext",()->true);
         r.add("clients.jobs.timeout",()->"PT1S");
-        r.add("storage.endpoint",()->"http://127.0.0.1:"+S3.getAddress().getPort());
-        r.add("storage.public-endpoint",()->"http://127.0.0.1:"+S3.getAddress().getPort());
-        r.add("storage.access-key",()->"fixture-access"); r.add("storage.secret-key",()->"fixture-secret-key");
-        r.add("storage.resume-bucket",()->"source-resumes"); r.add("storage.application-bucket",()->"application-resumes");
+        r.add("cloudinary.cloud-name",()->"test-cloud");
+        r.add("cloudinary.api-key",()->"fixture-key"); r.add("cloudinary.api-secret",()->"fixture-secret");
+        r.add("cloudinary.folder-prefix",()->"searchjob");
     }
     static String requiredEnv(String name) {
         String value = System.getenv(name);
@@ -153,14 +144,43 @@ class ApplicationApiIntegrationTests {
     }
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper mapper;
+    @MockitoBean Cloudinary cloudinary;
     @Value("${local.server.port}") int port;
     String candidate,recruiter,otherCandidate,otherRecruiter;
-    @BeforeEach void setup() {
+    @BeforeEach void setup() throws Exception {
         jdbc.execute("ALTER TABLE application.outbox DROP CONSTRAINT IF EXISTS qa_fail_event");
         jdbc.update("DELETE FROM application.status_history"); jdbc.update("DELETE FROM application.applications"); jdbc.update("DELETE FROM application.outbox");
         accepting=true; jobFailure=0; remoteFailure=0; storageFailure=false; closeAfterCopy=false;
         wrongResumeOwner=false; sourceMetadataMismatch=false; profileIncomplete=false; STATUS_CALLS.set(0);
         OBJECTS.clear(); OBJECTS.put(SOURCE,PDF.clone());
+        var uploader = mock(Uploader.class);
+        var api = mock(Api.class);
+        when(cloudinary.uploader()).thenReturn(uploader);
+        when(cloudinary.api()).thenReturn(api);
+        when(uploader.upload(any(), anyMap())).thenAnswer(invocation -> {
+            if (storageFailure || !SOURCE_URL.equals(invocation.getArgument(0)) || !OBJECTS.containsKey(SOURCE))
+                throw new IOException("Source unavailable");
+            Map<String,Object> options = invocation.getArgument(1);
+            assertEquals("raw",options.get("resource_type")); assertEquals("authenticated",options.get("type"));
+            assertEquals(false,options.get("overwrite"));
+            String key = options.get("public_id").toString();
+            OBJECTS.put(key,OBJECTS.get(SOURCE).clone());
+            if (closeAfterCopy) accepting=false;
+            return Map.of("public_id",key,"resource_type","raw","type","authenticated","bytes",PDF.length);
+        });
+        when(uploader.destroy(anyString(),anyMap())).thenAnswer(invocation -> {
+            OBJECTS.remove(invocation.getArgument(0)); return Map.of("result","ok");
+        });
+        when(api.resource(anyString(),anyMap())).thenAnswer(invocation -> {
+            if (storageFailure || !OBJECTS.containsKey(invocation.getArgument(0))) throw new IOException("Missing snapshot");
+            return mock(ApiResponse.class);
+        });
+        when(api.ping(anyMap())).thenAnswer(invocation -> {
+            if (storageFailure) throw new IOException("Cloudinary unavailable");
+            return mock(ApiResponse.class);
+        });
+        when(cloudinary.privateDownload(anyString(),isNull(),anyMap())).thenAnswer(invocation ->
+                "http://127.0.0.1:"+MEDIA.getAddress().getPort()+"/"+invocation.getArgument(0)+"?signature=fixture");
         candidate=token(USER,"CANDIDATE",List.of("application:create","application:read","application:delete"));
         recruiter=token(RECRUITER,"RECRUITER",List.of("application:read","application:update"));
         otherCandidate=token(OTHER_USER,"CANDIDATE",List.of("application:*"));
@@ -168,7 +188,7 @@ class ApplicationApiIntegrationTests {
     }
     @AfterEach void cleanup() { jdbc.execute("ALTER TABLE application.outbox DROP CONSTRAINT IF EXISTS qa_fail_event"); }
     @AfterAll static void close() throws Exception {
-        REMOTE.stop(0); S3.stop(0); JOB_SERVER.shutdownNow().awaitTermination(5,TimeUnit.SECONDS);
+        REMOTE.stop(0); MEDIA.stop(0); JOB_SERVER.shutdownNow().awaitTermination(5,TimeUnit.SECONDS);
     }
     String token(UUID user,String role,List<String> permissions) {
         return Jwts.builder().subject(user.toString()).claim("roles",List.of(role)).claim("permissions",permissions)
@@ -191,7 +211,7 @@ class ApplicationApiIntegrationTests {
         assertEquals(expected,r.statusCode(),r.body()); assertEquals(code,mapper.readTree(r.body()).path("error").path("code").asText());
     }
     long count(String table) { return jdbc.queryForObject("SELECT count(*) FROM application."+table,Long.class); }
-    long snapshots() { return OBJECTS.keySet().stream().filter(p->p.startsWith("/application-resumes/")).count(); }
+    long snapshots() { return OBJECTS.keySet().stream().filter(p->p.startsWith("searchjob/applications/")).count(); }
 
     @Test void submitSnapshotsAndDownloadSurviveOriginalDeletion() throws Exception {
         var app=submit(); assertEquals("submitted",app.path("status").asText()); assertEquals(0,app.path("version").asLong());
@@ -200,7 +220,7 @@ class ApplicationApiIntegrationTests {
         assertFalse(app.has("resumeObjectKey")); assertEquals(1,count("applications")); assertEquals(1,count("status_history")); assertEquals(1,count("outbox"));
         OBJECTS.remove(SOURCE);
         var url=data(request("GET",path(app)+"/resume",null,recruiter),200).path("url").asText();
-        assertTrue(url.contains("X-Amz-Signature"));
+        assertTrue(url.contains("signature="));
         assertArrayEquals(PDF,HTTP.send(HttpRequest.newBuilder(URI.create(url)).GET().build(),HttpResponse.BodyHandlers.ofByteArray()).body());
         data(request("GET",path(app)+"/resume",null,candidate),200);
         var event=mapper.readTree(jdbc.queryForObject("SELECT payload::text FROM application.outbox",String.class));

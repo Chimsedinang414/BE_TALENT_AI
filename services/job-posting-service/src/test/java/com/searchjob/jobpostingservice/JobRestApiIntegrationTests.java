@@ -23,7 +23,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "jobs.grpc.enabled=false")
 class JobRestApiIntegrationTests {
     static final String SECRET = "rest-api-test-signing-key-with-at-least-32-bytes!";
     static final UUID COMPANY_A = UUID.fromString("a1000000-0000-0000-0000-000000000001");

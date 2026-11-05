@@ -12,8 +12,8 @@ import java.util.*;
 
 @Component
 public class ProfileCompanyClient {
-    @JsonIgnoreProperties(ignoreUnknown = true) public record Resume(UUID id, UUID userId, String objectKey,
-            String fileName, String contentType, long sizeBytes, int version) {}
+    @JsonIgnoreProperties(ignoreUnknown = true) public record Resume(UUID id, UUID userId, String fileUrl,
+            String storageProvider, String cloudinaryPublicId, String fileName, String contentType, long sizeBytes, int version) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record ResumeEnvelope(Resume data) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record Profile(UUID userId, String fullName, String email,
             String phone, String headline, List<String> skills, Integer yearsOfExperience) {}
