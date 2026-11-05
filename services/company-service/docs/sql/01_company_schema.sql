@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS company.companies (
     verification_status VARCHAR(20) NOT NULL DEFAULT 'UNVERIFIED',
     logo_url            VARCHAR(2048),
     cover_image_url     VARCHAR(2048),
+    logo_public_id      VARCHAR(512),
+    cover_image_public_id VARCHAR(512),
     description         TEXT NOT NULL,
     tax_code            VARCHAR(50) NOT NULL UNIQUE,
     website             VARCHAR(2048),

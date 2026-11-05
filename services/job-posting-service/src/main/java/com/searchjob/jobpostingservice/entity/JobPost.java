@@ -59,8 +59,14 @@ public class JobPost {
     @Column(name = "is_salary_negotiable", nullable = false)
     private Boolean isSalaryNegotiable = false;
 
-    @Column(length = 500)
+    @Column(columnDefinition = "text")
     private String location;
+
+    @ElementCollection
+    @CollectionTable(name = "job_post_locations", schema = "jobs", joinColumns = @JoinColumn(name = "job_post_id"))
+    @OrderColumn(name = "position")
+    @org.hibernate.annotations.BatchSize(size = 100)
+    private List<JobLocation> locations = new ArrayList<>();
 
     @Enumerated(EnumType.STRING)
     private ExperienceLevel experienceLevel;

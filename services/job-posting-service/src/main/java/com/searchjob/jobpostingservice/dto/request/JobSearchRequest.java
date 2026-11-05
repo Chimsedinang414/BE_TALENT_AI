@@ -12,6 +12,9 @@ public class JobSearchRequest {
     @Size(max = 200) private String keyword;
     @Positive private Long categoryId;
     @Size(max = 500) private String location;
+    @Positive private Long provinceId;
+    @Positive private Long districtId;
+    @Positive private Long wardId;
     @PositiveOrZero private Long salaryMin;
     @PositiveOrZero private Long salaryMax;
     @Pattern(regexp = "[A-Z]{3}") private String salaryCurrency;

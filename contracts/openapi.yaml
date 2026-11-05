@@ -1,7 +1,7 @@
 "openapi": "3.0.3"
 "info":
   "title": "Job Posting REST API"
-  "version": "0.2.0"
+  "version": "0.3.0"
   "description": "REST contract for recruiter CRUD, lifecycle, public search, saved jobs and catalogs. Payment/quota is deferred. gRPC and Kafka/outbox are not implemented by this REST release. All time values are ISO-8601 UTC. An Authorization header, if supplied on public routes, must still contain a valid access token."
 "paths":
   "/api/v1/recruiter/jobs":
@@ -108,6 +108,12 @@
         -
           "$ref": "#/components/parameters/location"
         -
+          "$ref": "#/components/parameters/provinceId"
+        -
+          "$ref": "#/components/parameters/districtId"
+        -
+          "$ref": "#/components/parameters/wardId"
+        -
           "$ref": "#/components/parameters/salaryMin"
         -
           "$ref": "#/components/parameters/salaryMax"
@@ -205,7 +211,7 @@
           "$ref": "#/components/responses/409"
         "503":
           "$ref": "#/components/responses/503"
-      "description": "Requires RECRUITER and job_post:update or job_post:*. DRAFT/ACTIVE/PAUSED only. ACTIVE updates also require current verified company and full publish validation. All content is replaced; client cannot set status or audit fields."
+      "description": "Requires RECRUITER and job_post:update or job_post:*. DRAFT/ACTIVE/PAUSED only. ACTIVE updates also require current verified company and full publish validation. Content is replaced except omitted/null structured locations are preserved; client cannot set status or audit fields."
       "parameters":
         -
           "$ref": "#/components/parameters/Id"
@@ -272,7 +278,7 @@
           "$ref": "#/components/responses/400"
         "401":
           "$ref": "#/components/responses/401"
-      "description": "Only ACTIVE, future deadline, not deleted, and last known company eligibility is true. Company verification has no time limit; name or tax-code changes require verification again. Background synchronization preserves the last known state during Company outages. No REST call or write occurs in GET. Keyword matches literal case-insensitive substring of title or description; location is literal substring. Numeric salary filters use inclusive range overlap, require salaryCurrency and exclude negotiable jobs. No currency conversion. Pagination uses zero-based offset and stable ID tie-breaker; concurrent mutations may shift pages."
+      "description": "Only ACTIVE, future deadline, not deleted, and last known company eligibility is true. Company verification has no time limit; name or tax-code changes require verification again. Background synchronization preserves the last known state during Company outages. No REST call or write occurs in GET. Keyword matches literal case-insensitive substring of title or description; location is literal substring. Location ID filters match the same address without duplicate jobs. Legacy jobs need mapped IDs to match these filters. Numeric salary filters use inclusive range overlap, require salaryCurrency and exclude negotiable jobs. No currency conversion. Pagination uses zero-based offset and stable ID tie-breaker; concurrent mutations may shift pages."
       "parameters":
         -
           "$ref": "#/components/parameters/Page"
@@ -286,6 +292,12 @@
           "$ref": "#/components/parameters/categoryId"
         -
           "$ref": "#/components/parameters/location"
+        -
+          "$ref": "#/components/parameters/provinceId"
+        -
+          "$ref": "#/components/parameters/districtId"
+        -
+          "$ref": "#/components/parameters/wardId"
         -
           "$ref": "#/components/parameters/salaryMin"
         -
@@ -749,6 +761,48 @@
             "application/json":
               "schema":
                 "$ref": "#/components/schemas/Health"
+  "/api/v1/job-locations":
+    "get":
+      "operationId": "listJobLocations"
+      "summary": "List provinces/cities or direct children of parentId"
+      "security": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "type": "array"
+                    "items":
+                      "$ref": "#/components/schemas/AdministrativeLocation"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+      "description": "Local snapshot; no runtime external API calls. Without parentId returns root provinces/cities. With parentId returns direct children; unknown parentId returns 400. IDs differ from Company Service locationId. Current seed has province/city to ward; DISTRICT is available for separately curated catalogs."
+      "parameters":
+        -
+          "name": "parentId"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "integer"
+            "format": "int64"
+            "minimum": 1
 "components":
   "securitySchemes":
     "bearerAuth":
@@ -756,6 +810,76 @@
       "scheme": "bearer"
       "bearerFormat": "JWT"
   "schemas":
+    "JobLocationRequest":
+      "type": "object"
+      "required":
+        - "provinceId"
+      "properties":
+        "provinceId":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 1
+        "districtId":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "minimum": 1
+        "wardId":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "minimum": 1
+        "addressLine":
+          "type": "string"
+          "nullable": true
+          "maxLength": 500
+      "description": "IDs must exist, have the correct type and form a valid parent-child chain."
+    "JobLocation":
+      "type": "object"
+      "required":
+        - "provinceId"
+      "properties":
+        "provinceId":
+          "type": "integer"
+          "format": "int64"
+        "districtId":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+        "wardId":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+        "addressLine":
+          "type": "string"
+          "nullable": true
+      "description": "Structured job address. Legacy jobs have an empty locations array."
+    "AdministrativeLocation":
+      "type": "object"
+      "required":
+        - "id"
+        - "code"
+        - "name"
+        - "type"
+        - "parentId"
+      "properties":
+        "id":
+          "type": "integer"
+          "format": "int64"
+        "code":
+          "type": "string"
+        "name":
+          "type": "string"
+        "type":
+          "type": "string"
+          "enum":
+            - "PROVINCE"
+            - "DISTRICT"
+            - "WARD"
+        "parentId":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
     "JobPostCreationRequest":
       "type": "object"
       "properties":
@@ -810,6 +934,13 @@
           "type": "string"
           "nullable": true
           "maxLength": 500
+        "locations":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/JobLocationRequest"
+          "nullable": true
+          "maxItems": 20
+          "description": "Omitted/null preserves structured addresses on PUT; [] clears them. A nonempty list replaces them and generates legacy location display text, ignoring the supplied location. IDs belong to Job Service. provinceId includes cities at province level. Ward may belong directly to province."
         "experienceLevel":
           "type": "string"
           "nullable": true
@@ -859,7 +990,7 @@
               "type": "integer"
               "format": "int64"
               "minimum": 0
-      "description": "PUT fully replaces content and skills. Omitted content resets to null or its creation default. ACTIVE content must satisfy publish validation."
+      "description": "PUT replaces content and skills. Omitted content resets to null/default, except omitted/null locations preserves existing structured addresses and their display text. Send locations: [] to clear them and use supplied legacy location. ACTIVE content must satisfy publish validation."
     "JobCommandRequest":
       "type": "object"
       "required":
@@ -935,7 +1066,10 @@
         "location":
           "type": "string"
           "nullable": true
-          "maxLength": 500
+        "locations":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/JobLocation"
         "experienceLevel":
           "type": "string"
           "nullable": true
@@ -1016,6 +1150,7 @@
         - "categoryId"
         - "title"
         - "location"
+        - "locations"
         - "salaryMin"
         - "salaryMax"
         - "salaryCurrency"
@@ -1039,6 +1174,10 @@
           "type": "string"
         "location":
           "type": "string"
+        "locations":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/JobLocation"
         "salaryMin":
           "type": "integer"
           "format": "int64"
@@ -1088,6 +1227,7 @@
         - "categoryId"
         - "title"
         - "location"
+        - "locations"
         - "salaryMin"
         - "salaryMax"
         - "salaryCurrency"
@@ -1116,6 +1256,10 @@
           "type": "string"
         "location":
           "type": "string"
+        "locations":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/JobLocation"
         "salaryMin":
           "type": "integer"
           "format": "int64"
@@ -1487,6 +1631,33 @@
       "schema":
         "type": "string"
         "maxLength": 500
+    "provinceId":
+      "name": "provinceId"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "integer"
+        "format": "int64"
+        "minimum": 1
+      "description": "Exact Job Service location ID; all provided IDs must match one address. Unknown or incompatible IDs return an empty page."
+    "districtId":
+      "name": "districtId"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "integer"
+        "format": "int64"
+        "minimum": 1
+      "description": "Exact Job Service location ID; all provided IDs must match one address. Unknown or incompatible IDs return an empty page."
+    "wardId":
+      "name": "wardId"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "integer"
+        "format": "int64"
+        "minimum": 1
+      "description": "Exact Job Service location ID; all provided IDs must match one address. Unknown or incompatible IDs return an empty page."
     "salaryMin":
       "name": "salaryMin"
       "in": "query"
