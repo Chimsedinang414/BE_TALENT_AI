@@ -5,6 +5,7 @@ import com.searchjob.auth.entity.AuthProvider;
 import com.searchjob.auth.exception.SocialAuthException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
@@ -26,6 +27,7 @@ public class FacebookTokenVerifier implements SocialTokenVerifier {
     private final RestTemplate restTemplate;
     private final String expectedAppId;
 
+    @Autowired
     public FacebookTokenVerifier(
             RestTemplate restTemplate,
             @Value("${oauth.facebook.app-id:${FACEBOOK_APP_ID:}}") String expectedAppId

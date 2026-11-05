@@ -25,9 +25,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -189,29 +187,25 @@ public class AuthController {
     @Tag(name = "Password Management")
     @Operation(
         summary = "Yêu cầu đặt lại mật khẩu (Forgot password)",
-        description = "Hiện chưa tích hợp gửi email. Khi tài khoản tồn tại và hoạt động, "
-            + "resetToken được trả trực tiếp trong response để thử reset-password; token dùng một lần, hạn 15 phút. "
-            + "Email không tồn tại vẫn trả 200 nhưng không có resetToken. Tài khoản bị vô hiệu hóa trả 403."
+        description = "Nếu email thuộc tài khoản có thể đăng nhập, gửi hướng dẫn đặt lại mật khẩu tới email đó. "
+            + "Response luôn giống nhau để không tiết lộ email có đăng ký hay không. Liên kết reset có hiệu lực 15 phút và chỉ dùng một lần."
     )
     @ApiResponses({
-        @ApiResponse(responseCode = "200",
-            description = "Yêu cầu được ghi nhận; resetToken chỉ xuất hiện khi tạo token thành công")
+        @ApiResponse(responseCode = "200", description = "Yêu cầu được ghi nhận nếu email thuộc một tài khoản")
     })
     @PostMapping("/forgot-password")
     public ResponseEntity<Map<String, Object>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
-        Optional<String> resetTokenOpt = passwordService.requestPasswordReset(request);
-        Map<String, Object> response = new HashMap<>();
-        response.put("success", true);
-        response.put("message", "If an account exists with that email, password reset instructions have been sent.");
-        resetTokenOpt.ifPresent(token -> response.put("resetToken", token));
-
-        return ResponseEntity.ok(response);
+        passwordService.requestPasswordReset(request);
+        return ResponseEntity.ok(Map.of(
+            "success", true,
+            "message", "If an account exists with that email, password reset instructions have been sent."
+        ));
     }
 
     @Tag(name = "Password Management")
     @Operation(
         summary = "Đặt lại mật khẩu bằng reset token",
-        description = "Dùng reset token nhận được từ API forgot-password để đặt mật khẩu mới. "
+        description = "Dùng reset token nhận được qua email để đặt mật khẩu mới. "
             + "Token chỉ sử dụng được một lần và có hiệu lực 15 phút."
     )
     @ApiResponses({

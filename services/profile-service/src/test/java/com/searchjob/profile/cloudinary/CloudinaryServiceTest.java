@@ -131,6 +131,18 @@ class CloudinaryServiceTest {
     }
 
     @Test
+    @DisplayName("Should reject an incomplete successful upload response")
+    void should_reject_incomplete_upload_response() {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "avatar.jpg", "image/jpeg", "fake-image-bytes".getBytes());
+        fakeUploader.uploadResult = Map.of("format", "jpg", "resource_type", "image");
+
+        assertThatThrownBy(() -> cloudinaryService.uploadImage(file, "avatars/user-1"))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(502));
+    }
+
+    @Test
     @DisplayName("Should throw BAD_REQUEST when raw document exceeds 10MB")
     void should_throw_bad_request_when_raw_document_exceeds_max_size() {
         byte[] oversizedBytes = new byte[11 * 1024 * 1024];
