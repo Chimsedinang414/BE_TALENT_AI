@@ -30,9 +30,7 @@ public class AuthApiDocumentation {
             api.getComponents().addSchemas("ProfileResult", envelope(object("profile", ref("UserResponse"))));
             api.getComponents().addSchemas("PermissionResult", envelope(ref("CheckPermissionResponse")));
             api.getComponents().addSchemas("MessageResult", message());
-            api.getComponents().addSchemas("PasswordResetResult", message().addProperty("resetToken",
-                    new StringSchema().description("Chỉ có khi tạo reset token thành công; hiện chưa gửi email.")
-                            .example("replace-with-real-reset-token")));
+            api.getComponents().addSchemas("PasswordResetResult", message());
             api.getComponents().addSchemas("DashboardResult", message()
                     .addProperty("userId", new StringSchema().format("uuid"))
                     .addProperty("roles", new ArraySchema().items(object("authority", new StringSchema()
@@ -88,7 +86,6 @@ public class AuthApiDocumentation {
                 error(operation, "401", "REFRESH_TOKEN_INVALID", "Refresh token is invalid or expired");
                 disabled(operation);
             }
-            case "forgot-password" -> disabled(operation);
             case "change-password", "reset-password" -> {
                 error(operation, "400", endpoint.equals("reset-password")
                         ? "PASSWORD_RESET_TOKEN_INVALID" : "INVALID_PASSWORD",
@@ -120,7 +117,6 @@ public class AuthApiDocumentation {
         Map<String, Object> example = new java.util.LinkedHashMap<>();
         example.put("success", true);
         example.put("message", message);
-        if (endpoint.equals("forgot-password")) example.put("resetToken", "replace-with-real-reset-token");
         if (endpoint.endsWith("-dashboard") || endpoint.equals("create-job-test")) {
             example.put("userId", "123e4567-e89b-12d3-a456-426614174000");
         }
