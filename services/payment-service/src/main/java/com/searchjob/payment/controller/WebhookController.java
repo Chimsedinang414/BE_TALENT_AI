@@ -1,0 +1,100 @@
+package com.searchjob.payment.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.payment.dto.response.ErrorResponse;
+import com.searchjob.payment.service.PaymentWebhookService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/v1/webhooks")
+@Tag(name = "Payment Webhooks", description = "Endpoints tiếp nhận callback bất đồng bộ từ các cổng thanh toán")
+public class WebhookController {
+
+    private static final Logger log = LoggerFactory.getLogger(WebhookController.class);
+
+    private final PaymentWebhookService paymentWebhookService;
+    private final ObjectMapper objectMapper;
+
+    public WebhookController(PaymentWebhookService paymentWebhookService, ObjectMapper objectMapper) {
+        this.paymentWebhookService = paymentWebhookService;
+        this.objectMapper = objectMapper;
+    }
+
+    @PostMapping("/{provider}")
+    @Operation(summary = "Tiếp nhận webhook từ cổng thanh toán",
+            description = "Các endpoint hỗ trợ: /payos, /momo và /zalopay. Chữ ký được kiểm tra theo từng nhà cung cấp.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Webhook được xử lý thành công"),
+            @ApiResponse(responseCode = "400", description = "Chữ ký webhook không hợp lệ (INVALID_WEBHOOK_SIGNATURE)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<Map<String, Object>> handleWebhook(@PathVariable String provider,
+                                                            @RequestBody String rawPayload,
+                                                            HttpServletRequest request) {
+        String clientIp = resolveClientIp(request);
+        String headersJson = extractHeadersAsJson(request);
+
+        paymentWebhookService.processWebhook(provider, rawPayload, headersJson, clientIp);
+
+        Map<String, Object> response = new HashMap<>();
+        if ("zalopay".equalsIgnoreCase(provider)) {
+            response.put("return_code", 1);
+            response.put("return_message", "success");
+        } else {
+            response.put("status", "success");
+            response.put("message", "Webhook processed successfully");
+        }
+        return ResponseEntity.ok(response);
+    }
+
+    private String resolveClientIp(HttpServletRequest request) {
+        String xForwardedFor = request.getHeader("X-Forwarded-For");
+        if (xForwardedFor != null && !xForwardedFor.isBlank()) {
+            return xForwardedFor.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
+    }
+
+    private static final java.util.Set<String> SENSITIVE_HEADERS = java.util.Set.of(
+            "authorization", "cookie", "set-cookie", "x-api-key", "proxy-authorization", "x-client-id"
+    );
+
+    private String extractHeadersAsJson(HttpServletRequest request) {
+        try {
+            Map<String, String> map = new HashMap<>();
+            Enumeration<String> headerNames = request.getHeaderNames();
+            if (headerNames != null) {
+                while (headerNames.hasMoreElements()) {
+                    String name = headerNames.nextElement();
+                    String value = request.getHeader(name);
+                    if (SENSITIVE_HEADERS.contains(name.toLowerCase(java.util.Locale.ROOT))) {
+                        map.put(name, "[REDACTED]");
+                    } else {
+                        map.put(name, value);
+                    }
+                }
+            }
+            return objectMapper.writeValueAsString(map);
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+}

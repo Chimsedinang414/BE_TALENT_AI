@@ -1,0 +1,45 @@
+server:
+  port: 0
+
+spring:
+  application:
+    name: payment-service-test
+
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+
+  datasource:
+    url: jdbc:h2:mem:payment_db;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;INIT=CREATE SCHEMA IF NOT EXISTS payment
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: payment
+
+  flyway:
+    enabled: false
+
+  kafka:
+    enabled: false
+
+jwt:
+  secret: dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==
+
+payment:
+  scheduling:
+    enabled: false
+  payos:
+    client-id: test-client-id
+    api-key: test-api-key
+    checksum-key: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    base-url: https://api-merchant.payos.vn
+  order-expiry-minutes: 15
+  kafka:
+    topic: searchjob.payment.events

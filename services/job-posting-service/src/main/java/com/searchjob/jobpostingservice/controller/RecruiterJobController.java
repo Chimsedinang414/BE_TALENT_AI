@@ -1,23 +1,33 @@
 package com.searchjob.jobpostingservice.controller;
 
 import com.searchjob.jobpostingservice.client.CompanyClient;
+import com.searchjob.jobpostingservice.dto.request.JobCommandRequest;
 import com.searchjob.jobpostingservice.dto.request.JobPostCreationRequest;
-import com.searchjob.jobpostingservice.dto.response.JobPostResponse;
+import com.searchjob.jobpostingservice.dto.request.JobPostUpdateRequest;
+import com.searchjob.jobpostingservice.dto.request.JobSearchRequest;
 import com.searchjob.jobpostingservice.dto.response.ApiResponse;
-import com.searchjob.jobpostingservice.dto.request.*;
+import com.searchjob.jobpostingservice.dto.response.JobPostResponse;
 import com.searchjob.jobpostingservice.dto.response.PageResponse;
 import com.searchjob.jobpostingservice.entity.PostStatus;
-import jakarta.validation.constraints.PositiveOrZero;
 import com.searchjob.jobpostingservice.service.JobPostService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.PositiveOrZero;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
 import java.net.URI;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/recruiter/jobs")
+@Tag(name = "Recruiter Job Postings", description = "Endpoints quản lý và điều khiển vòng đời tin tuyển dụng dành cho nhà tuyển dụng")
 public class RecruiterJobController {
     private final JobPostService service;
     private final CompanyClient companies;
@@ -28,8 +38,21 @@ public class RecruiterJobController {
     }
 
     @PostMapping
-    ResponseEntity<ApiResponse<JobPostResponse>> create(@AuthenticationPrincipal UUID userId,
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody JobPostCreationRequest request) {
+    @Operation(
+            summary = "Tạo mới tin tuyển dụng (bản nháp)",
+            description = "Tạo tin tuyển dụng ở trạng thái DRAFT. Yêu cầu quyền ROLE_RECRUITER và quyền job_post:create",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Tạo bản nháp tin tuyển dụng thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Dữ liệu tạo tin không hợp lệ"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa xác thực"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Không có quyền tạo tin tuyển dụng")
+    })
+    public ResponseEntity<ApiResponse<JobPostResponse>> create(
+            @AuthenticationPrincipal UUID userId,
+            @Parameter(hidden = true) @RequestHeader("Authorization") String authorization,
+            @Valid @RequestBody JobPostCreationRequest request) {
         // Resolve ownership over HTTP before opening the database transaction.
         var company = companies.getOwn(authorization);
         var job = service.createDraft(userId, company, request);
@@ -38,28 +61,102 @@ public class RecruiterJobController {
     }
 
     @GetMapping
-    ApiResponse<PageResponse<JobPostResponse>> list(@RequestHeader("Authorization") String authorization,
-            @RequestParam(required = false) PostStatus status, @Valid @ModelAttribute JobSearchRequest query) {
+    @Operation(
+            summary = "Xem danh sách tin tuyển dụng của công ty",
+            description = "Lấy danh sách các tin tuyển dụng thuộc sở hữu của công ty người dùng đang quản lý, có lọc theo trạng thái",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Danh sách tin tuyển dụng phân trang"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa xác thực"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Không có quyền truy cập")
+    })
+    public ApiResponse<PageResponse<JobPostResponse>> list(
+            @Parameter(hidden = true) @RequestHeader("Authorization") String authorization,
+            @Parameter(description = "Lọc theo trạng thái (DRAFT, ACTIVE, PAUSED, CLOSED, EXPIRED)")
+            @RequestParam(required = false) PostStatus status,
+            @Valid @ModelAttribute JobSearchRequest query) {
         return new ApiResponse<>(200, "Success", service.listOwn(companies.getOwn(authorization).id(), status, query));
     }
+
     @GetMapping("/{id}")
-    ApiResponse<JobPostResponse> detail(@PathVariable UUID id, @RequestHeader("Authorization") String authorization) {
+    @Operation(
+            summary = "Xem chi tiết tin tuyển dụng của công ty",
+            description = "Lấy chi tiết tin tuyển dụng bao gồm trạng thái kiểm duyệt, số lượt xem, phiên bản",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Thông tin chi tiết tin tuyển dụng"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa xác thực"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Không có quyền hoặc tin không thuộc công ty"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Không tìm thấy tin tuyển dụng")
+    })
+    public ApiResponse<JobPostResponse> detail(
+            @Parameter(description = "ID của tin tuyển dụng", required = true) @PathVariable UUID id,
+            @Parameter(hidden = true) @RequestHeader("Authorization") String authorization) {
         return new ApiResponse<>(200, "Success", service.getOwn(id, companies.getOwn(authorization).id()));
     }
+
     @PutMapping("/{id}")
-    ApiResponse<JobPostResponse> update(@PathVariable UUID id, @RequestHeader("Authorization") String authorization,
+    @Operation(
+            summary = "Cập nhật nội dung tin tuyển dụng",
+            description = "Cập nhật tiêu đề, mô tả, yêu cầu, đãi ngộ, mức lương, kỹ năng yêu cầu",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Cập nhật thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Dữ liệu cập nhật không hợp lệ"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa xác thực"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Không có quyền chỉnh sửa"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Không tìm thấy tin tuyển dụng")
+    })
+    public ApiResponse<JobPostResponse> update(
+            @Parameter(description = "ID của tin tuyển dụng", required = true) @PathVariable UUID id,
+            @Parameter(hidden = true) @RequestHeader("Authorization") String authorization,
             @Valid @RequestBody JobPostUpdateRequest request) {
         return new ApiResponse<>(200, "Success", service.update(id, companies.getOwn(authorization), request));
     }
+
     @DeleteMapping("/{id}")
-    ResponseEntity<Void> delete(@PathVariable UUID id, @RequestHeader("Authorization") String authorization,
+    @Operation(
+            summary = "Xóa tin tuyển dụng",
+            description = "Xóa mềm hoặc loại bỏ tin tuyển dụng khỏi hệ thống dựa theo phiên bản kiểm soát optimistic lock",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Xóa thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa xác thực"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Không có quyền xóa"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Không tìm thấy tin tuyển dụng"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Xung đột phiên bản (Optimistic lock conflict)")
+    })
+    public ResponseEntity<Void> delete(
+            @Parameter(description = "ID của tin tuyển dụng", required = true) @PathVariable UUID id,
+            @Parameter(hidden = true) @RequestHeader("Authorization") String authorization,
+            @Parameter(description = "Phiên bản hiện tại của tin tuyển dụng (version)", required = true)
             @RequestParam @PositiveOrZero long version) {
         service.delete(id, companies.getOwn(authorization).id(), version);
         return ResponseEntity.noContent().build();
     }
+
     @PostMapping({"/{id}/publish", "/{id}/pause", "/{id}/resume", "/{id}/close"})
-    ApiResponse<JobPostResponse> command(@PathVariable UUID id, @RequestHeader("Authorization") String authorization,
-            @Valid @RequestBody JobCommandRequest request, jakarta.servlet.http.HttpServletRequest httpRequest) {
+    @Operation(
+            summary = "Điều khiển trạng thái vòng đời tin tuyển dụng",
+            description = "Thực hiện chuyển đổi trạng thái tin tuyển dụng: publish (xuất bản tin), pause (tạm dừng nhận hồ sơ), resume (mở lại tin), close (đóng tin vĩnh viễn)",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Chuyển trạng thái thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Hành động hoặc chuyển trạng thái không hợp lệ"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa xác thực"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Không có quyền cập nhật"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Không tìm thấy tin tuyển dụng")
+    })
+    public ApiResponse<JobPostResponse> command(
+            @Parameter(description = "ID của tin tuyển dụng", required = true) @PathVariable UUID id,
+            @Parameter(hidden = true) @RequestHeader("Authorization") String authorization,
+            @Valid @RequestBody JobCommandRequest request,
+            HttpServletRequest httpRequest) {
         String path = httpRequest.getRequestURI();
         String command = path.substring(path.lastIndexOf('/') + 1);
         return new ApiResponse<>(200, "Success", service.command(id, companies.getOwn(authorization), command, request));

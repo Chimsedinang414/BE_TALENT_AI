@@ -12,7 +12,22 @@ public class Resume {
     @Id public String id;
     @Field("user_id") @Indexed public String userId;
     @Field("cv_id") @Indexed public String cvId;
-    @Field("object_key") public String objectKey;
+
+    /**
+     * Direct downloadable / viewable Cloudinary URL.
+     */
+    @Field("file_url") public String fileUrl;
+
+    /**
+     * Storage provider where the primary file lives. New uploads use Cloudinary.
+     */
+    @Field("storage_provider") public String storageProvider = "CLOUDINARY";
+
+    /**
+     * Cloudinary public ID for asset management and deletion.
+     */
+    @Field("cloudinary_public_id") public String cloudinaryPublicId;
+
     @Field("file_name") public String fileName;
     @Field("cv_title") public String cvTitle;
     @Field("content_type") public String contentType;

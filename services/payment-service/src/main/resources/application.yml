@@ -1,0 +1,96 @@
+server:
+  port: ${PORT:3008}
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: payment-service
+
+  datasource:
+    url: jdbc:postgresql://${PAY_DB_HOST:localhost}:${PAY_DB_PORT:15432}/${PAY_DB_NAME:searchjob_payments}?currentSchema=${PAY_DB_SCHEMA:payment}
+    username: ${PAY_DB_USER:svc_payment}
+    password: ${PAY_DB_PASSWORD:dev_pay_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 15
+      minimum-idle: 5
+      connection-timeout: 20000
+      idle-timeout: 300000
+      max-lifetime: 1200000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: ${PAY_DB_SCHEMA:payment}
+
+  flyway:
+    enabled: true
+    default-schema: ${PAY_DB_SCHEMA:payment}
+    schemas: ${PAY_DB_SCHEMA:payment}
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+jwt:
+  secret: ${JWT_SECRET:dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    try-it-out-enabled: true
+
+payment:
+  payos:
+    client-id: ${PAYOS_CLIENT_ID:}
+    api-key: ${PAYOS_API_KEY:}
+    checksum-key: ${PAYOS_CHECKSUM_KEY:}
+    base-url: ${PAYOS_BASE_URL:https://api-merchant.payos.vn}
+  momo:
+    partner-code: ${MOMO_PARTNER_CODE:}
+    access-key: ${MOMO_ACCESS_KEY:}
+    secret-key: ${MOMO_SECRET_KEY:}
+    base-url: ${MOMO_BASE_URL:https://test-payment.momo.vn}
+    ipn-url: ${MOMO_IPN_URL:}
+  zalopay:
+    app-id: ${ZALOPAY_APP_ID:}
+    key1: ${ZALOPAY_KEY1:}
+    key2: ${ZALOPAY_KEY2:}
+    app-user: ${ZALOPAY_APP_USER:talentai}
+    base-url: ${ZALOPAY_BASE_URL:https://sb-openapi.zalopay.vn}
+  order-expiry-minutes: ${PAYMENT_ORDER_EXPIRY_MINUTES:15}
+  kafka:
+    topic: ${PAYMENT_KAFKA_TOPIC:searchjob.payment.events}
+
+logging:
+  level:
+    root: INFO
+    com.searchjob.payment: DEBUG
+    org.springframework.security: WARN
