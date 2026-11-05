@@ -303,6 +303,33 @@ public class ProfileController {
     }
 
     @Tag(name = "Candidate Certificates")
+    @Operation(summary = "Tải lên tệp chứng chỉ", description = "Tải ảnh hoặc PDF chứng chỉ lên Cloudinary và gắn vào chứng chỉ hiện có. Hỗ trợ PDF, JPEG, PNG, WEBP, GIF tối đa 5 MB.")
+    @ApiResponse(responseCode = "200", description = "Tải tệp chứng chỉ thành công")
+    @ApiResponse(responseCode = "400", description = "Tệp không hợp lệ hoặc vượt quá 5 MB", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy chứng chỉ", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @PostMapping(path = "/certificates/{id}/attachment", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadCertificateAttachment(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @PathVariable String id,
+            @RequestPart("file") MultipartFile file) {
+        return data(service.uploadCertificateAttachment(principal.userId(), id, file));
+    }
+
+    @Tag(name = "Candidate Certificates")
+    @Operation(summary = "Xóa tệp chứng chỉ", description = "Gỡ tệp đính kèm khỏi chứng chỉ và xóa asset trên Cloudinary.")
+    @ApiResponse(responseCode = "204", description = "Tệp chứng chỉ đã bị xóa")
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy chứng chỉ", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @DeleteMapping("/certificates/{id}/attachment")
+    public ResponseEntity<Void> deleteCertificateAttachment(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @PathVariable String id) {
+        service.deleteCertificateAttachment(principal.userId(), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Tag(name = "Candidate Certificates")
     @Operation(
             summary = "Xóa chứng chỉ nghề nghiệp",
             description = "Xóa một bản ghi chứng chỉ thuộc sở hữu của ứng viên theo ID."

@@ -14,17 +14,12 @@ public class Resume {
     @Field("cv_id") @Indexed public String cvId;
 
     /**
-     * S3 object key when stored or backed up in S3-compatible storage.
-     */
-    @Field("object_key") public String objectKey;
-
-    /**
-     * Direct downloadable / viewable URL (Cloudinary secure_url or S3 presigned URL).
+     * Direct downloadable / viewable Cloudinary URL.
      */
     @Field("file_url") public String fileUrl;
 
     /**
-     * Storage provider where the primary file lives ("CLOUDINARY" or "S3").
+     * Storage provider where the primary file lives. New uploads use Cloudinary.
      */
     @Field("storage_provider") public String storageProvider = "CLOUDINARY";
 

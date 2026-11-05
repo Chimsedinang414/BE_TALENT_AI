@@ -18,6 +18,7 @@ import com.searchjob.auth.service.mail.EmailService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -97,18 +98,19 @@ public class PasswordService {
     }
 
     @Transactional
-    public Optional<String> requestPasswordReset(ForgotPasswordRequest request) {
+    public void requestPasswordReset(ForgotPasswordRequest request) {
         String email = request.getEmail().trim().toLowerCase();
         Optional<User> userOptional = userRepository.findByEmail(email);
 
         if (userOptional.isEmpty()) {
-            log.warn("[PasswordService] Password reset requested for non-existing email: {}", email);
-            return Optional.empty();
+            log.info("[PasswordService] Password reset requested for an unknown email");
+            return;
         }
 
         User user = userOptional.get();
         if (user.getStatus() == UserStatus.DISABLED) {
-            throw new AccountDisabledException("Your account has been disabled");
+            log.info("[PasswordService] Password reset requested for a disabled account");
+            return;
         }
 
         // Delete any prior active tokens for this user
@@ -127,7 +129,7 @@ public class PasswordService {
             .build();
 
         passwordResetTokenRepository.save(resetToken);
-        log.info("[PasswordService] Password reset token generated for user id={}, email={}", user.getId(), user.getEmail());
+        log.info("[PasswordService] Password reset token generated for user id={}", user.getId());
 
         if (emailService != null) {
             String recipientName = (user.getDisplayName() != null && !user.getDisplayName().isBlank())
@@ -140,7 +142,6 @@ public class PasswordService {
             }
         }
 
-        return Optional.of(rawToken);
     }
 
     @Transactional
