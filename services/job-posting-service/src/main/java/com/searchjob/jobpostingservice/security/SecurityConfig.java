@@ -24,7 +24,7 @@ public class SecurityConfig {
                                 SecurityErrorWriter.write(response, 403, "FORBIDDEN", "Insufficient permissions")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/health", "/ready", "/api/v1/jobs", "/api/v1/jobs/*",
-                                "/api/v1/job-categories", "/api/v1/skills").permitAll()
+                                "/api/v1/job-categories", "/api/v1/skills", "/api/v1/job-locations").permitAll()
                         .requestMatchers("/api/v1/saved-jobs").hasRole("CANDIDATE")
                         .requestMatchers(HttpMethod.POST, "/api/v1/recruiter/jobs")
                         .access(new WebExpressionAuthorizationManager(
