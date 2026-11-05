@@ -1,67 +1,216 @@
 package com.searchjob.company.controller;
 
+import com.searchjob.company.dto.request.CompanySearchRequest;
 import com.searchjob.company.dto.request.CompanyUpsertRequest;
 import com.searchjob.company.dto.request.VerificationDecisionRequest;
 import com.searchjob.company.dto.response.*;
 import com.searchjob.company.service.CompanyService;
+import com.searchjob.company.service.CompanyImageService;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
+import com.searchjob.company.dto.response.ApiResponse;
+import com.searchjob.company.dto.response.CompanyPageResponse;
+import com.searchjob.company.dto.response.CompanyResponse;
+import com.searchjob.company.dto.response.CompanySearchResponse;
+import com.searchjob.company.dto.response.ErrorResponse;
+import com.searchjob.company.dto.response.IndustryResponse;
+import com.searchjob.company.dto.response.LocationResponse;
 import com.searchjob.company.entity.VerificationStatus;
+import com.searchjob.company.service.CompanyService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1")
+@Tag(name = "Company Management", description = "Endpoints quản lý hồ sơ doanh nghiệp, xác thực và danh mục")
 public class CompanyController {
     private final CompanyService service;
+    private final CompanyImageService imageService;
 
-    public CompanyController(CompanyService service) {
+    public CompanyController(CompanyService service, CompanyImageService imageService) {
         this.service = service;
+        this.imageService = imageService;
+    }
+
+    @PostMapping(value = "/recruiter/company/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ApiResponse<CompanyResponse> uploadLogo(@AuthenticationPrincipal UUID userId,
+                                            @RequestParam("file") MultipartFile file) {
+        return ApiResponse.success(imageService.uploadLogo(userId, file));
+    }
+
+    @PostMapping(value = "/recruiter/company/cover", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ApiResponse<CompanyResponse> uploadCover(@AuthenticationPrincipal UUID userId,
+                                             @RequestParam("file") MultipartFile file) {
+        return ApiResponse.success(imageService.uploadCover(userId, file));
     }
 
     @GetMapping("/recruiter/company")
-    ApiResponse<CompanyResponse> getOwn(@AuthenticationPrincipal UUID userId) {
+    @Operation(
+            summary = "Lấy thông tin hồ sơ doanh nghiệp của Recruiter hiện tại",
+            description = "Trả về chi tiết công ty gắn liền với tài khoản Recruiter đang đăng nhập",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Lấy hồ sơ doanh nghiệp thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa xác thực hoặc token không hợp lệ",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Yêu cầu quyền ROLE_RECRUITER",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Recruiter chưa khởi tạo thông tin doanh nghiệp",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ApiResponse<CompanyResponse> getOwn(@AuthenticationPrincipal UUID userId) {
         return ApiResponse.success(service.getOwn(userId));
     }
 
     @PutMapping("/recruiter/company")
-    ApiResponse<CompanyResponse> upsert(@AuthenticationPrincipal UUID userId,
-                                       @Valid @RequestBody CompanyUpsertRequest request) {
+    @Operation(
+            summary = "Tạo mới hoặc cập nhật hồ sơ doanh nghiệp",
+            description = "Cho phép nhà tuyển dụng cập nhật thông tin tên, mô tả, website, quy mô, logo của công ty",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Cập nhật hồ sơ công ty thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Dữ liệu đầu vào không hợp lệ",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa đăng nhập",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Yêu cầu quyền ROLE_RECRUITER",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ApiResponse<CompanyResponse> upsert(
+            @AuthenticationPrincipal UUID userId,
+            @Valid @RequestBody CompanyUpsertRequest request) {
         return ApiResponse.success(service.upsert(userId, request));
     }
 
+    @GetMapping("/companies")
+    @Operation(
+            summary = "Tìm kiếm danh sách công ty công khai",
+            description = "Tìm kiếm các công ty đã đăng ký trên hệ thống theo từ khóa, ngành nghề, địa điểm và phân trang"
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Danh sách kết quả tìm kiếm phân trang")
+    })
+    public ResponseEntity<Page<CompanySearchResponse>> searchCompanies(
+            @Valid @ModelAttribute CompanySearchRequest request) {
+        return ResponseEntity.ok(service.searchCompanies(request));
+    }
+
     @GetMapping("/companies/{id}")
-    ApiResponse<CompanyResponse> getPublic(@PathVariable UUID id) {
+    @Operation(
+            summary = "Xem thông tin chi tiết một công ty",
+            description = "Tra cứu thông tin công khai của doanh nghiệp theo ID"
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Chi tiết công ty"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Không tìm thấy công ty với ID đã cung cấp",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ApiResponse<CompanyResponse> getPublic(
+            @Parameter(description = "ID của công ty", required = true) @PathVariable UUID id) {
         return ApiResponse.success(service.getPublic(id));
     }
 
     @GetMapping("/industries")
-    ApiResponse<List<IndustryResponse>> industries() {
+    @Operation(
+            summary = "Lấy danh mục ngành nghề",
+            description = "Danh sách tất cả các ngành nghề kinh doanh/hoạt động"
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Danh sách ngành nghề")
+    })
+    public ApiResponse<List<IndustryResponse>> industries() {
         return ApiResponse.success(service.listIndustries());
     }
 
     @GetMapping("/locations")
-    ApiResponse<List<LocationResponse>> locations() {
+    @Operation(
+            summary = "Lấy danh mục địa điểm",
+            description = "Danh sách tất cả các tỉnh/thành phố, địa điểm làm việc"
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Danh sách địa điểm")
+    })
+    public ApiResponse<List<LocationResponse>> locations() {
         return ApiResponse.success(service.listLocations());
     }
 
     @PostMapping("/recruiter/company/verification")
-    ApiResponse<CompanyResponse> submit(@AuthenticationPrincipal UUID userId) {
+    @Operation(
+            summary = "Gửi yêu cầu xác thực doanh nghiệp",
+            description = "Nhà tuyển dụng gửi yêu cầu xác minh thông tin doanh nghiệp (chuyển sang trạng thái PENDING)",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Gửi yêu cầu xác thực thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Công ty đã được xác thực hoặc đang chờ duyệt",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa đăng nhập",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Yêu cầu quyền ROLE_RECRUITER",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Chưa tạo hồ sơ công ty",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ApiResponse<CompanyResponse> submit(@AuthenticationPrincipal UUID userId) {
         return ApiResponse.success(service.submitVerification(userId));
     }
 
     @PatchMapping("/admin/companies/{id}/verification")
-    ApiResponse<CompanyResponse> decide(@PathVariable UUID id,
-                                       @Valid @RequestBody VerificationDecisionRequest request) {
+    @Operation(
+            summary = "Admin duyệt hoặc từ chối yêu cầu xác thực",
+            description = "Admin cập nhật trạng thái xác minh doanh nghiệp (VERIFIED hoặc REJECTED)",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Cập nhật quyết định xác thực thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Trạng thái phê duyệt không hợp lệ",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa đăng nhập",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Yêu cầu quyền ROLE_ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Không tìm thấy công ty",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ApiResponse<CompanyResponse> decide(
+            @Parameter(description = "ID của công ty", required = true) @PathVariable UUID id,
+            @Valid @RequestBody VerificationDecisionRequest request) {
         return ApiResponse.success(service.decideVerification(id, request.status()));
     }
 
     @GetMapping("/admin/companies")
-    ApiResponse<CompanyPageResponse> listForAdmin(
+    @Operation(
+            summary = "Admin tra cứu danh sách công ty theo trạng thái xác thực",
+            description = "Lấy danh sách các công ty kèm phân trang để xem xét phê duyệt",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Danh sách công ty phân trang"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa đăng nhập",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Yêu cầu quyền ROLE_ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ApiResponse<CompanyPageResponse> listForAdmin(
+            @Parameter(description = "Lọc theo trạng thái xác thực (PENDING, VERIFIED, REJECTED)")
             @RequestParam(required = false) VerificationStatus verificationStatus,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @Parameter(description = "Số trang (bắt đầu từ 0)") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Số lượng phần tử mỗi trang") @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success(service.listForAdmin(verificationStatus, page, size));
     }
 }

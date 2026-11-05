@@ -45,7 +45,7 @@ public class ResumeController {
 
     @Operation(
             summary = "Tải lên CV mới",
-            description = "Tải lên file CV định dạng PDF hoặc DOCX (tối đa 5 MB). File được lưu trữ an toàn trong kho lưu trữ đối tượng S3/MinIO và tạo bản ghi metadata CV version 1. Nếu chưa có CV nào, hệ thống sẽ tự động đặt CV này làm mặc định."
+            description = "Tải lên file CV định dạng PDF hoặc DOCX (tối đa 5 MB). File được lưu trên Cloudinary và tạo bản ghi metadata CV version 1. Nếu chưa có CV nào, hệ thống sẽ tự động đặt CV này làm mặc định."
     )
     @ApiResponse(responseCode = "201", description = "Tải lên CV thành công")
     @ApiResponse(responseCode = "400", description = "File không đúng định dạng (chỉ chấp nhận PDF/DOCX) hoặc vượt quá 5MB", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -75,7 +75,7 @@ public class ResumeController {
 
     @Operation(
             summary = "Xóa CV",
-            description = "Xóa file CV khỏi kho lưu trữ S3/MinIO và xóa bản ghi metadata trong cơ sở dữ liệu. Nếu CV bị xóa đang là mặc định, hệ thống sẽ tự động gán mặc định cho CV còn lại gần nhất."
+            description = "Xóa file CV khỏi Cloudinary và xóa bản ghi metadata trong cơ sở dữ liệu. Nếu CV bị xóa đang là mặc định, hệ thống sẽ tự động gán mặc định cho CV còn lại gần nhất."
     )
     @ApiResponse(responseCode = "204", description = "Xóa CV thành công (không có nội dung phản hồi)")
     @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
