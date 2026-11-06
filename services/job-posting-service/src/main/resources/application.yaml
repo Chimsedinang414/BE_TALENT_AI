@@ -7,9 +7,9 @@ spring:
         size: 2
 
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:15432/searchjob_jobs?currentSchema=jobs}
-    username: ${DB_USERNAME:svc_jobs}
-    password: ${DB_PASSWORD}
+    url: ${JOBS_DB_URL:${DB_URL:jdbc:postgresql://${JOBS_DB_HOST:localhost}:${JOBS_DB_PORT:15432}/${JOBS_DB_NAME:searchjob_jobs}?currentSchema=${JOBS_DB_SCHEMA:jobs}&sslmode=${JOBS_DB_SSLMODE:prefer}}}
+    username: ${DB_USERNAME:${JOBS_DB_USER:svc_jobs}}
+    password: ${DB_PASSWORD:${JOBS_DB_PASSWORD:}}
     driverClassName: org.postgresql.Driver
 
   jpa:

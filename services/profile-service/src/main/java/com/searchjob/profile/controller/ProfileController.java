@@ -32,6 +32,10 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/candidate")
 @SecurityRequirement(name = "Bearer Authentication")
+@io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "403",
+        description = "Yêu cầu quyền ROLE_CANDIDATE",
+        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 public class ProfileController {
 
     private final ProfileService service;
