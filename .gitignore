@@ -4,6 +4,11 @@
 .env.*.local
 *.pem
 *.key
+# Public localhost TLS fixtures used only by application-service tests.
+!services/application-service/src/test/resources/grpc/test-cert.pem
+!services/application-service/src/test/resources/grpc/test-key.pem
+!services/job-posting-service/src/test/resources/grpc/test-cert.pem
+!services/job-posting-service/src/test/resources/grpc/test-key.pem
 
 # ---- Node.js ----
 node_modules/
@@ -76,6 +81,7 @@ logs/
 *.log
 
 # ---- Reports (Internal Documentation) ----
+/docs/job-application-grpc-work.md
 docs/reports/*.md
 **/reports/*.md
 

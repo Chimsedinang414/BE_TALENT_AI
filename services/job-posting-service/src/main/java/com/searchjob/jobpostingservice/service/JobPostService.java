@@ -171,9 +171,7 @@ public class JobPostService {
         return job;
     }
     private PostStatus effectiveStatus(JobPost job) {
-        if ((job.getStatus() == PostStatus.ACTIVE || job.getStatus() == PostStatus.PAUSED)
-                && job.getDeadline() != null && !job.getDeadline().isAfter(clock.instant())) return PostStatus.EXPIRED;
-        return job.getStatus();
+        return JobEligibilityPolicy.effectiveStatus(job, clock.instant());
     }
     private void requireEditable(JobPost job) {
         if (effectiveStatus(job) == PostStatus.CLOSED || effectiveStatus(job) == PostStatus.EXPIRED) throw transition();
