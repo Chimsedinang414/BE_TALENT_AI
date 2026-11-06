@@ -40,6 +40,16 @@ public final class JobSpecifications {
                         cb.like(cb.lower(root.get("description")), pattern, '\\')));
             }
             if (text(filter.getLocation())) predicates.add(cb.like(cb.lower(root.get("location")), pattern(filter.getLocation()), '\\'));
+            if (filter.getProvinceId() != null || filter.getWardId() != null) {
+                // A correlated EXISTS matches all IDs on one address and keeps pagination/counts unique.
+                var subquery = query.subquery(Integer.class);
+                var address = subquery.correlate(root).join("locations");
+                var matches = new java.util.ArrayList<Predicate>();
+                if (filter.getProvinceId() != null) matches.add(cb.equal(address.get("provinceId"), filter.getProvinceId()));
+                if (filter.getWardId() != null) matches.add(cb.equal(address.get("wardId"), filter.getWardId()));
+                subquery.select(cb.literal(1)).where(matches.toArray(Predicate[]::new));
+                predicates.add(cb.exists(subquery));
+            }
             if (filter.getCategoryId() != null) predicates.add(cb.equal(root.get("category").get("categoryId"), filter.getCategoryId()));
             if (filter.getCompanyId() != null) predicates.add(cb.equal(root.get("companyId"), filter.getCompanyId()));
             if (filter.getExperienceLevel() != null) predicates.add(cb.equal(root.get("experienceLevel"), filter.getExperienceLevel()));

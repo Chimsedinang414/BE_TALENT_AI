@@ -8,7 +8,7 @@ import java.util.UUID;
 public record PublicJobResponse(UUID jobPostId, UUID companyId, Long categoryId, String title,
         String description, String requirements, String benefits, List<SkillResponse> skills,
         Long salaryMin, Long salaryMax, String salaryCurrency, Boolean isSalaryNegotiable,
-        String location, ExperienceLevel experienceLevel, JobType jobType, WorkMode workMode,
+        String location, List<JobLocationResponse> locations, ExperienceLevel experienceLevel, JobType jobType, WorkMode workMode,
         Integer headCount, Instant deadline, Instant publishedAt) {
     public record SkillResponse(Long skillId, String skillName) {}
     public static PublicJobResponse from(JobPost job) {
@@ -17,7 +17,7 @@ public record PublicJobResponse(UUID jobPostId, UUID companyId, Long categoryId,
                 job.getSkills().stream().map(s -> new SkillResponse(s.getSkill().getSkillId(), s.getSkill().getSkillName()))
                         .sorted(java.util.Comparator.comparing(SkillResponse::skillId)).toList(),
                 job.getSalaryMin(), job.getSalaryMax(), job.getSalaryCurrency(), job.getIsSalaryNegotiable(),
-                job.getLocation(), job.getExperienceLevel(), job.getJobType(), job.getWorkMode(), job.getHeadCount(),
+                job.getLocation(), JobLocationResponse.from(job), job.getExperienceLevel(), job.getJobType(), job.getWorkMode(), job.getHeadCount(),
                 job.getDeadline(), job.getPublishedAt());
     }
 }

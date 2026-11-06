@@ -8,6 +8,10 @@ Provide `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `JWT_SECRET` through the envi
 
 ## Migration
 
+V5/V6 add structured job addresses, the local administrative catalog and a bundled Vietnam province/ward snapshot. See [structured-locations.md](structured-locations.md) for runtime grants, legacy-data backfill limitations and deployment order. These migrations do not map existing location strings automatically.
+
+V7 removes district references and the `district_id` column/index. Existing wards under districts are reparented to the province before district catalog rows are removed. The API now uses only `provinceId`, `wardId` and `addressLine`; wards must belong directly to the selected province. Previously applied migration files remain unchanged.
+
 The database and `jobs` schema must already exist. Flyway runs V1 for business tables, V2 for reference data and V3 for lifecycle audit fields and the local company visibility projection. JPA only validates the schema. Runtime account `svc_jobs` needs DML and sequence permissions. Set `MIGRATION_DB_USERNAME` and `MIGRATION_DB_PASSWORD` to a schema owner or dedicated migration account with CREATE on `jobs`. Ensure this migration account grants DML on its new tables and sequence usage to the runtime account, including default privileges for future migrations. Infrastructure's default privileges apply only to the role that created them. Do not edit already applied V1/V2 migrations.
 
 Flyway uses baseline version 0 when an initialized `jobs` schema contains infrastructure's `outbox` but no schema history. It does not recreate or modify outbox. An empty `jobs` schema also migrates successfully. These migrations target a database without legacy business tables; an existing Hibernate-created business schema must be assessed and migrated explicitly before rollout. Do not mark legacy tables as migrated or drop them automatically.
@@ -32,4 +36,4 @@ GET never refreshes company state or writes counters. /health has no dependency;
 
 ## Scope
 
-The REST contract now documents 18 operations: recruiter CRUD/lifecycle, public jobs/search, saved jobs, category/skill catalogs and health/readiness. A successful create returns HTTP 201 with `{code,message,data}` and a Location header whose recruiter GET route is implemented. Payment/quota is deferred by user request; gRPC, events and real FE/cross-service integration are not completed by this REST release.
+The REST contract now documents 19 operations: recruiter CRUD/lifecycle, public jobs/search, saved jobs, category/skill/location catalogs and health/readiness. A successful create returns HTTP 201 with `{code,message,data}` and a Location header whose recruiter GET route is implemented. Payment/quota is deferred by user request; gRPC, events and real FE/cross-service integration are not completed by this REST release.

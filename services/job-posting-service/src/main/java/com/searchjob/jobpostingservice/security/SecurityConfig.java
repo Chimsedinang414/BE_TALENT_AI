@@ -24,7 +24,10 @@ public class SecurityConfig {
                                 SecurityErrorWriter.write(response, 403, "FORBIDDEN", "Insufficient permissions")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/health", "/ready", "/api/v1/jobs", "/api/v1/jobs/*",
-                                "/api/v1/job-categories", "/api/v1/skills").permitAll()
+                                "/api/v1/job-categories", "/api/v1/skills", "/api/v1/skills/*", "/api/v1/job-locations").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/skills").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/skills/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/skills/*").hasRole("ADMIN")
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/v1/saved-jobs").hasRole("CANDIDATE")
                         .requestMatchers(HttpMethod.POST, "/api/v1/recruiter/jobs")
