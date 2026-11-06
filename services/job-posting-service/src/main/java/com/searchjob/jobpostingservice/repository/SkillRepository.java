@@ -6,5 +6,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface SkillRepository extends JpaRepository<Skill, Long> {
+    boolean existsBySkillNameIgnoreCase(String skillName);
+    boolean existsBySkillNameIgnoreCaseAndSkillIdNot(String skillName, Long skillId);
     org.springframework.data.domain.Page<Skill> findBySkillNameContainingIgnoreCase(String name, org.springframework.data.domain.Pageable pageable);
 }
