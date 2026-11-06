@@ -5,7 +5,7 @@
 Tất cả API dùng envelope `{code, message, data}` như các API Job hiện tại.
 
 1. `GET /api/v1/job-locations`: danh sách tỉnh/thành phố cấp tỉnh, `type=PROVINCE`.
-2. `GET /api/v1/job-locations?parentId=<id>`: các đơn vị con trực tiếp. Mỗi item gồm `id`, `code`, `name`, `type`, `parentId`. Dùng `type` để xác định cấp tiếp theo; không giả định luôn có quận/huyện.
+2. `GET /api/v1/job-locations?parentId=<id>`: các đơn vị con trực tiếp. Mỗi item gồm `id`, `code`, `name`, `type`, `parentId`. Tỉnh/thành trả các phường/xã trực thuộc (`type=WARD`); phường/xã không có cấp con.
 3. Gửi `locations` khi POST/PUT `/api/v1/recruiter/jobs`. Ví dụ dùng ID từ snapshot được đóng gói; frontend phải lấy ID từ API, không hardcode hoặc suy ra từ mã hành chính:
 
 ```json
@@ -20,10 +20,10 @@ Tất cả API dùng envelope `{code, message, data}` như các API Job hiện t
 }
 ```
 
-4. Lọc public: `GET /api/v1/jobs?provinceId=1000001&wardId=3000004&page=0&size=20`. Danh sách recruiter cũng hỗ trợ `provinceId`, `districtId`, `wardId`. Có thể chỉ lọc một cấp. Nhiều tham số kết hợp AND trên cùng một địa chỉ; job nhiều địa chỉ chỉ xuất hiện một lần. ID không tồn tại hoặc kết hợp không phù hợp trả trang rỗng; số âm/sai kiểu trả 400. Lọc tại SQL trước phân trang.
-5. Response tạo/sửa, chi tiết public, danh sách public/recruiter và job lồng trong saved jobs đều thêm `locations`, gồm `provinceId`, `districtId`, `wardId`, `addressLine`. Trường chuỗi `location` vẫn dùng để hiển thị; tên từng đơn vị có trong API danh mục.
+4. Lọc public: `GET /api/v1/jobs?provinceId=1000001&wardId=3000004&page=0&size=20`. Danh sách recruiter cũng hỗ trợ `provinceId`, `wardId`. Có thể chỉ lọc một cấp. Nhiều tham số kết hợp AND trên cùng một địa chỉ; job nhiều địa chỉ chỉ xuất hiện một lần. ID không tồn tại hoặc kết hợp không phù hợp trả trang rỗng; số âm/sai kiểu trả 400. Lọc tại SQL trước phân trang.
+5. Response tạo/sửa, chi tiết public, danh sách public/recruiter và job lồng trong saved jobs đều thêm `locations`, gồm `provinceId`, `wardId`, `addressLine`. Trường chuỗi `location` vẫn dùng để hiển thị; tên từng đơn vị có trong API danh mục.
 
-Mỗi job tối đa 20 địa chỉ. `provinceId` bắt buộc trong từng địa chỉ; các trường còn lại có thể bỏ qua. `addressLine` tối đa 500 ký tự. Backend kiểm tra ID tồn tại, đúng loại và quan hệ cha–con. Phường có thể trực thuộc tỉnh/thành hoặc quận/huyện nếu danh mục hỗ trợ cấp đó.
+Mỗi job tối đa 20 địa chỉ. `provinceId` bắt buộc trong từng địa chỉ; các trường còn lại có thể bỏ qua. `addressLine` tối đa 500 ký tự. Backend kiểm tra ID tồn tại, đúng loại và quan hệ cha–con. Phường/xã phải trực thuộc tỉnh/thành đã chọn.
 
 Frontend đổi tỉnh/thành phải xóa lựa chọn con rồi tải danh mục con. Có thể cache danh mục. Bộ lọc chuỗi `location` cũ vẫn hoạt động; nếu gửi đồng thời chuỗi và ID thì kết hợp AND.
 
@@ -38,12 +38,13 @@ Frontend đổi tỉnh/thành phải xóa lựa chọn con rồi tải danh mụ
 
 - V5 tạo `jobs.locations`, `jobs.job_post_locations` và index từng cấp; mở rộng `job_posts.location` thành TEXT để chứa chuỗi hiển thị nhiều địa chỉ. Không sửa migration cũ.
 - V6 đóng gói snapshot tải ngày 2026-11-05 từ [Province Open API v2](https://provinces.open-api.vn/): 34 tỉnh/thành và 3321 phường/xã. Đây là nguồn cộng đồng; rà soát theo nguồn địa giới dự án chấp nhận khi triển khai thực tế. Snapshot không cam kết phản ánh thay đổi sau ngày tải. SHA256 nguồn nằm trong V6. Runtime không gọi API ngoài.
-- Snapshot có hai cấp tỉnh/thành → phường/xã. Không seed quận/huyện cũ vào cùng cây địa giới. Schema và bộ lọc hỗ trợ DISTRICT cho danh mục được quản lý riêng về sau.
+- Snapshot, schema, API và bộ lọc chỉ hỗ trợ hai cấp tỉnh/thành → phường/xã (`PROVINCE`, `WARD`).
 - `id` là khóa Job Service, khác `code` nguồn và `company.locations.id`. Công thức ID chỉ phục vụ import; frontend lấy ID từ API. Không dùng ID thay thế giữa các service.
 - `scripts/generate-location-seed.py` tạo seed ban đầu từ JSON v2; mở file ở chế độ tạo mới để tránh ghi đè. Đợt cập nhật danh mục sau phải dùng migration mới với mapping/upsert được rà soát; không chạy lại INSERT seed trên danh mục đã tồn tại. Không đổi ID/xóa đơn vị được job tham chiếu khi chưa chuyển dữ liệu.
 - Không tự đoán mã từ chuỗi cũ. Job cũ trả `locations: []` và không khớp bộ lọc ID tới khi recruiter cập nhật hoặc có backfill được xác nhận. Bộ lọc chuỗi vẫn tìm được job cũ.
 - Chạy Flyway bằng schema owner/migration role. Nếu migration role khác runtime role, cấp SELECT trên `jobs.locations` và SELECT/INSERT/UPDATE/DELETE trên `jobs.job_post_locations` cho `svc_jobs`, hoặc cấu hình default privileges phù hợp. Bảng mới không cần sequence.
-- Thứ tự: quyền/migration V5–V6 → Job Service → gateway/BFF → frontend. Thay đổi này chưa cập nhật database production.
+- V7 bỏ cột/index `district_id`, chuyển phường/xã đang thuộc quận/huyện lên tỉnh/thành rồi xóa danh mục quận/huyện. Giữ nguyên ID tỉnh/phường và chuỗi hiển thị cũ. Frontend bỏ trường và query `districtId`; địa chỉ chỉ còn `provinceId`, `wardId`, `addressLine`.
+- Thứ tự: quyền/migration V5–V7 → Job Service → gateway/BFF → frontend. Thay đổi này chưa cập nhật database production.
 
 ## Ảnh hưởng tới service khác
 

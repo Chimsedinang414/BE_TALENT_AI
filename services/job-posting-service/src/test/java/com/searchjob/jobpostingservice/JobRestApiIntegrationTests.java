@@ -139,11 +139,20 @@ class JobRestApiIntegrationTests {
         long province = provinces.get(0).path("id").asLong();
         var wards = data(request("GET", "/api/v1/job-locations?parentId=" + province, null, null), 200);
         assertTrue(wards.size() >= 2);
+        for (var item : provinces) assertEquals("PROVINCE", item.path("type").asText());
+        for (var item : wards) {
+            assertEquals("WARD", item.path("type").asText());
+            assertEquals(province, item.path("parentId").asLong());
+        }
+        assertEquals(0, data(request("GET", "/api/v1/job-locations?parentId=" + wards.get(0).path("id").asLong(), null, null), 200).size());
         long ward1 = wards.get(0).path("id").asLong(), ward2 = wards.get(1).path("id").asLong();
         String addresses = "[{\"provinceId\":%d,\"wardId\":%d,\"addressLine\":\"123 Test\"},{\"provinceId\":%d,\"wardId\":%d}]"
                 .formatted(province, ward1, province, ward2);
         var job = command(create(structuredBody("Structured", addresses)), "publish");
         assertEquals(2, job.path("locations").size());
+        assertFalse(job.path("locations").get(0).has("districtId"));
+        assertEquals(province, job.path("locations").get(0).path("provinceId").asLong());
+        assertEquals(ward1, job.path("locations").get(0).path("wardId").asLong());
         assertTrue(job.path("location").asText().contains(wards.get(0).path("name").asText()));
         assertEquals(2, data(request("GET", publicPath(job), null, null), 200).path("locations").size());
         String base = "/api/v1/jobs?companyId=" + COMPANY_A;
@@ -167,12 +176,12 @@ class JobRestApiIntegrationTests {
         long ward = data(request("GET", "/api/v1/job-locations?parentId=" + other, null, null), 200).get(0).path("id").asLong();
         for (String addresses : List.of("[null]", "[{}]", "[{\"provinceId\":-1}]", "[{\"provinceId\":999999999}]",
                 "[{\"provinceId\":" + ward + "}]", "[{\"provinceId\":" + province + ",\"wardId\":" + ward + "}]",
-                "[{\"provinceId\":" + province + ",\"districtId\":" + ward + "}]")) {
+                "[{\"provinceId\":" + province + ",\"wardId\":" + province + "}]")) {
             assertEquals(400, request("POST", "/api/v1/recruiter/jobs", structuredBody("Invalid", addresses), recruiterA).statusCode(), addresses);
         }
         assertEquals(400, request("GET", "/api/v1/job-locations?parentId=-1", null, null).statusCode());
         assertEquals(400, request("GET", "/api/v1/job-locations?parentId=999999999", null, null).statusCode());
-        for (String query : List.of("provinceId=-1", "wardId=0", "districtId=abc"))
+        for (String query : List.of("provinceId=-1", "wardId=0", "wardId=abc"))
             assertEquals(400, request("GET", "/api/v1/jobs?" + query, null, null).statusCode());
     }
     @Test void legacyUpdatesPreserveLocationsAndExplicitEmptyArrayClearsThem() throws Exception {

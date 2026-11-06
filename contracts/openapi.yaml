@@ -110,8 +110,6 @@
         -
           "$ref": "#/components/parameters/provinceId"
         -
-          "$ref": "#/components/parameters/districtId"
-        -
           "$ref": "#/components/parameters/wardId"
         -
           "$ref": "#/components/parameters/salaryMin"
@@ -294,8 +292,6 @@
           "$ref": "#/components/parameters/location"
         -
           "$ref": "#/components/parameters/provinceId"
-        -
-          "$ref": "#/components/parameters/districtId"
         -
           "$ref": "#/components/parameters/wardId"
         -
@@ -793,7 +789,7 @@
           "$ref": "#/components/responses/400"
         "401":
           "$ref": "#/components/responses/401"
-      "description": "Local snapshot; no runtime external API calls. Without parentId returns root provinces/cities. With parentId returns direct children; unknown parentId returns 400. IDs differ from Company Service locationId. Current seed has province/city to ward; DISTRICT is available for separately curated catalogs."
+      "description": "Local snapshot; no runtime external API calls. Without parentId returns root provinces/cities. With parentId returns direct children; unknown parentId returns 400. IDs differ from Company Service locationId. The catalog has two levels: province/city to ward/commune. Wards belong directly to provinces."
       "parameters":
         -
           "name": "parentId"
@@ -819,11 +815,6 @@
           "type": "integer"
           "format": "int64"
           "minimum": 1
-        "districtId":
-          "type": "integer"
-          "format": "int64"
-          "nullable": true
-          "minimum": 1
         "wardId":
           "type": "integer"
           "format": "int64"
@@ -842,10 +833,6 @@
         "provinceId":
           "type": "integer"
           "format": "int64"
-        "districtId":
-          "type": "integer"
-          "format": "int64"
-          "nullable": true
         "wardId":
           "type": "integer"
           "format": "int64"
@@ -874,7 +861,6 @@
           "type": "string"
           "enum":
             - "PROVINCE"
-            - "DISTRICT"
             - "WARD"
         "parentId":
           "type": "integer"
@@ -1633,15 +1619,6 @@
         "maxLength": 500
     "provinceId":
       "name": "provinceId"
-      "in": "query"
-      "required": false
-      "schema":
-        "type": "integer"
-        "format": "int64"
-        "minimum": 1
-      "description": "Exact Job Service location ID; all provided IDs must match one address. Unknown or incompatible IDs return an empty page."
-    "districtId":
-      "name": "districtId"
       "in": "query"
       "required": false
       "schema":

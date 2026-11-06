@@ -79,15 +79,15 @@ public_detail = {**summary, "description": text(), "requirements": text(), "bene
 
 schemas = {
     "JobLocationRequest": obj({
-        "provinceId": integer(minimum=1), "districtId": integer(nullable=True, minimum=1),
+        "provinceId": integer(minimum=1),
         "wardId": integer(nullable=True, minimum=1), "addressLine": text(nullable=True, maxLength=500),
     }, ["provinceId"], description="IDs must exist, have the correct type and form a valid parent-child chain."),
     "JobLocation": obj({
-        "provinceId": integer(), "districtId": integer(nullable=True), "wardId": integer(nullable=True),
+        "provinceId": integer(), "wardId": integer(nullable=True),
         "addressLine": text(nullable=True),
     }, ["provinceId"], description="Structured job address. Legacy jobs have an empty locations array."),
     "AdministrativeLocation": obj({
-        "id": integer(), "code": text(), "name": text(), "type": text(enum=["PROVINCE", "DISTRICT", "WARD"]),
+        "id": integer(), "code": text(), "name": text(), "type": text(enum=["PROVINCE", "WARD"]),
         "parentId": integer(nullable=True),
     }, ["id", "code", "name", "type", "parentId"]),
     "JobPostCreationRequest": obj(creation, description=(
@@ -149,14 +149,14 @@ parameters = {
 }
 filter_fields = {
     "keyword": text(maxLength=200), "categoryId": integer(minimum=1), "location": text(maxLength=500),
-    "provinceId": integer(minimum=1), "districtId": integer(minimum=1), "wardId": integer(minimum=1),
+    "provinceId": integer(minimum=1), "wardId": integer(minimum=1),
     "salaryMin": integer(minimum=0), "salaryMax": integer(minimum=0), "salaryCurrency": text(pattern="^[A-Z]{3}$"),
     "isSalaryNegotiable": scalar("boolean"), "experienceLevel": text(enum=experience),
     "jobType": text(enum=job_types), "workMode": text(enum=work_modes), "companyId": uuid,
 }
 for name, schema in filter_fields.items():
     parameters[name] = param(name, schema)
-for name in ["provinceId", "districtId", "wardId"]:
+for name in ["provinceId", "wardId"]:
     parameters[name]["description"] = "Exact Job Service location ID; all provided IDs must match one address. Unknown or incompatible IDs return an empty page."
 
 
@@ -246,7 +246,7 @@ paths["/api/v1/job-locations"] = {"get": operation("listJobLocations", "List pro
     array(ref("AdministrativeLocation")), params=[param("parentId", integer(minimum=1))], errors=(400, 401),
     description=("Local snapshot; no runtime external API calls. Without parentId returns root provinces/cities. "
                  "With parentId returns direct children; unknown parentId returns 400. IDs differ from Company Service locationId. "
-                 "Current seed has province/city to ward; DISTRICT is available for separately curated catalogs."))}
+                 "The catalog has two levels: province/city to ward/commune. Wards belong directly to provinces."))}
 
 contract = {
     "openapi": "3.0.3",

@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @Table(name = "locations", schema = "jobs")
 public class AdministrativeLocation {
-    public enum Type { PROVINCE, DISTRICT, WARD }
+    public enum Type { PROVINCE, WARD }
     @Id private Long id;
     @Column(length = 30, nullable = false) private String code;
     @Column(length = 255, nullable = false) private String name;

@@ -10,7 +10,6 @@ import lombok.*;
 @AllArgsConstructor
 public class JobLocation {
     @Column(nullable = false) private Long provinceId;
-    private Long districtId;
     private Long wardId;
     @Column(length = 500) private String addressLine;
 }

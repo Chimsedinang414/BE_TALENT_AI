@@ -13,7 +13,6 @@ public class JobSearchRequest {
     @Positive private Long categoryId;
     @Size(max = 500) private String location;
     @Positive private Long provinceId;
-    @Positive private Long districtId;
     @Positive private Long wardId;
     @PositiveOrZero private Long salaryMin;
     @PositiveOrZero private Long salaryMax;
