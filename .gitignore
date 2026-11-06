@@ -79,3 +79,4 @@ logs/
 docs/reports/*.md
 **/reports/*.md
 
+.neon

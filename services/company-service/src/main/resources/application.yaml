@@ -3,7 +3,7 @@ spring:
     name: company-service
 
   datasource:
-    url: jdbc:postgresql://${COMPANY_DB_HOST:localhost}:${COMPANY_DB_PORT:15432}/${COMPANY_DB_NAME:searchjob_company}?currentSchema=${COMPANY_DB_SCHEMA:company}
+    url: ${COMPANY_DB_URL:jdbc:postgresql://${COMPANY_DB_HOST:localhost}:${COMPANY_DB_PORT:15432}/${COMPANY_DB_NAME:searchjob_company}?currentSchema=${COMPANY_DB_SCHEMA:company}&sslmode=${COMPANY_DB_SSLMODE:prefer}}
     username: ${COMPANY_DB_USER:svc_company}
     password: ${COMPANY_DB_PASSWORD:<CHANGE_ME>}
     driver-class-name: org.postgresql.Driver

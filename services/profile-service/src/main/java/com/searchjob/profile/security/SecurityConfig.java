@@ -2,6 +2,7 @@ package com.searchjob.profile.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -14,7 +15,15 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtFilter) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(errors -> errors
+                        .accessDeniedHandler((request, response, ex) -> {
+                            response.setStatus(403);
+                            response.setContentType("application/json");
+                            response.getWriter().write(
+                                    "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Insufficient role to access this resource\"}}");
+                        }))
                 .authorizeHttpRequests(auth -> auth
+                        // Public endpoints — no token required
                         .requestMatchers(
                                 "/health",
                                 "/ready",
@@ -23,7 +32,13 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
                         ).permitAll()
-                        .anyRequest().authenticated())
+                        // Candidate-only: profile, skills, education, experience, certificates, avatar, CV management
+                        .requestMatchers(
+                                "/api/v1/candidate/**",
+                                "/api/v1/cvs/**"
+                        ).hasRole("CANDIDATE")
+                        // Deny everything else not explicitly matched
+                        .anyRequest().denyAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
