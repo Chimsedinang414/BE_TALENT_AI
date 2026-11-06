@@ -6,8 +6,6 @@ import java.time.Year;
 
 public record CompanyUpsertRequest(
         @NotBlank @Size(max = 255) String name,
-        @Size(max = 2048) @Pattern(regexp = "(?i)https?://[^\\s]+") String logoUrl,
-        @Size(max = 2048) @Pattern(regexp = "(?i)https?://[^\\s]+") String coverImageUrl,
         @NotBlank String description,
         @NotBlank @Size(max = 50) String taxCode,
         @Size(max = 2048) @Pattern(regexp = "(?i)https?://[^\\s]+") String website,
@@ -23,8 +21,6 @@ public record CompanyUpsertRequest(
         name = trim(name);
         description = trim(description);
         taxCode = trim(taxCode);
-        logoUrl = optional(logoUrl);
-        coverImageUrl = optional(coverImageUrl);
         website = optional(website);
         contactEmail = optional(contactEmail);
         contactPhone = optional(contactPhone);

@@ -15,6 +15,7 @@ import com.searchjob.auth.repository.RefreshTokenRepository;
 import com.searchjob.auth.repository.UserRepository;
 import com.searchjob.auth.security.jwt.JwtTokenProvider;
 import com.searchjob.auth.service.mail.EmailService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;

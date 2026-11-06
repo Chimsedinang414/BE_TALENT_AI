@@ -1,6 +1,30 @@
 # API Company Service
 
+## Frontend và CORS
+
+- `GET /api/v1/companies`, `/api/v1/companies/{id}`, `/api/v1/industries`,
+  `/api/v1/locations`, `/health` và `/ready` cho phép truy cập không cần JWT.
+- `/api/v1/recruiter/company` và các API con yêu cầu JWT có role RECRUITER.
+- `/api/v1/admin/companies` và các API con yêu cầu JWT có role ADMIN.
+- CORS mặc định cho phép `http://localhost:3000`, `http://localhost:5173`
+  và hai origin tương ứng với `127.0.0.1`. Preflight OPTIONS hợp lệ không cần JWT.
+- Đặt `COMPANY_CORS_ALLOWED_ORIGINS` trong environment hoặc `.env` để thay
+  danh sách origin, phân tách bằng dấu phẩy, ví dụ
+  `http://localhost:5173,https://app.example.com`. Không thêm dấu `/` cuối origin.
+- FE gửi `Authorization: Bearer <accessToken>` cho API cần xác thực.
+  Token sai/hết hạn vẫn trả 401, kể cả khi gửi kèm trên API public;
+  thiếu role trả 403. Với API public, FE có thể bỏ header Authorization.
+- Khi upload FormData, để trình duyệt tự đặt Content-Type kèm boundary.
+
+Upload logo và ảnh bìa: xem [hướng dẫn upload ảnh](company-images.md).
+Các trường `logoUrl` và `coverImageUrl` chỉ trả về trong response;
+PUT thông tin công ty giữ nguyên ảnh hiện tại.
+
 Base URL khi chạy trực tiếp: http://localhost:3003.
+
+Upload logo/ảnh bìa nhận `multipart/form-data`, trường `file`, với JWT recruiter
+và hồ sơ công ty đã được tạo. Hỗ trợ PNG, JPEG và WebP; tối đa 5 MB và
+25 triệu pixel. Backend giải mã ảnh để kiểm tra nội dung trước khi gửi Cloudinary.
 
 ## Danh sách endpoint
 
@@ -8,6 +32,8 @@ Base URL khi chạy trực tiếp: http://localhost:3003.
 | --- | --- | --- | --- |
 | GET | /api/v1/recruiter/company | RECRUITER | Hồ sơ của user trong JWT |
 | PUT | /api/v1/recruiter/company | RECRUITER | Tạo hoặc thay thế hồ sơ của chính mình |
+| POST | /api/v1/recruiter/company/logo | RECRUITER | Upload logo lên Cloudinary |
+| POST | /api/v1/recruiter/company/cover | RECRUITER | Upload ảnh bìa lên Cloudinary |
 | GET | /api/v1/companies/{id} | Công khai | Thông tin công ty theo UUID |
 | GET | /api/v1/industries | Công khai | Danh mục ngành nghề |
 | GET | /api/v1/locations | Công khai | Danh mục địa điểm |
@@ -26,8 +52,6 @@ PUT /api/v1/recruiter/company
 ```json
 {
   "name": "Talent AI",
-  "logoUrl": "https://example.com/logo.png",
-  "coverImageUrl": null,
   "description": "Giới thiệu doanh nghiệp.",
   "taxCode": "0123456789",
   "website": "https://example.com",

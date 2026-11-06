@@ -1,5 +1,7 @@
 # Job Posting REST API
 
+Địa điểm có cấu trúc (05/11/2026): xem [hướng dẫn frontend, chuyển dữ liệu và ảnh hưởng liên service](structured-locations.md). API mới `GET /api/v1/job-locations`; create/update/response thêm `locations`; public/recruiter search thêm `provinceId`, `wardId`. Trường `location` cũ vẫn được hỗ trợ.
+
 Cập nhật ngày 31/10/2026. Base URL local: `http://localhost:3004`. Hợp đồng chuẩn: root repo `contracts/openapi.yaml`; bản sao trong service: `docs/openapi.yaml`, tạo bởi `docs/generate_openapi.py`. Đợt này hoàn thiện REST API và tạm bỏ payment/quota. gRPC, Kafka/outbox và tích hợp FE thật thuộc các phần tiếp theo.
 
 ## Xác thực và quyền
@@ -42,7 +44,7 @@ Mỗi request recruiter gọi Company Service `GET /api/v1/recruiter/company` b�
 
 ## Tạo và sửa nội dung
 
-Body `{}` hợp lệ để tạo draft. Nội dung dùng chung cho POST và PUT, nhưng PUT bắt buộc thêm `version` lấy từ lần GET gần nhất. PUT thay toàn bộ các field nội dung: field thiếu trở về null hoặc mặc định; `skillIds` thiếu trở về `[]`. Không dùng PUT như PATCH.
+Body `{}` hợp lệ để tạo draft. Nội dung dùng chung cho POST và PUT, nhưng PUT bắt buộc thêm `version` lấy từ lần GET gần nhất. PUT thay các field nội dung: field thiếu trở về null hoặc mặc định; `skillIds` thiếu trở về `[]`. Ngoại lệ: `locations` thiếu/null giữ địa chỉ có cấu trúc và chuỗi hiển thị hiện có; `locations: []` xóa địa chỉ có cấu trúc. Không dùng PUT như PATCH cho các field khác.
 
 ```json
 {

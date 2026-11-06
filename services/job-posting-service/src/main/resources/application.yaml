@@ -1,17 +1,17 @@
 spring:
+  config:
+    import: optional:file:../../.env[.properties]
   application:
     name: job-posting-service
   task:
     scheduling:
       pool:
         size: 2
-
   datasource:
     url: ${JOBS_DB_URL:${DB_URL:jdbc:postgresql://${JOBS_DB_HOST:localhost}:${JOBS_DB_PORT:15432}/${JOBS_DB_NAME:searchjob_jobs}?currentSchema=${JOBS_DB_SCHEMA:jobs}&sslmode=${JOBS_DB_SSLMODE:prefer}}}
     username: ${DB_USERNAME:${JOBS_DB_USER:svc_jobs}}
     password: ${DB_PASSWORD:${JOBS_DB_PASSWORD:}}
     driverClassName: org.postgresql.Driver
-
   jpa:
     hibernate:
       ddl-auto: validate
@@ -22,11 +22,11 @@ spring:
           time_zone: UTC
   flyway:
     enabled: ${FLYWAY_ENABLED:true}
-    default-schema: jobs
-    schemas: jobs
+    default-schema: ${JOBS_DB_SCHEMA:jobs}
+    schemas: ${JOBS_DB_SCHEMA:jobs}
     create-schemas: false
-    user: ${MIGRATION_DB_USERNAME:${DB_USERNAME:svc_jobs}}
-    password: ${MIGRATION_DB_PASSWORD:${DB_PASSWORD}}
+    user: ${MIGRATION_DB_USERNAME:${DB_USERNAME:${JOBS_DB_USER:svc_jobs}}}
+    password: ${MIGRATION_DB_PASSWORD:${DB_PASSWORD:${JOBS_DB_PASSWORD}}}
     baseline-on-migrate: true
     baseline-version: 0
 
@@ -40,7 +40,7 @@ clients:
     read-timeout: 3s
 
 server:
-  port: ${JOB_SERVICE_PORT:3004}
+  port: ${JOB_SERVICE_PORT:${JOBS_SERVICE_PORT:3004}}
 
 springdoc:
   api-docs:
@@ -52,6 +52,14 @@ springdoc:
     try-it-out-enabled: true
 
 jobs:
+  grpc:
+    enabled: ${JOBS_GRPC_ENABLED:true}
+    host: ${JOBS_GRPC_HOST:127.0.0.1}
+    port: ${JOBS_GRPC_PORT:50054}
+    service-token: ${JOBS_GRPC_SERVICE_TOKEN:}
+    allow-plaintext: ${JOBS_GRPC_ALLOW_PLAINTEXT:false}
+    tls-certificate: ${JOBS_GRPC_TLS_CERTIFICATE:}
+    tls-private-key: ${JOBS_GRPC_TLS_PRIVATE_KEY:}
   scheduling-enabled: ${JOBS_SCHEDULING_ENABLED:true}
   company-refresh-delay-ms: ${COMPANY_REFRESH_DELAY_MS:30000}
   expiration-delay-ms: ${JOB_EXPIRATION_DELAY_MS:30000}

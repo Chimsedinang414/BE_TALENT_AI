@@ -107,8 +107,6 @@ public class CompanyService {
             company.setVerificationStatus(VerificationStatus.UNVERIFIED);
         }
         company.setName(request.name());
-        company.setLogoUrl(request.logoUrl());
-        company.setCoverImageUrl(request.coverImageUrl());
         company.setDescription(request.description());
         company.setTaxCode(request.taxCode());
         company.setWebsite(request.website());

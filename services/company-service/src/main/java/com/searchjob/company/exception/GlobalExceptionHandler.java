@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -49,7 +52,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     ResponseEntity<ErrorResponse> unsupportedMedia(HttpMediaTypeNotSupportedException exception) {
         return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(
-                ErrorResponse.of("UNSUPPORTED_MEDIA_TYPE", "Content-Type must be application/json"));
+                ErrorResponse.of("UNSUPPORTED_MEDIA_TYPE", "Unsupported request Content-Type"));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ErrorResponse> fileTooLarge(MaxUploadSizeExceededException exception) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(
+                ErrorResponse.of("FILE_TOO_LARGE", "Image must not exceed 5 MB"));
+    }
+
+    @ExceptionHandler({MissingServletRequestParameterException.class, MissingServletRequestPartException.class})
+    ResponseEntity<ErrorResponse> missingParameter(Exception exception) {
+        return ResponseEntity.badRequest().body(ErrorResponse.of(
+                "MISSING_REQUEST_PARAMETER", "A required request parameter or file is missing"));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

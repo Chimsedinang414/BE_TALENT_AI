@@ -1,5 +1,6 @@
 server:
-  port: ${PORT:3002}
+  port: ${PORT:${PROFILE_SERVICE_PORT:3002}}
+
 spring:
   config:
     # Resolve the repository-root .env when running from services/profile-service.
@@ -19,6 +20,7 @@ spring:
       username: ${PROFILE_DB_USER:svc_profile}
       password: ${PROFILE_DB_PASSWORD:}
       authentication-database: ${PROFILE_DB_AUTH_DB:${PROFILE_DB_NAME:searchjob_profiles}}
+
 management:
   endpoints:
     web:
@@ -28,13 +30,16 @@ management:
     health:
       probes:
         enabled: true
+
 jwt:
   secret: ${JWT_SECRET}
+
 cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME:}
   api-key: ${CLOUDINARY_API_KEY:}
   api-secret: ${CLOUDINARY_API_SECRET:}
   folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}
+
 logging:
   level:
     com.searchjob.profile: INFO
