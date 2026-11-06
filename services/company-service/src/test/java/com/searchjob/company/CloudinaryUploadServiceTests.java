@@ -6,6 +6,8 @@ import com.searchjob.company.exception.CompanyException;
 import com.searchjob.company.service.CloudinaryUploadService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -55,6 +57,37 @@ class CloudinaryUploadServiceTests {
                 new MockMultipartFile("file", new byte[5 * 1024 * 1024 + 1]));
         assertStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
                 new MockMultipartFile("file", "fake.png", "image/png", "not an image".getBytes()));
+        verifyNoInteractions(uploader);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"company-lossy.webp", "company-lossless.webp"})
+    void uploadsDecodedWebpWithoutChangingItsBytes(String filename) throws Exception {
+        byte[] bytes;
+        try (var input = getClass().getResourceAsStream("/images/" + filename)) {
+            assertNotNull(input);
+            bytes = input.readAllBytes();
+        }
+        when(uploader.upload(any(byte[].class), anyMap())).thenAnswer(invocation -> {
+            assertArrayEquals(bytes, invocation.getArgument(0));
+            Map<?, ?> options = invocation.getArgument(1);
+            assertTrue(((java.util.List<?>) options.get("allowed_formats")).contains("webp"));
+            assertTrue(options.get("public_id").toString().contains("/cover/"));
+            return Map.of("public_id", "webp-image", "secure_url", "https://example.com/cover.webp");
+        });
+        var file = new MockMultipartFile("file", filename, "image/webp", bytes);
+        assertEquals("https://example.com/cover.webp", service.upload(file, UUID.randomUUID(), "cover").secureUrl());
+    }
+
+    @Test
+    void rejectsFakeAndTruncatedWebpBeforeUploading() throws Exception {
+        assertStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                new MockMultipartFile("file", "fake.webp", "image/webp", "not an image".getBytes()));
+        try (var input = getClass().getResourceAsStream("/images/company-lossy.webp")) {
+            assertNotNull(input);
+            assertStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    new MockMultipartFile("file", "broken.webp", "image/webp", input.readNBytes(20)));
+        }
         verifyNoInteractions(uploader);
     }
 
