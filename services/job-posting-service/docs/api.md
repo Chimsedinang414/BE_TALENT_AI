@@ -1,6 +1,6 @@
 # Job Posting REST API
 
-Địa điểm có cấu trúc (05/11/2026): xem [hướng dẫn frontend, chuyển dữ liệu và ảnh hưởng liên service](structured-locations.md). API mới `GET /api/v1/job-locations`; create/update/response thêm `locations`; public/recruiter search thêm `provinceId`, `districtId`, `wardId`. Trường `location` cũ vẫn được hỗ trợ.
+Địa điểm có cấu trúc (05/11/2026): xem [hướng dẫn frontend, chuyển dữ liệu và ảnh hưởng liên service](structured-locations.md). API mới `GET /api/v1/job-locations`; create/update/response thêm `locations`; public/recruiter search thêm `provinceId`, `wardId`. Trường `location` cũ vẫn được hỗ trợ.
 
 Cập nhật ngày 31/10/2026. Base URL local: `http://localhost:3004`. Hợp đồng chuẩn: root repo `contracts/openapi.yaml`; bản sao trong service: `docs/openapi.yaml`, tạo bởi `docs/generate_openapi.py`. Đợt này hoàn thiện REST API và tạm bỏ payment/quota. gRPC, Kafka/outbox và tích hợp FE thật thuộc các phần tiếp theo.
 

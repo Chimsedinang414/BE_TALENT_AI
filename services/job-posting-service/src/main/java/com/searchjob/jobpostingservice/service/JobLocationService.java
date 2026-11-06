@@ -32,18 +32,14 @@ public class JobLocationService {
             var r = requested.get(i);
             String field = "locations[" + i + "]";
             var province = require(r.provinceId(), PROVINCE, field + ".provinceId");
-            var district = r.districtId() == null ? null : require(r.districtId(), DISTRICT, field + ".districtId");
-            if (district != null && !province.getId().equals(district.getParentId()))
-                throw invalid(field + ".districtId", "District does not belong to province");
             var ward = r.wardId() == null ? null : require(r.wardId(), WARD, field + ".wardId");
-            if (ward != null && !Objects.equals(ward.getParentId(), district == null ? province.getId() : district.getId()))
-                throw invalid(field + ".wardId", "Ward does not belong to selected province/district");
+            if (ward != null && !Objects.equals(ward.getParentId(), province.getId()))
+                throw invalid(field + ".wardId", "Ward does not belong to selected province");
             String address = r.addressLine() == null || r.addressLine().isBlank() ? null : r.addressLine().strip();
-            result.add(new JobLocation(province.getId(), r.districtId(), r.wardId(), address));
+            result.add(new JobLocation(province.getId(), r.wardId(), address));
             var parts = new ArrayList<String>();
             if (address != null) parts.add(address);
             if (ward != null) parts.add(ward.getName());
-            if (district != null) parts.add(district.getName());
             parts.add(province.getName());
             labels.add(String.join(", ", parts));
         }
