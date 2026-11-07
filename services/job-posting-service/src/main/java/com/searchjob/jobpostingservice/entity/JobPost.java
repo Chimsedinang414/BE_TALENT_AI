@@ -50,6 +50,12 @@ public class JobPost {
 
     private Long salaryMax;
 
+    @Column(name = "salary_min_vnd")
+    private Long salaryMinVnd;
+
+    @Column(name = "salary_max_vnd")
+    private Long salaryMaxVnd;
+
     @Column(length = 3)
     private String salaryCurrency = "VND";
 

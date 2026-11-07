@@ -23,14 +23,17 @@ public class JobPostService {
     private final CompanyVisibilityService visibility;
     private final Clock clock;
     private final JobLocationService jobLocations;
+    private final SalaryConverter salaryConverter;
     public JobPostService(JobPostRepository jobs, JobCategoryRepository categories, SkillRepository skills,
-                          CompanyVisibilityService visibility, Clock clock, JobLocationService jobLocations) {
+                          CompanyVisibilityService visibility, Clock clock, JobLocationService jobLocations,
+                          SalaryConverter salaryConverter) {
         this.jobs = jobs;
         this.categories = categories;
         this.skills = skills;
         this.visibility = visibility;
         this.clock = clock;
         this.jobLocations = jobLocations;
+        this.salaryConverter = salaryConverter;
     }
     @Transactional
     public JobPostResponse createDraft(UUID userId, CompanyClient.Company company, JobPostCreationRequest request) {
@@ -45,7 +48,7 @@ public class JobPostService {
     public PageResponse<JobPostResponse> listOwn(UUID companyId, PostStatus status, JobSearchRequest filter) {
         Specification<JobPost> owned = (root, query, cb) -> cb.and(cb.equal(root.get("companyId"), companyId), cb.isFalse(root.get("isDeleted")));
         var now = clock.instant();
-        var result = jobs.findAll(owned.and(JobSpecifications.status(status, now)).and(JobSpecifications.filters(filter)), pageable(filter));
+        var result = jobs.findAll(owned.and(JobSpecifications.status(status, now)).and(JobSpecifications.filters(filter, salaryConverter)), pageable(filter));
         if (!result.isEmpty()) jobs.fetchDetailsByIds(result.map(JobPost::getJobPostId).getContent());
         return PageResponse.from(result.map(job -> JobPostResponse.from(job, now)));
     }
@@ -105,7 +108,7 @@ public class JobPostService {
         jobs.flush();
     }
     public PageResponse<JobSummaryResponse> search(JobSearchRequest filter) {
-        var result = jobs.findAll(JobSpecifications.visible(clock.instant()).and(JobSpecifications.filters(filter)), pageable(filter));
+        var result = jobs.findAll(JobSpecifications.visible(clock.instant()).and(JobSpecifications.filters(filter, salaryConverter)), pageable(filter));
         return PageResponse.from(result.map(JobSummaryResponse::from));
     }
     public PublicJobResponse getPublic(UUID id) {
@@ -119,6 +122,8 @@ public class JobPostService {
     }
     public static Pageable pageable(JobSearchRequest filter) {
         String[] parts = filter.getSort().split(",");
+        if (SalaryConverter.supports(filter.getSalaryCurrency()) && (parts[0].equals("salaryMin") || parts[0].equals("salaryMax")))
+            parts[0] += "Vnd";
         return PageRequest.of(filter.getPage(), filter.getSize(), Sort.by(Sort.Direction.fromString(parts[1]), parts[0]).and(Sort.by("jobPostId")));
     }
     private void apply(JobPost job, JobPostCreationRequest request) {
@@ -136,6 +141,8 @@ public class JobPostService {
         job.setRequirements(request.getRequirements()); job.setBenefits(request.getBenefits());
         job.setSalaryMin(request.getSalaryMin()); job.setSalaryMax(request.getSalaryMax());
         job.setSalaryCurrency(request.getSalaryCurrency()); job.setIsSalaryNegotiable(request.getIsSalaryNegotiable());
+        job.setSalaryMinVnd(salaryConverter.toVnd(request.getSalaryMin(), request.getSalaryCurrency(), "salaryMin"));
+        job.setSalaryMaxVnd(salaryConverter.toVnd(request.getSalaryMax(), request.getSalaryCurrency(), "salaryMax"));
         if (request.getLocations() != null) {
             var resolved = jobLocations.resolve(request.getLocations());
             job.getLocations().clear();

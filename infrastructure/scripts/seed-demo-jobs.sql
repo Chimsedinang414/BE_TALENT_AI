@@ -22,13 +22,13 @@ INSERT INTO jobs.company_visibility(company_id, eligible, checked_at)
 VALUES ('04a2e966-5fe9-49bd-8acd-7df65d9b8028',true,now())
 ON CONFLICT(company_id) DO UPDATE SET eligible=true, checked_at=excluded.checked_at;
 INSERT INTO jobs.job_posts(job_post_id, company_id, created_by, category_id, title, description, requirements, benefits,
-salary_min,salary_max,salary_currency,is_salary_negotiable,location,experience_level,job_type,work_mode,head_count,deadline,post_status,published_at,created_at)
+salary_min,salary_max,salary_min_vnd,salary_max_vnd,salary_currency,is_salary_negotiable,location,experience_level,job_type,work_mode,head_count,deadline,post_status,published_at,created_at)
 SELECT ('de000000-0000-4000-8000-' || lpad(d.n::text,12,'0'))::uuid,
 '04a2e966-5fe9-49bd-8acd-7df65d9b8028'::uuid,'079f5547-12de-47e4-bb05-2f900456c4af'::uuid,c.category_id,d.title,
 'Tin tuyển dụng demo để kiểm thử tìm kiếm: ' || d.title || '. Phát triển sản phẩm số và phối hợp cùng nhóm kỹ thuật tại ' || d.location || '.',
 'Kỹ năng: ' || array_to_string(d.skills, ', ') || '. Chủ động học hỏi, giao tiếp và làm việc nhóm.',
 'Lịch làm việc linh hoạt, đào tạo chuyên môn, môi trường hỗ trợ phát triển nghề nghiệp.',
-d.low,d.high,'VND',d.negotiable,d.location,d.level,d.kind,d.mode,2,now()+interval '60 days','ACTIVE',now()-d.n*interval '1 hour',now()-d.n*interval '1 hour'
+d.low,d.high,d.low,d.high,'VND',d.negotiable,d.location,d.level,d.kind,d.mode,2,now()+interval '60 days','ACTIVE',now()-d.n*interval '1 hour',now()-d.n*interval '1 hour'
 FROM demo_jobs d JOIN jobs.job_categories c ON c.category_name=d.category
 ON CONFLICT(job_post_id) DO NOTHING;
 INSERT INTO jobs.job_requirement_skills(job_post_id,skill_id)

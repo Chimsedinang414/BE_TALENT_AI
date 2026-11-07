@@ -30,8 +30,4 @@ public class JobSearchRequest {
     public boolean isSalaryRangeValid() {
         return salaryMin == null || salaryMax == null || salaryMin <= salaryMax;
     }
-    @AssertTrue(message = "salaryCurrency is required for a salary range filter")
-    public boolean isSalaryCurrencyValid() {
-        return (salaryMin == null && salaryMax == null) || salaryCurrency != null;
-    }
 }

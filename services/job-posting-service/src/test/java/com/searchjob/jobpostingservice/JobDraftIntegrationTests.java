@@ -46,6 +46,7 @@ class JobDraftIntegrationTests {
     }
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
+        registry.add("jobs.salary.usd-to-vnd-rate", () -> "25000");
         registry.add("jwt.secret", () -> SECRET);
         registry.add("clients.company.base-url", () -> "http://127.0.0.1:" + companyServer.getAddress().getPort());
     }
@@ -156,6 +157,37 @@ class JobDraftIntegrationTests {
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () -> savedJobs.saveAndFlush(duplicate));
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM jobs.saved_jobs WHERE user_id=? AND job_post_id=?", Integer.class, USER, created.jobPostId()));
     }
+    @Test void salaryRequestSettersNormalizeCreateAndUpdateWithoutChangingOtherFields() {
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            var company = new CompanyClient.Company(COMPANY, "VERIFIED");
+            var request = new JobPostCreationRequest();
+            request.setTitle("Salary setters");
+            request.setSalaryCurrency("USD");
+            request.setSalaryMin(1000L);
+            request.setSalaryMax(2000L);
+            var created = service.createDraft(USER, company, request);
+            assertEquals(25000000L, created.salaryMinVnd());
+            assertEquals(50000000L, created.salaryMaxVnd());
+            var update = new com.searchjob.jobpostingservice.dto.request.JobPostUpdateRequest();
+            update.setVersion(created.version());
+            update.setTitle("Updated through setters");
+            update.setSalaryCurrency("VND");
+            update.setSalaryMin(30000000L);
+            update.setSalaryMax(40000000L);
+            var updated = service.update(created.jobPostId(), company, update);
+            assertEquals(30000000L, updated.salaryMinVnd());
+            assertEquals(40000000L, updated.salaryMaxVnd());
+            var entity = jobs.findById(created.jobPostId()).orElseThrow();
+            entity.setTitle("Entity setter unrelated to salary");
+            jobs.flush();
+            var reloaded = service.getOwn(created.jobPostId(), COMPANY);
+            assertEquals("Entity setter unrelated to salary", reloaded.title());
+            assertEquals(30000000L, reloaded.salaryMinVnd());
+            assertEquals(40000000L, reloaded.salaryMaxVnd());
+            status.setRollbackOnly();
+        });
+    }
+
     @Test void rejectsStaleJobUpdate() {
         var created = service.createDraft(USER, new CompanyClient.Company(COMPANY, "VERIFIED"), new JobPostCreationRequest());
         var first = jobs.findById(created.jobPostId()).orElseThrow();

@@ -2,6 +2,7 @@ package com.searchjob.jobpostingservice.repository;
 
 import com.searchjob.jobpostingservice.dto.request.JobSearchRequest;
 import com.searchjob.jobpostingservice.entity.*;
+import com.searchjob.jobpostingservice.service.SalaryConverter;
 import jakarta.persistence.criteria.*;
 import org.springframework.data.jpa.domain.Specification;
 import java.time.Instant;
@@ -31,7 +32,11 @@ public final class JobSpecifications {
             return cb.equal(root.get("status"), status);
         };
     }
-    public static Specification<JobPost> filters(JobSearchRequest filter) {
+    public static Specification<JobPost> filters(JobSearchRequest filter, SalaryConverter salaryConverter) {
+        boolean hasSalaryRange = filter.getSalaryMin() != null || filter.getSalaryMax() != null;
+        boolean normalized = SalaryConverter.supports(filter.getSalaryCurrency());
+        Long salaryMin = normalized ? salaryConverter.toVnd(filter.getSalaryMin(), filter.getSalaryCurrency(), "salaryMin") : filter.getSalaryMin();
+        Long salaryMax = normalized ? salaryConverter.toVnd(filter.getSalaryMax(), filter.getSalaryCurrency(), "salaryMax") : filter.getSalaryMax();
         return (root, query, cb) -> {
             var predicates = new java.util.ArrayList<Predicate>();
             if (text(filter.getKeyword())) {
@@ -56,11 +61,13 @@ public final class JobSpecifications {
             if (filter.getJobType() != null) predicates.add(cb.equal(root.get("jobType"), filter.getJobType()));
             if (filter.getWorkMode() != null) predicates.add(cb.equal(root.get("workMode"), filter.getWorkMode()));
             if (filter.getIsSalaryNegotiable() != null) predicates.add(cb.equal(root.get("isSalaryNegotiable"), filter.getIsSalaryNegotiable()));
-            if (filter.getSalaryCurrency() != null) predicates.add(cb.equal(root.get("salaryCurrency"), filter.getSalaryCurrency()));
-            if (filter.getSalaryMin() != null || filter.getSalaryMax() != null) {
+            // With a range, USD/VND describe the input units, not the job's display currency.
+            if (filter.getSalaryCurrency() != null && (!hasSalaryRange || !normalized))
+                predicates.add(cb.equal(root.get("salaryCurrency"), filter.getSalaryCurrency()));
+            if (hasSalaryRange) {
                 predicates.add(cb.isFalse(root.get("isSalaryNegotiable")));
-                if (filter.getSalaryMin() != null) predicates.add(cb.greaterThanOrEqualTo(root.get("salaryMax"), filter.getSalaryMin()));
-                if (filter.getSalaryMax() != null) predicates.add(cb.lessThanOrEqualTo(root.get("salaryMin"), filter.getSalaryMax()));
+                if (salaryMin != null) predicates.add(cb.greaterThanOrEqualTo(root.get(normalized ? "salaryMaxVnd" : "salaryMax"), salaryMin));
+                if (salaryMax != null) predicates.add(cb.lessThanOrEqualTo(root.get(normalized ? "salaryMinVnd" : "salaryMin"), salaryMax));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };

@@ -97,7 +97,7 @@ Public search và recruiter list nhận `page` mặc định 0, tối đa 10000;
 Các bộ lọc: keyword, categoryId, location, salaryMin, salaryMax, salaryCurrency, isSalaryNegotiable, experienceLevel, jobType, workMode, companyId. Recruiter list thêm status và luôn ràng buộc công ty thực của caller.
 
 - Keyword tìm substring không phân biệt hoa thường trong title hoặc description; location tìm substring tương tự. `%`, `_` và `\` được escape, không coi là wildcard do người dùng nhập. Không tìm full text, không bỏ dấu tiếng Việt.
-- Salary dùng giao nhau hai khoảng, kể cả biên: job.salaryMax >= filter.salaryMin và job.salaryMin <= filter.salaryMax khi có từng đầu mút. Lọc tiền bắt buộc gửi salaryCurrency, loại tin thương lượng và không quy đổi tiền tệ. Có thể lọc riêng isSalaryNegotiable=true khi không lọc khoảng tiền.
+- Salary dùng giao nhau hai khoảng, kể cả biên: job.salaryMax >= filter.salaryMin và job.salaryMin <= filter.salaryMax khi có từng đầu mút. Lọc tiền mặc định nhận VND nếu bỏ salaryCurrency và loại tin thương lượng. Với VND/USD, server quy đổi khoảng lọc sang VND và so sánh salaryMinVnd/salaryMaxVnd, lấy cả job gốc VND lẫn USD. Tiền tệ khác vẫn lọc theo đơn vị gốc. Nếu chỉ gửi salaryCurrency mà không gửi khoảng lương thì lọc đơn vị gốc. Có thể lọc riêng isSalaryNegotiable=true khi không lọc khoảng tiền.
 - Public jobs must be ACTIVE, not deleted, before their deadline and have company eligibility=true. Verification has no TTL. Name or tax-code changes require approval again. Background synchronization updates eligibility from Company Service; failed requests preserve the last known status, so identity changes propagate after a successful synchronization.
 
 Envelope danh sách:
@@ -119,3 +119,9 @@ GET nhận page/size, sắp xếp theo savedAt DESC và ID của bản ghi ASC. 
 Lỗi gồm `error.code`, `message`, `timestamp`, `fieldErrors`. 400 VALIDATION_FAILED; 401 UNAUTHORIZED/INVALID_TOKEN; 403 FORBIDDEN/COMPANY_NOT_VERIFIED; 404 JOB_NOT_FOUND/COMPANY_NOT_FOUND; 409 STALE_VERSION/INVALID_JOB_TRANSITION/CONFLICT; 503 COMPANY_UNAVAILABLE. Health/readiness dùng body `{status}` riêng, không dùng envelope nghiệp vụ.
 
 Test tích hợp sử dụng PostgreSQL thật và Company HTTP stub. Chưa xác nhận FE/BFF hoặc Auth/Company thật; chưa đo SLA search p95 200 ms ở 10000 tin. Payment, quota, event và gRPC chưa nằm trong bản REST này. Không có API tăng viewCount hoặc applicationCount vì chưa chốt nguồn counter; mọi GET giữ nguyên nguyên tắc chỉ đọc.
+
+## Lương quy đổi VND
+
+`salaryMinVnd` và `salaryMaxVnd` chỉ có trong response (chi tiết recruiter/public, danh sách và saved jobs), server tự tính khi tạo hoặc cập nhật; client không cần truyền. Lương VND giữ nguyên, USD nhân tỷ giá `JOBS_SALARY_USD_TO_VND_RATE` (mặc định 25000) và làm tròn HALF_UP đến đồng. Không có đầu mút lương hoặc dùng tiền tệ khác thì trường tương ứng là null. Lương gốc vẫn giữ để hiển thị. Giá trị quy đổi vượt BIGINT trả 400.
+
+`sort=salaryMin,asc` / `salaryMax,desc` dùng cột VND khi salaryCurrency là VND/USD hoặc bị bỏ qua. Ví dụ `/api/v1/jobs?salaryMin=25000000&salaryMax=50000000` tìm cả tin USD và VND. Khi gửi `salaryCurrency=USD`, giá trị khoảng lọc phải theo USD. Migration V9 bổ sung hai cột và backfill bằng cùng tỷ giá cấu hình. Đây là tỷ giá cố định phục vụ tìm kiếm, không phải tỷ giá thị trường trực tiếp. Đổi tỷ giá cần kế hoạch cập nhật đồng bộ các giá trị VND đã lưu.

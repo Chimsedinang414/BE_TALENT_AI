@@ -81,6 +81,7 @@ logs/
 *.log
 
 # ---- Reports (Internal Documentation) ----
+/docs/job-posting-salary-vnd-changes.md
 /docs/job-application-grpc-work.md
 docs/reports/*.md
 **/reports/*.md

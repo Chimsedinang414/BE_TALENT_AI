@@ -276,7 +276,7 @@
           "$ref": "#/components/responses/400"
         "401":
           "$ref": "#/components/responses/401"
-      "description": "Only ACTIVE, future deadline, not deleted, and last known company eligibility is true. Company verification has no time limit; name or tax-code changes require verification again. Background synchronization preserves the last known state during Company outages. No REST call or write occurs in GET. Keyword matches literal case-insensitive substring of title or description; location is literal substring. Location ID filters match the same address without duplicate jobs. Legacy jobs need mapped IDs to match these filters. Numeric salary filters use inclusive range overlap, require salaryCurrency and exclude negotiable jobs. No currency conversion. Pagination uses zero-based offset and stable ID tie-breaker; concurrent mutations may shift pages."
+      "description": "Only ACTIVE, future deadline, not deleted, and last known company eligibility is true. Company verification has no time limit; name or tax-code changes require verification again. Background synchronization preserves the last known state during Company outages. No REST call or write occurs in GET. Keyword matches literal case-insensitive substring of title or description; location is literal substring. Location ID filters match the same address without duplicate jobs. Legacy jobs need mapped IDs to match these filters. Numeric salary filters use inclusive range overlap and exclude negotiable jobs. Omitted salaryCurrency means VND. USD/VND ranges are converted to VND and match both USD and VND posts. Other currencies only match their original currency. Without a range, salaryCurrency filters the original currency. Salary sorting uses VND for USD/VND or omitted currency. Pagination uses zero-based offset and stable ID tie-breaker; concurrent mutations may shift pages."
       "parameters":
         -
           "$ref": "#/components/parameters/Page"
@@ -1042,6 +1042,20 @@
           "format": "int64"
           "nullable": true
           "minimum": 0
+        "salaryMinVnd":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "readOnly": true
+          "minimum": 0
+          "description": "Server-computed VND amount; null for an absent bound or unsupported currency."
+        "salaryMaxVnd":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "readOnly": true
+          "minimum": 0
+          "description": "Server-computed VND amount; null for an absent bound or unsupported currency."
         "salaryCurrency":
           "type": "string"
           "pattern": "^[A-Z]{3}$"
@@ -1172,6 +1186,20 @@
           "type": "integer"
           "format": "int64"
           "nullable": true
+        "salaryMinVnd":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "readOnly": true
+          "minimum": 0
+          "description": "Server-computed VND amount; null for an absent bound or unsupported currency."
+        "salaryMaxVnd":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "readOnly": true
+          "minimum": 0
+          "description": "Server-computed VND amount; null for an absent bound or unsupported currency."
         "salaryCurrency":
           "type": "string"
         "isSalaryNegotiable":
@@ -1254,6 +1282,20 @@
           "type": "integer"
           "format": "int64"
           "nullable": true
+        "salaryMinVnd":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "readOnly": true
+          "minimum": 0
+          "description": "Server-computed VND amount; null for an absent bound or unsupported currency."
+        "salaryMaxVnd":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "readOnly": true
+          "minimum": 0
+          "description": "Server-computed VND amount; null for an absent bound or unsupported currency."
         "salaryCurrency":
           "type": "string"
         "isSalaryNegotiable":
@@ -1653,6 +1695,7 @@
         "minimum": 0
     "salaryCurrency":
       "name": "salaryCurrency"
+      "description": "Range input currency; defaults to VND. USD/VND ranges search normalized VND across both currencies. Without a range, filters the original currency."
       "in": "query"
       "required": false
       "schema":

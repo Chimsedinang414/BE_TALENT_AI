@@ -71,6 +71,7 @@ class JobRestApiIntegrationTests {
         @Bean @Primary Clock testClock() { return TEST_CLOCK; }
     }
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) {
+        registry.add("jobs.salary.usd-to-vnd-rate", () -> "25000");
         registry.add("jwt.secret", () -> SECRET);
         registry.add("clients.company.base-url", () -> "http://127.0.0.1:" + companyServer.getAddress().getPort());
         registry.add("jobs.scheduling-enabled", () -> false);
@@ -382,6 +383,75 @@ class JobRestApiIntegrationTests {
         TEST_CLOCK.advance(31); companyHttpStatus = 503; maintenance().refreshCompanies();
         assertEquals(200, request("GET", publicPath(job), null, null).statusCode());
     }
+    @Test void normalizesSalariesOnCreateUpdateAndIgnoresClientComputedFields() throws Exception {
+        var body = (tools.jackson.databind.node.ObjectNode) mapper.readTree(fullBody("Normalized salary", false));
+        body.put("salaryCurrency", "USD"); body.put("salaryMin", 1000); body.put("salaryMax", 2000);
+        body.put("salaryMinVnd", 1); body.put("salaryMaxVnd", 2);
+        var job = create(body.toString());
+        assertEquals(25000000L, job.path("salaryMinVnd").asLong());
+        assertEquals(50000000L, job.path("salaryMaxVnd").asLong());
+        String path = "/api/v1/recruiter/jobs/" + job.path("jobPostId").asText();
+        assertEquals(25000000L, jdbc.queryForObject("SELECT salary_min_vnd FROM jobs.job_posts WHERE job_post_id=?",
+                Long.class, UUID.fromString(job.path("jobPostId").asText())));
+        body.put("version", job.path("version").asLong());
+        body.put("salaryCurrency", "VND"); body.put("salaryMin", 30000000); body.put("salaryMax", 60000000);
+        job = data(request("PUT", path, body.toString(), recruiterA), 200);
+        assertEquals(30000000L, job.path("salaryMinVnd").asLong());
+        assertEquals(60000000L, job.path("salaryMaxVnd").asLong());
+        body.put("version", job.path("version").asLong());
+        body.remove("salaryMin"); body.remove("salaryMax"); body.put("isSalaryNegotiable", true);
+        job = data(request("PUT", path, body.toString(), recruiterA), 200);
+        assertTrue(job.path("salaryMinVnd").isNull());
+        assertTrue(job.path("salaryMaxVnd").isNull());
+        body.put("salaryCurrency", "USD"); body.put("salaryMin", Long.MAX_VALUE);
+        assertEquals(400, request("POST", "/api/v1/recruiter/jobs", body.toString(), recruiterA).statusCode());
+    }
+
+    @Test void filtersAndSortsUsdAndVndJobsUsingNormalizedSalaries() throws Exception {
+        var body = (tools.jackson.databind.node.ObjectNode) mapper.readTree(fullBody("USD salary", false));
+        body.put("salaryCurrency", "USD"); body.put("salaryMin", 1000); body.put("salaryMax", 2000);
+        var usd = command(create(body.toString()), "publish");
+        body.put("title", "VND salary"); body.put("salaryCurrency", "VND");
+        body.put("salaryMin", 30000000); body.put("salaryMax", 40000000);
+        command(create(body.toString()), "publish");
+        published("Negotiable salary", true);
+        String base = "/api/v1/jobs?companyId=" + COMPANY_A;
+        for (String query : List.of("&salaryMin=30000000&salaryMax=40000000",
+                "&salaryMin=30000000&salaryMax=40000000&salaryCurrency=VND",
+                "&salaryMin=1200&salaryMax=1600&salaryCurrency=USD"))
+            assertEquals(2, data(request("GET", base + query, null, null), 200).path("totalElements").asLong(), query);
+        assertEquals(1, data(request("GET", base + "&salaryMin=50000000", null, null), 200).path("totalElements").asLong());
+        assertEquals(1, data(request("GET", base + "&salaryMax=25000000", null, null), 200).path("totalElements").asLong());
+        assertEquals(0, data(request("GET", base + "&salaryMin=50000001", null, null), 200).path("totalElements").asLong());
+        assertEquals(1, data(request("GET", base + "&salaryCurrency=USD", null, null), 200).path("totalElements").asLong());
+        var page = data(request("GET", base + "&isSalaryNegotiable=false&sort=salaryMin,desc", null, null), 200);
+        assertEquals("VND", page.path("items").get(0).path("salaryCurrency").asText());
+        assertEquals(30000000L, page.path("items").get(0).path("salaryMinVnd").asLong());
+        assertEquals(50000000L, data(request("GET", publicPath(usd), null, null), 200).path("salaryMaxVnd").asLong());
+        var own = data(request("GET", "/api/v1/recruiter/jobs?salaryMin=30000000&salaryMax=40000000", null, recruiterA), 200);
+        assertEquals(2, own.path("totalElements").asLong());
+    }
+
+    @Test void savedJobsAndLifecycleKeepNormalizedSalaryAndOriginalDisplayValues() throws Exception {
+        var body = (tools.jackson.databind.node.ObjectNode) mapper.readTree(fullBody("USD lifecycle", false));
+        body.put("salaryCurrency", "USD"); body.put("salaryMin", 1000); body.put("salaryMax", 2000);
+        var job = command(create(body.toString()), "publish");
+        String id = job.path("jobPostId").asText();
+        data(request("POST", "/api/v1/saved-jobs", "{\"jobPostId\":\"" + id + "\"}", candidateA), 200);
+        var saved = data(request("GET", "/api/v1/saved-jobs", null, candidateA), 200).path("items").get(0).path("job");
+        assertEquals(1000L, saved.path("salaryMin").asLong());
+        assertEquals("USD", saved.path("salaryCurrency").asText());
+        assertEquals(25000000L, saved.path("salaryMinVnd").asLong());
+        assertEquals(50000000L, saved.path("salaryMaxVnd").asLong());
+        for (String action : List.of("pause", "resume", "close")) {
+            job = command(job, action);
+            assertEquals(25000000L, job.path("salaryMinVnd").asLong(), action);
+            assertEquals(50000000L, job.path("salaryMaxVnd").asLong(), action);
+            assertEquals(1000L, job.path("salaryMin").asLong(), action);
+        }
+        assertEquals(0, data(request("GET", "/api/v1/saved-jobs", null, candidateA), 200).path("totalElements").asLong());
+    }
+
     @Test void filtersSalaryOverlapCurrencyKeywordAndPagination() throws Exception {
         published("100% Backend", false);
         published("Other position", true);
@@ -396,7 +466,7 @@ class JobRestApiIntegrationTests {
         assertFalse(page0.path("items").get(0).has("description"));
     }
     @Test void validatesQueryParametersAndSupportsCatalogAndHealth() throws Exception {
-        for (String query : List.of("size=0", "size=101", "page=-1", "page=10001", "sort=title,desc", "salaryMin=3", "salaryCurrency=usd", "salaryMin=5&salaryMax=2&salaryCurrency=VND", "workMode=BAD"))
+        for (String query : List.of("size=0", "size=101", "page=-1", "page=10001", "sort=title,desc", "salaryCurrency=usd", "salaryMin=5&salaryMax=2&salaryCurrency=VND", "workMode=BAD"))
             assertEquals(400, request("GET", "/api/v1/jobs?" + query, null, null).statusCode(), query);
         assertEquals(400, request("GET", "/api/v1/jobs/not-a-uuid", null, null).statusCode());
         assertEquals(200, request("GET", "/api/v1/job-categories", null, null).statusCode());
