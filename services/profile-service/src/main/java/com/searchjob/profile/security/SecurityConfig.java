@@ -23,7 +23,7 @@ public class SecurityConfig {
                                     "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Insufficient role to access this resource\"}}");
                         }))
                 .authorizeHttpRequests(auth -> auth
-                        // Public endpoints — no token required
+                        // Public endpoints — no token required (chỉ health check và swagger docs)
                         .requestMatchers(
                                 "/health",
                                 "/ready",
@@ -32,6 +32,8 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
                         ).permitAll()
+                        // Xem chi tiết CV theo ID: Bắt buộc đăng nhập, chỉ cho phép Candidate, Recruiter và Admin
+                        .requestMatchers(HttpMethod.GET, "/api/v1/cvs/*").hasAnyRole("CANDIDATE", "RECRUITER", "ADMIN")
                         // Candidate-only: profile, skills, education, experience, certificates, avatar, CV management
                         .requestMatchers(
                                 "/api/v1/candidate/**",

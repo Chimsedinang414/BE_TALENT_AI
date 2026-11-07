@@ -1,0 +1,451 @@
+# ============================================
+# Docker Compose — Application Services
+# ============================================
+# Chạy cùng với infra:
+#   docker compose -f docker-compose.infra.yml -f docker-compose.yml up -d
+#
+# Hoặc chỉ app services (khi dùng Cloud DB - Neon + Atlas):
+#   docker compose up -d
+# ============================================
+
+services:
+
+  # ============================================================
+  # API Gateway (Node.js / Express)
+  # ============================================================
+  api-gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    container_name: searchjob-gateway
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-3000}:3000"
+    environment:
+      - NODE_ENV=${NODE_ENV:-production}
+      - NODE_OPTIONS=--max-old-space-size=192
+      - PORT=3000
+      - AUTH_SERVICE_URL=http://auth-service:3001
+      - PROFILE_SERVICE_URL=http://profile-service:3002
+      - COMPANY_SERVICE_URL=http://company-service:3003
+      - JOBS_SERVICE_URL=http://job-posting-service:3004
+      - APP_SERVICE_URL=http://application-service:3005
+      - AI_SERVICE_URL=http://ai-matching-service:3006
+      - NTF_SERVICE_URL=http://notification-service:3007
+      - PAY_SERVICE_URL=http://payment-service:3008
+      - SUB_SERVICE_URL=http://subscription-service:3009
+      - JWT_SECRET=${JWT_SECRET}
+      - GATEWAY_RATE_LIMIT_WINDOW_MS=${GATEWAY_RATE_LIMIT_WINDOW_MS:-60000}
+      - GATEWAY_RATE_LIMIT_MAX=${GATEWAY_RATE_LIMIT_MAX:-100}
+      - CORRELATION_ID_HEADER=${CORRELATION_ID_HEADER:-X-Correlation-ID}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    networks:
+      - searchjob-network
+    depends_on:
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  # ============================================================
+  # Auth Service (Spring Boot / Java 21)
+  # ============================================================
+  auth-service:
+    build:
+      context: ./services/auth-service
+      dockerfile: Dockerfile
+    container_name: searchjob-auth
+    restart: unless-stopped
+    ports:
+      - "${AUTH_SERVICE_PORT:-3001}:3001"
+    environment:
+      # JVM Memory Optimization — giới hạn heap để tiết kiệm RAM trên VPS
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - SPRING_PROFILES_ACTIVE=docker
+      # Database (Neon Cloud PostgreSQL)
+      - SPRING_DATASOURCE_URL=${AUTH_DB_URL}
+      - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${AUTH_DB_PASSWORD}
+      # JWT
+      - APP_JWT_SECRET=${JWT_SECRET}
+      - APP_JWT_ACCESS_EXPIRY=${JWT_ACCESS_TOKEN_EXPIRY:-15m}
+      - APP_JWT_REFRESH_EXPIRY=${JWT_REFRESH_TOKEN_EXPIRY:-7d}
+      # Mail
+      - SPRING_MAIL_HOST=${MAIL_HOST:-smtp.gmail.com}
+      - SPRING_MAIL_PORT=${MAIL_PORT:-587}
+      - SPRING_MAIL_USERNAME=${MAIL_USERNAME}
+      - SPRING_MAIL_PASSWORD=${MAIL_PASSWORD}
+      # Redis Cache
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      # Kafka
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # Observability
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+    networks:
+      - searchjob-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3001/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+  # ============================================================
+  # Profile Service (Spring Boot / Java 21)
+  # ============================================================
+  profile-service:
+    build:
+      context: ./services/profile-service
+      dockerfile: Dockerfile
+    container_name: searchjob-profile
+    restart: unless-stopped
+    ports:
+      - "${PROFILE_SERVICE_PORT:-3002}:3002"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - SPRING_PROFILES_ACTIVE=docker
+      # Database (MongoDB Atlas)
+      - SPRING_DATA_MONGODB_URI=${PROFILE_MONGO_URL}
+      # JWT (verify only)
+      - APP_JWT_SECRET=${JWT_SECRET}
+      # Cloudinary
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
+      - CLOUDINARY_FOLDER_PREFIX=${CLOUDINARY_FOLDER_PREFIX:-searchjob}
+      # Redis Cache
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      # Kafka
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # Observability
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+    networks:
+      - searchjob-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3002/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+  # ============================================================
+  # Company Service (Spring Boot / Java 21)
+  # ============================================================
+  company-service:
+    build:
+      context: ./services/company-service
+      dockerfile: Dockerfile
+    container_name: searchjob-company
+    restart: unless-stopped
+    ports:
+      - "${COMPANY_SERVICE_PORT:-3003}:3003"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - SPRING_PROFILES_ACTIVE=docker
+      # Database (Neon Cloud PostgreSQL)
+      - SPRING_DATASOURCE_URL=${COMPANY_DB_URL}
+      - SPRING_DATASOURCE_USERNAME=${COMPANY_DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${COMPANY_DB_PASSWORD}
+      # JWT (verify only)
+      - APP_JWT_SECRET=${JWT_SECRET}
+      # Cloudinary
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
+      - CLOUDINARY_FOLDER_PREFIX=${CLOUDINARY_FOLDER_PREFIX:-searchjob}
+      # Redis Cache
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      # Kafka
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # Observability
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+    networks:
+      - searchjob-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3003/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+  # ============================================================
+  # Job Posting Service (Spring Boot / Java 21)
+  # ============================================================
+  job-posting-service:
+    build:
+      context: .
+      dockerfile: ./services/job-posting-service/Dockerfile
+    container_name: searchjob-jobs
+    restart: unless-stopped
+    ports:
+      - "${JOBS_SERVICE_PORT:-3004}:3004"
+    environment:
+      # Tăng heap cho jobs-service vì xử lý search + Elasticsearch nhiều hơn
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx384m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - SPRING_PROFILES_ACTIVE=docker
+      # Database (Neon Cloud PostgreSQL)
+      - SPRING_DATASOURCE_URL=${JOBS_DB_URL}
+      - SPRING_DATASOURCE_USERNAME=${JOBS_DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${JOBS_DB_PASSWORD}
+      # JWT (verify only)
+      - APP_JWT_SECRET=${JWT_SECRET}
+      # Elasticsearch
+      - SPRING_ELASTICSEARCH_URIS=http://elasticsearch:9200
+      - ELASTICSEARCH_INDEX_JOBS=${ELASTICSEARCH_INDEX_JOBS:-searchjob_jobs}
+      # Redis Cache
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      # Kafka
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # Observability
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - searchjob-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3004/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+  # ============================================================
+  # Application Service (Spring Boot / Java 21)
+  # ============================================================
+  application-service:
+    build:
+      context: .
+      dockerfile: ./services/application-service/Dockerfile
+    container_name: searchjob-app
+    restart: unless-stopped
+    ports:
+      - "${APP_SERVICE_PORT:-3005}:3005"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - SPRING_PROFILES_ACTIVE=docker
+      # Database (Neon Cloud PostgreSQL)
+      - SPRING_DATASOURCE_URL=${APP_DB_URL}
+      - SPRING_DATASOURCE_USERNAME=${APP_DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${APP_DB_PASSWORD}
+      # JWT (verify only)
+      - APP_JWT_SECRET=${JWT_SECRET}
+      # Redis Cache
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      # Kafka
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # Observability
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+    networks:
+      - searchjob-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3005/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+  # ============================================================
+  # AI Matching Service (Python / FastAPI) — [Stub]
+  # ============================================================
+  ai-matching-service:
+    profiles: ["stubs"]
+    build:
+      context: ./services/ai-matching-service
+      dockerfile: Dockerfile
+    container_name: searchjob-ai
+    restart: unless-stopped
+    ports:
+      - "${AI_SERVICE_PORT:-3006}:3006"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PYTHONDONTWRITEBYTECODE=1
+      - PORT=3006
+      - VECTOR_DB_HOST=${VECTOR_DB_HOST:-localhost}
+      - VECTOR_DB_PORT=${VECTOR_DB_PORT:-19530}
+      - VECTOR_DB_TYPE=${VECTOR_DB_TYPE:-milvus}
+      - AI_MODEL_ENDPOINT=${AI_MODEL_ENDPOINT}
+      - PROFILE_MONGO_URL=${PROFILE_MONGO_URL}
+      - KAFKA_BROKERS=kafka:9092
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - searchjob-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3006/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+
+  # ============================================================
+  # Notification Service (Spring Boot / Java 21)
+  # ============================================================
+  notification-service:
+    build:
+      context: ./services/notification-service
+      dockerfile: Dockerfile
+    container_name: searchjob-ntf
+    restart: unless-stopped
+    ports:
+      - "${NTF_SERVICE_PORT:-3007}:3007"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms64m -Xmx192m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - SPRING_PROFILES_ACTIVE=docker
+      # Database (MongoDB Atlas)
+      - SPRING_DATA_MONGODB_URI=${NTF_MONGO_URL:-${PROFILE_MONGO_URL}}
+      # JWT (verify only)
+      - APP_JWT_SECRET=${JWT_SECRET}
+      # Mail / SMTP
+      - SPRING_MAIL_HOST=${SMTP_HOST:-smtp.gmail.com}
+      - SPRING_MAIL_PORT=${SMTP_PORT:-587}
+      - SPRING_MAIL_USERNAME=${SMTP_USER}
+      - SPRING_MAIL_PASSWORD=${SMTP_PASSWORD}
+      # Kafka
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # Observability
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
+    deploy:
+      resources:
+        limits:
+          memory: 300M
+    networks:
+      - searchjob-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3007/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+  # ============================================================
+  # Payment Service (Spring Boot / Java 21)
+  # ============================================================
+  payment-service:
+    build:
+      context: ./services/payment-service
+      dockerfile: Dockerfile
+    container_name: searchjob-pay
+    restart: unless-stopped
+    ports:
+      - "${PAY_SERVICE_PORT:-3008}:3008"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - SPRING_PROFILES_ACTIVE=docker
+      # Database (Neon Cloud PostgreSQL)
+      - SPRING_DATASOURCE_URL=${PAY_DB_URL}
+      - SPRING_DATASOURCE_USERNAME=${PAY_DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${PAY_DB_PASSWORD}
+      # JWT (verify only)
+      - APP_JWT_SECRET=${JWT_SECRET}
+      # Payment Gateway
+      - PAYMENT_GATEWAY_API_KEY=${PAYMENT_GATEWAY_API_KEY}
+      - PAYMENT_WEBHOOK_SECRET=${PAYMENT_WEBHOOK_SECRET}
+      # Redis Cache
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      # Kafka
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # Observability
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+    networks:
+      - searchjob-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3008/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+  # ============================================================
+  # Subscription Service (Spring Boot / Java 21)
+  # ============================================================
+  subscription-service:
+    build:
+      context: ./services/subscription-service
+      dockerfile: Dockerfile
+    container_name: searchjob-sub
+    restart: unless-stopped
+    ports:
+      - "${SUB_SERVICE_PORT:-3009}:3009"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms64m -Xmx192m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      # subscription-service dùng JAVA_OPTS riêng trong Dockerfile — override tại đây
+      - JAVA_OPTS=-Xms64m -Xmx192m -XX:+UseG1GC
+      - SPRING_PROFILES_ACTIVE=docker
+      # Database (Neon Cloud PostgreSQL)
+      - SPRING_DATASOURCE_URL=${SUB_DB_URL}
+      - SPRING_DATASOURCE_USERNAME=${SUB_DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${SUB_DB_PASSWORD}
+      # JWT (verify only)
+      - APP_JWT_SECRET=${JWT_SECRET}
+      # Redis Cache
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      # Kafka
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # Observability
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
+    deploy:
+      resources:
+        limits:
+          memory: 300M
+    networks:
+      - searchjob-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3009/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+networks:
+  searchjob-network:
+    driver: bridge
+    name: searchjob-network
+
