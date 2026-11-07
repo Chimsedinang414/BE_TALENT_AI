@@ -8,9 +8,9 @@ spring:
   application:
     name: application-service
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:15432/searchjob_applications?currentSchema=application}
-    username: ${DB_USERNAME:svc_application}
-    password: ${DB_PASSWORD:${APP_DB_PASSWORD:app_db_password}}
+    url: ${APP_DB_URL:${DB_URL:jdbc:postgresql://${APP_DB_HOST:localhost}:${APP_DB_PORT:15432}/${APP_DB_NAME:searchjob_applications}?currentSchema=${APP_DB_SCHEMA:application}&sslmode=${APP_DB_SSLMODE:prefer}}}
+    username: ${APP_DB_USER:${DB_USERNAME:svc_application}}
+    password: ${APP_DB_PASSWORD:${DB_PASSWORD:app_db_password}}
   jpa:
     open-in-view: false
     hibernate:
@@ -26,8 +26,8 @@ spring:
     create-schemas: false
     baseline-on-migrate: true
     baseline-version: 0
-    user: ${MIGRATION_DB_USERNAME:${DB_USERNAME:svc_application}}
-    password: ${MIGRATION_DB_PASSWORD:${DB_PASSWORD:${APP_DB_PASSWORD:app_db_password}}}
+    user: ${MIGRATION_DB_USERNAME:${APP_DB_USER:${DB_USERNAME:svc_application}}}
+    password: ${MIGRATION_DB_PASSWORD:${APP_DB_PASSWORD:${DB_PASSWORD:app_db_password}}}
 jwt:
   secret: ${JWT_SECRET:password_dev}
 clients:

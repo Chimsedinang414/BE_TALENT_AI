@@ -8,7 +8,7 @@ spring:
     name: payment-service
 
   datasource:
-    url: jdbc:postgresql://${PAY_DB_HOST:localhost}:${PAY_DB_PORT:15432}/${PAY_DB_NAME:searchjob_payments}?currentSchema=${PAY_DB_SCHEMA:payment}
+    url: ${PAY_DB_URL:jdbc:postgresql://${PAY_DB_HOST:localhost}:${PAY_DB_PORT:15432}/${PAY_DB_NAME:searchjob_payments}?currentSchema=${PAY_DB_SCHEMA:payment}&sslmode=${PAY_DB_SSLMODE:prefer}}
     username: ${PAY_DB_USER:svc_payment}
     password: ${PAY_DB_PASSWORD:dev_pay_password}
     driver-class-name: org.postgresql.Driver

@@ -1,55 +1,55 @@
 spring:
-    application:
-        name: company-service
-    config:
-        import: "optional:file:../../.env[.properties]"
-    servlet:
-        multipart:
-            max-file-size: 5MB
-            max-request-size: 6MB
-    datasource:
-        url: jdbc:postgresql://${COMPANY_DB_HOST:localhost}:${COMPANY_DB_PORT:15432}/${COMPANY_DB_NAME:searchjob_company}?currentSchema=${COMPANY_DB_SCHEMA:company}
-        username: ${COMPANY_DB_USER:svc_company}
-        password: ${COMPANY_DB_PASSWORD:<CHANGE_ME>}
-        driver-class-name: org.postgresql.Driver
-        hikari:
-            maximum-pool-size: 15
-            minimum-idle: 5
-            connection-timeout: 20000
-            idle-timeout: 300000
-            max-lifetime: 1200000
-    jpa:
-        open-in-view: false
-        hibernate:
-            ddl-auto: update
-        show-sql: false
-        properties:
-            hibernate:
-                format_sql: true
-                default_schema: ${COMPANY_DB_SCHEMA:company}
+  application:
+    name: company-service
+  config:
+    import: "optional:file:../../.env[.properties]"
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  datasource:
+    url: ${COMPANY_DB_URL:jdbc:postgresql://${COMPANY_DB_HOST:localhost}:${COMPANY_DB_PORT:15432}/${COMPANY_DB_NAME:searchjob_company}?currentSchema=${COMPANY_DB_SCHEMA:company}&sslmode=${COMPANY_DB_SSLMODE:prefer}}
+    username: ${COMPANY_DB_USER:svc_company}
+    password: ${COMPANY_DB_PASSWORD:<CHANGE_ME>}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 15
+      minimum-idle: 5
+      connection-timeout: 20000
+      idle-timeout: 300000
+      max-lifetime: 1200000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: ${COMPANY_DB_SCHEMA:company}
 
 server:
-    port: ${COMPANY_SERVICE_PORT:3003}
+  port: ${COMPANY_SERVICE_PORT:3003}
 
 app:
-    cors:
-        allowed-origins: ${COMPANY_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173}
+  cors:
+    allowed-origins: ${COMPANY_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173}
 
 jwt:
-    # Must match the signing secret configured in auth-service.
-    secret: ${JWT_SECRET:dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==}
+  # Must match the signing secret configured in auth-service.
+  secret: ${JWT_SECRET:dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==}
 
 cloudinary:
-    cloud-name: ${CLOUDINARY_CLOUD_NAME:demo}
-    api-key: ${CLOUDINARY_API_KEY:}
-    api-secret: ${CLOUDINARY_API_SECRET:}
-    folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}
+  cloud-name: ${CLOUDINARY_CLOUD_NAME:demo}
+  api-key: ${CLOUDINARY_API_KEY:}
+  api-secret: ${CLOUDINARY_API_SECRET:}
+  folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}
 
 springdoc:
-    api-docs:
-        path: /v3/api-docs
-    swagger-ui:
-        path: /swagger-ui.html
-        operations-sorter: method
-        tags-sorter: alpha
-        try-it-out-enabled: true
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    try-it-out-enabled: true

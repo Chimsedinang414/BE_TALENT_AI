@@ -1,47 +1,54 @@
 server:
-    port: ${PORT:${PROFILE_SERVICE_PORT:3002}}
+  port: ${PORT:${PROFILE_SERVICE_PORT:3002}}
+
 spring:
-    config:
-        import: "optional:file:../../.env[.properties]"
-    application:
-        name: profile-service
-    servlet:
-        multipart:
-            max-file-size: 5MB
-            max-request-size: 6MB
-    data:
-        mongodb:
-            host: ${PROFILE_DB_HOST:localhost}
-            port: ${PROFILE_DB_PORT:27017}
-            database: ${PROFILE_DB_NAME:searchjob_profiles}
-            username: ${PROFILE_DB_USER:svc_profile}
-            password: ${PROFILE_DB_PASSWORD}
-            authentication-database: ${PROFILE_DB_NAME:searchjob_profiles}
+  config:
+    # Resolve the repository-root .env when running from services/profile-service.
+    import: optional:file:../../.env[.properties]
+  application:
+    name: profile-service
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  data:
+    mongodb:
+      uri: ${PROFILE_MONGO_URI:${PROFILE_MONGO_URL:${SPRING_DATA_MONGODB_URI:#{null}}}}
+      host: ${PROFILE_DB_HOST:localhost}
+      port: ${PROFILE_DB_PORT:27017}
+      database: ${PROFILE_DB_NAME:searchjob_profiles}
+      username: ${PROFILE_DB_USER:svc_profile}
+      password: ${PROFILE_DB_PASSWORD:}
+      authentication-database: ${PROFILE_DB_AUTH_DB:${PROFILE_DB_NAME:searchjob_profiles}}
+
 management:
-    endpoints:
-        web:
-            exposure:
-                include: health,info,metrics
-    endpoint:
-        health:
-            probes:
-                enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
 jwt:
-    secret: ${JWT_SECRET}
+  secret: ${JWT_SECRET}
+
 cloudinary:
-    cloud-name: ${CLOUDINARY_CLOUD_NAME:}
-    api-key: ${CLOUDINARY_API_KEY:}
-    api-secret: ${CLOUDINARY_API_SECRET:}
-    folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}
+  cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+  api-key: ${CLOUDINARY_API_KEY:}
+  api-secret: ${CLOUDINARY_API_SECRET:}
+  folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}
+
 logging:
-    level:
-        com.searchjob.profile: INFO
+  level:
+    com.searchjob.profile: INFO
 
 springdoc:
-    api-docs:
-        path: /v3/api-docs
-    swagger-ui:
-        path: /swagger-ui.html
-    tags-sorter: alpha
-    operations-sorter: method
-    display-request-duration: true
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+  tags-sorter: alpha
+  operations-sorter: method
+  display-request-duration: true
