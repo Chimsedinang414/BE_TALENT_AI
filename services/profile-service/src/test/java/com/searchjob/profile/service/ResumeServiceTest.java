@@ -137,6 +137,75 @@ class ResumeServiceTest {
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
     }
 
+    @Test
+    @DisplayName("Should get resume for recruiter without user ownership check")
+    void should_get_resume_for_recruiter() {
+        Resume resume = new Resume();
+        resume.id = "recruiter-view-resume-1";
+        resume.userId = "candidate-123";
+        resume.cvTitle = "Fullstack Java Dev";
+        resume.fileUrl = "https://res.cloudinary.com/demo/raw/upload/cv.pdf";
+        resumeRepository.save(resume);
+
+        Resume result = service.getForRecruiter("recruiter-view-resume-1");
+
+        assertThat(result).isNotNull();
+        assertThat(result.id).isEqualTo("recruiter-view-resume-1");
+        assertThat(result.cvTitle).isEqualTo("Fullstack Java Dev");
+        assertThat(result.userId).isEqualTo("candidate-123");
+    }
+
+    @Test
+    @DisplayName("Should update resume metadata (title and isDefault)")
+    void should_update_resume_metadata() {
+        Resume resume = new Resume();
+        resume.id = "resume-to-edit";
+        resume.userId = "user-1";
+        resume.cvTitle = "Old Title";
+        resume.isDefault = false;
+        resumeRepository.save(resume);
+
+        Resume updated = service.update("user-1", "resume-to-edit", "Senior Cloud Architect", true);
+
+        assertThat(updated.cvTitle).isEqualTo("Senior Cloud Architect");
+        assertThat(updated.isDefault).isTrue();
+    }
+
+    @Test
+    @DisplayName("Should replace resume file on Cloudinary and update metadata")
+    void should_replace_resume_file_and_update_metadata() {
+        Resume resume = new Resume();
+        resume.id = "resume-file-edit";
+        resume.userId = "user-1";
+        resume.cvId = "cv-root-1";
+        resume.cloudinaryPublicId = "old_cloudinary_public_id";
+        resume.fileUrl = "https://cloudinary.com/old.pdf";
+        resumeRepository.save(resume);
+
+        byte[] pdf = "%PDF-1.7 new version".getBytes();
+        MockMultipartFile newFile = new MockMultipartFile("file", "new_cv.pdf", "application/pdf", pdf);
+
+        cloudinaryService.stubResult = new CloudinaryUploadResult(
+                "new_cloudinary_public_id",
+                "http://cloudinary.com/new.pdf",
+                "https://cloudinary.com/new.pdf",
+                "pdf",
+                "raw",
+                pdf.length,
+                null,
+                null,
+                Instant.now()
+        );
+
+        Resume updated = service.updateFile("user-1", "resume-file-edit", newFile, "New Replaced Title");
+
+        assertThat(cloudinaryService.deletedPublicId).isEqualTo("old_cloudinary_public_id");
+        assertThat(updated.cloudinaryPublicId).isEqualTo("new_cloudinary_public_id");
+        assertThat(updated.fileUrl).isEqualTo("https://cloudinary.com/new.pdf");
+        assertThat(updated.cvTitle).isEqualTo("New Replaced Title");
+        assertThat(updated.fileName).isEqualTo("new_cv.pdf");
+    }
+
     // ==========================================
     // Test Doubles (JDK Dynamic Proxy & Fakes)
     // ==========================================

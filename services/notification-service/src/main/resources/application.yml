@@ -1,0 +1,63 @@
+server:
+  port: ${NTF_SERVICE_PORT:3007}
+
+spring:
+  application:
+    name: notification-service
+  data:
+    mongodb:
+      uri: ${NTF_MONGO_URL:${PROFILE_MONGO_URL:mongodb://localhost:27017/searchjob_notifications}}
+  mail:
+    host: ${SMTP_HOST:${MAIL_HOST:smtp.gmail.com}}
+    port: ${SMTP_PORT:${MAIL_PORT:587}}
+    username: ${SMTP_USER:${MAIL_USERNAME:talentai.notification@gmail.com}}
+    password: ${SMTP_PASSWORD:${MAIL_PASSWORD:}}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: false
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    consumer:
+      group-id: notification-consumer-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+  task:
+    execution:
+      pool:
+        core-size: 2
+        max-size: 8
+        queue-capacity: 500
+
+jwt:
+  secret: ${JWT_SECRET:dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==}
+
+mail:
+  from: ${MAIL_FROM:${SMTP_USER:no-reply@talentai.vn}}
+  from-name: ${MAIL_FROM_NAME:TalentAI Notification}
+  enabled: ${MAIL_ENABLED:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
