@@ -1,0 +1,93 @@
+'use strict';
+
+require('dotenv').config();
+
+const express = require('express');
+const helmet = require('helmet');
+const cors = require('cors');
+const morgan = require('morgan');
+const rateLimit = require('express-rate-limit');
+
+const correlationId = require('./middleware/correlationId');
+const errorHandler = require('./middleware/errorHandler');
+const apiRoutes = require('./routes/index');
+
+// ============================================================
+// App Setup
+// ============================================================
+const app = express();
+const PORT = parseInt(process.env.PORT || '3000', 10);
+
+// ---- Security headers ----
+app.use(helmet());
+
+// ---- CORS ----
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',');
+app.use(cors({
+  origin: allowedOrigins,
+  credentials: true,
+}));
+
+// ---- Request logging (structured) ----
+morgan.token('correlation-id', (req) => req.correlationId || '-');
+app.use(morgan(':method :url :status :response-time ms — corr=:correlation-id', {
+  skip: (req) => req.path === '/health',
+}));
+
+// ---- Correlation ID ----
+app.use(correlationId);
+
+// ---- Rate Limiting ----
+const limiter = rateLimit({
+  windowMs: parseInt(process.env.GATEWAY_RATE_LIMIT_WINDOW_MS || '60000', 10),
+  max: parseInt(process.env.GATEWAY_RATE_LIMIT_MAX || '100', 10),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: {
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Quá nhiều request, vui lòng thử lại sau',
+      timestamp: new Date().toISOString(),
+    },
+  },
+});
+app.use('/api/', limiter);
+
+// ============================================================
+// Health Check — phục vụ Docker HEALTHCHECK và load balancer
+// ============================================================
+app.get('/health', (_req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// ============================================================
+// Proxy Routes
+// ============================================================
+app.use(apiRoutes);
+
+// ============================================================
+// Global Error Handler (phải đặt sau tất cả routes)
+// ============================================================
+app.use(errorHandler);
+
+// ============================================================
+// Start Server
+// ============================================================
+app.listen(PORT, () => {
+  console.log(JSON.stringify({
+    level: 'info',
+    message: `API Gateway listening on port ${PORT}`,
+    port: PORT,
+    env: process.env.NODE_ENV || 'development',
+    timestamp: new Date().toISOString(),
+  }));
+});
+
+// Graceful shutdown
+process.on('SIGTERM', () => {
+  console.log(JSON.stringify({ level: 'info', message: 'SIGTERM received — shutting down gracefully' }));
+  process.exit(0);
+});
+
+module.exports = app;
+
