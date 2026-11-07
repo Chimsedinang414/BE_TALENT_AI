@@ -23,6 +23,10 @@ import java.util.Map;
 @RequestMapping("/api/v1/cvs")
 @Tag(name = "Candidate Resumes (CVs)", description = "Quản lý tải lên CV, xem chi tiết, phân chia phiên bản và thiết lập CV mặc định")
 @SecurityRequirement(name = "Bearer Authentication")
+@io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "403",
+        description = "Yêu cầu quyền ROLE_CANDIDATE",
+        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 public class ResumeController {
 
     private final ResumeService service;
