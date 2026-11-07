@@ -51,6 +51,82 @@ public class ResumeService {
         return owned(userId, id);
     }
 
+    /**
+     * Lấy thông tin chi tiết CV dành cho Nhà tuyển dụng hoặc Admin
+     * (yêu cầu quyền ROLE_RECRUITER hoặc ROLE_ADMIN đã xác thực qua JWT, không yêu cầu trùng khớp userId của Candidate).
+     */
+    public Resume getForRecruiter(String id) {
+        return repository.findById(id).orElseThrow(() -> notFound("CV not found"));
+    }
+
+    public Resume getPublic(String id) {
+        return getForRecruiter(id);
+    }
+
+    /**
+     * Chỉnh sửa thông tin metadata của CV (tiêu đề, đặt làm mặc định).
+     */
+    public Resume update(String userId, String id, String title, Boolean isDefault) {
+        Resume resume = owned(userId, id);
+        if (title != null && !title.isBlank()) {
+            resume.cvTitle = title.trim();
+        }
+        if (isDefault != null && isDefault && !resume.isDefault) {
+            setDefault(userId, id);
+            resume.isDefault = true;
+        }
+        return repository.save(resume);
+    }
+
+    /**
+     * Cập nhật / thay thế file CV mới trên Cloudinary và cập nhật metadata tương ứng.
+     */
+    public Resume updateFile(String userId, String id, MultipartFile file, String title) {
+        validate(file);
+        Resume resume = owned(userId, id);
+
+        if (cloudinaryService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Cloudinary service is not configured");
+        }
+
+        // 1. Xóa file cũ khỏi Cloudinary nếu có
+        if (resume.cloudinaryPublicId != null && !resume.cloudinaryPublicId.isBlank()) {
+            try {
+                log.info("[Storage] Deleting old resume version from Cloudinary: publicId={}", resume.cloudinaryPublicId);
+                cloudinaryService.delete(resume.cloudinaryPublicId, "raw");
+            } catch (Exception ex) {
+                log.warn("[Storage] Failed to delete old resume from Cloudinary: {}", ex.getMessage());
+            }
+        }
+
+        // 2. Tải lên file mới
+        String name = safeName(file.getOriginalFilename());
+        CloudinaryUploadResult uploadResult;
+        try {
+            log.info("[Storage] Uploading replacement resume to Cloudinary: user={}, cvId={}, file={}",
+                    userId, resume.cvId, name);
+            uploadResult = cloudinaryService.uploadRaw(file, "resumes/" + userId);
+        } catch (Exception ex) {
+            log.warn("[Storage] Cloudinary replacement upload failed for user {}: {}", userId, ex.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Unable to upload replacement resume to Cloudinary", ex);
+        }
+
+        resume.fileUrl = uploadResult.secureUrl();
+        resume.storageProvider = "CLOUDINARY";
+        resume.cloudinaryPublicId = uploadResult.publicId();
+        resume.fileName = name;
+        if (title != null && !title.isBlank()) {
+            resume.cvTitle = title.trim();
+        } else if (resume.cvTitle == null || resume.cvTitle.isBlank()) {
+            resume.cvTitle = name.replaceFirst("[.][^.]+$", "").replace('_', ' ');
+        }
+        resume.contentType = contentType(name);
+        resume.sizeBytes = file.getSize();
+
+        return repository.save(resume);
+    }
+
     public Resume upload(String userId, MultipartFile file, String cvId) {
         validate(file);
         String name = safeName(file.getOriginalFilename());
