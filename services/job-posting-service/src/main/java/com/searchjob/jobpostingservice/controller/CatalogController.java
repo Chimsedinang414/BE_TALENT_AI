@@ -27,7 +27,7 @@ public class CatalogController {
         this.service = service;
     }
 
-    @GetMapping("/job-categories")
+    @GetMapping({"/job-categories", "/jobs/categories"})
     @Operation(summary = "Lấy danh mục nhóm ngành nghề tuyển dụng", description = "Trả về toàn bộ danh sách nhóm công việc (IT, Marketing, Sales...)")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Danh sách nhóm ngành nghề")
