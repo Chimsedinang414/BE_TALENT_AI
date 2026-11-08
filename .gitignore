@@ -86,3 +86,5 @@ docs/reports/*.md
 **/reports/*.md
 
 .neon
+# Deployment documentation & credentials
+docs/deployment/
