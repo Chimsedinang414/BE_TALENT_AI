@@ -17,7 +17,7 @@ tests/performance/k6/
 │   ├── env.js                     # Cấu hình biến môi trường (BASE_URL, credentials...)
 │   └── thresholds.js              # Ngưỡng SLO chuẩn hóa (p95 < 2000ms, error < 1%...)
 ├── data/
-│   ├── keywords.json              # Dataset từ khóa (highResults, noResults: zzNoJob987...)
+│   ├── keywords.js                # Dataset từ khóa ES module (highResults, noResults: zzNoJob987...)
 │   ├── generate-synthetic-cv.js   # Script sinh file CV giả lập
 │   └── synthetic-cvs/             # Bộ file CV PDF giả lập theo các mức dung lượng:
 │       ├── cv-small-200kb.pdf     # File 200 KB
