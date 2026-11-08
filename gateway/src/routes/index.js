@@ -1,10 +1,14 @@
 'use strict';
 
 const { Router } = require('express');
-const { routes } = require('../config/routes');
+const { routes, services } = require('../config/routes');
 const createProxy = require('../middleware/proxy');
 
 const router = Router();
+
+// Ưu tiên route các endpoints phân tích AI sang ai-matching-service trước khi rơi vào profile/jobs
+router.use('/api/v1/cvs/:id/analysis', createProxy(services.ai));
+router.use('/api/v1/jobs/:id/analysis', createProxy(services.ai));
 
 /**
  * Đăng ký tất cả proxy routes từ config.
