@@ -20,7 +20,7 @@ services:
     container_name: searchjob-gateway
     restart: unless-stopped
     ports:
-      - "${GATEWAY_PORT:-3000}:3000"
+      - "${GATEWAY_PORT:-8000}:3000"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
       - NODE_OPTIONS=--max-old-space-size=192
@@ -75,6 +75,7 @@ services:
       - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${AUTH_DB_PASSWORD}
       # JWT
+      - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
       - APP_JWT_ACCESS_EXPIRY=${JWT_ACCESS_TOKEN_EXPIRY:-15m}
       - APP_JWT_REFRESH_EXPIRY=${JWT_REFRESH_TOKEN_EXPIRY:-7d}
@@ -122,6 +123,7 @@ services:
       # Database (MongoDB Atlas)
       - SPRING_DATA_MONGODB_URI=${PROFILE_MONGO_URL}
       # JWT (verify only)
+      - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
       # Cloudinary
       - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
@@ -168,6 +170,7 @@ services:
       - SPRING_DATASOURCE_USERNAME=${COMPANY_DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${COMPANY_DB_PASSWORD}
       # JWT (verify only)
+      - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
       # Cloudinary
       - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
@@ -189,7 +192,7 @@ services:
     networks:
       - searchjob-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3003/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3003/health || exit 1"]
       interval: 30s
       timeout: 5s
       start_period: 60s
@@ -215,6 +218,7 @@ services:
       - SPRING_DATASOURCE_USERNAME=${JOBS_DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${JOBS_DB_PASSWORD}
       # JWT (verify only)
+      - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
       # Elasticsearch
       - SPRING_ELASTICSEARCH_URIS=http://elasticsearch:9200
@@ -234,7 +238,7 @@ services:
     networks:
       - searchjob-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3004/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3004/health || exit 1"]
       interval: 30s
       timeout: 5s
       start_period: 60s
@@ -259,6 +263,7 @@ services:
       - SPRING_DATASOURCE_USERNAME=${APP_DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${APP_DB_PASSWORD}
       # JWT (verify only)
+      - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
       # Redis Cache
       - SPRING_DATA_REDIS_HOST=redis
@@ -275,7 +280,7 @@ services:
     networks:
       - searchjob-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3005/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3005/health || exit 1"]
       interval: 30s
       timeout: 5s
       start_period: 60s
@@ -334,6 +339,7 @@ services:
       # Database (MongoDB Atlas)
       - SPRING_DATA_MONGODB_URI=${NTF_MONGO_URL:-${PROFILE_MONGO_URL}}
       # JWT (verify only)
+      - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
       # Mail / SMTP
       - SPRING_MAIL_HOST=${SMTP_HOST:-smtp.gmail.com}
@@ -376,6 +382,7 @@ services:
       - SPRING_DATASOURCE_USERNAME=${PAY_DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${PAY_DB_PASSWORD}
       # JWT (verify only)
+      - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
       # Payment Gateway
       - PAYMENT_GATEWAY_API_KEY=${PAYMENT_GATEWAY_API_KEY}
@@ -422,6 +429,7 @@ services:
       - SPRING_DATASOURCE_USERNAME=${SUB_DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${SUB_DB_PASSWORD}
       # JWT (verify only)
+      - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
       # Redis Cache
       - SPRING_DATA_REDIS_HOST=redis
@@ -448,4 +456,3 @@ networks:
   searchjob-network:
     driver: bridge
     name: searchjob-network
-
