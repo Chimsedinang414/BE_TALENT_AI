@@ -12,6 +12,7 @@ function createProxy(target) {
   return createProxyMiddleware({
     target,
     changeOrigin: true,
+    pathRewrite: (path, req) => req.originalUrl,
     // Gắn Correlation ID vào request gửi lên upstream
     on: {
       proxyReq: (proxyReq, req) => {
