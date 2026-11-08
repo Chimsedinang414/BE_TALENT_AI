@@ -68,8 +68,8 @@ export default function () {
   const target = PAGES[Math.floor(Math.random() * PAGES.length)];
   const size = 20;
 
-  // Cố định sort để truy vấn OFFSET hoạt động chuẩn xác
-  const url = `${BASE_URL}/api/v1/jobs?page=${target.page}&size=${size}&sort=id,asc`;
+  // Cố định sort theo createdAt,asc theo đúng Bean Validation của JobSearchRequest
+  const url = `${BASE_URL}/api/v1/jobs?page=${target.page}&size=${size}&sort=createdAt,asc`;
 
   const params = {
     headers: {
