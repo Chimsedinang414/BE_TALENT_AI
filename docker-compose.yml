@@ -229,6 +229,14 @@ services:
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
       # Kafka
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # gRPC Internal Service
+      - JOBS_GRPC_ENABLED=${JOBS_GRPC_ENABLED:-true}
+      - JOBS_GRPC_HOST=0.0.0.0
+      - JOBS_GRPC_PORT=50054
+      - JOBS_GRPC_ALLOW_PLAINTEXT=${JOBS_GRPC_ALLOW_PLAINTEXT:-true}
+      - JOBS_GRPC_SERVICE_TOKEN=${JOBS_GRPC_SERVICE_TOKEN:-talentai_internal_grpc_token_min_32_characters_2026}
+      # Upstream Services
+      - COMPANY_SERVICE_URL=http://company-service:3003
       # Observability
       - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
     deploy:
@@ -271,6 +279,18 @@ services:
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
       # Kafka
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # gRPC Client to Job Posting Service
+      - JOB_GRPC_HOST=job-posting-service
+      - JOB_GRPC_PORT=50054
+      - JOB_GRPC_ALLOW_PLAINTEXT=${JOBS_GRPC_ALLOW_PLAINTEXT:-true}
+      - JOBS_GRPC_SERVICE_TOKEN=${JOBS_GRPC_SERVICE_TOKEN:-talentai_internal_grpc_token_min_32_characters_2026}
+      # Upstream Services & Cloudinary
+      - PROFILE_SERVICE_URL=http://profile-service:3002
+      - COMPANY_SERVICE_URL=http://company-service:3003
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
+      - CLOUDINARY_FOLDER_PREFIX=${CLOUDINARY_FOLDER_PREFIX:-searchjob}
       # Observability
       - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
     deploy:
