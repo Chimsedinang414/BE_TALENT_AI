@@ -75,7 +75,7 @@ export default function () {
     'content is array and respects pageSize <= 20': (r) => {
       try {
         const body = JSON.parse(r.body);
-        const list = body.data?.content || body.data?.jobs || body.data || [];
+        const list = body.data?.items || body.data?.content || body.data?.jobs || (Array.isArray(body.data) ? body.data : []);
         return Array.isArray(list) && list.length <= 20 && list.length > 0;
       } catch (_) {
         return false;
@@ -91,6 +91,11 @@ export default function () {
 }
 
 export function handleSummary(data) {
-  return logTestSummary(data, 'PERF-SEARCH-007', 'Query nhiều kết quả (30 VU, 5m, size=20)');
+  return logTestSummary(data, {
+    scenarioName: 'PERF-SEARCH-007 — Query nhiều kết quả (30 VU, 5m, size=20)',
+    slaP95: 2000,
+    slaP99: 4000,
+    slaError: 0.01,
+  });
 }
 

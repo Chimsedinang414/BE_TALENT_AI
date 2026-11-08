@@ -128,6 +128,11 @@ export function warmCacheTest() {
 }
 
 export function handleSummary(data) {
-  return logTestSummary(data, 'PERF-SEARCH-010', 'Cache lạnh và Cache ấm (10 VU, 5m total, so sánh Cold vs Warm)');
+  return logTestSummary(data, {
+    scenarioName: 'PERF-SEARCH-010 — Cache lạnh và Cache ấm (10 VU, 5m total, so sánh Cold vs Warm)',
+    slaP95: 200,
+    slaP99: 400,
+    slaError: 0.005,
+  });
 }
 
