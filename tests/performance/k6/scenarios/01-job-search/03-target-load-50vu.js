@@ -22,7 +22,7 @@ import { Trend, Rate, Counter } from 'k6/metrics';
 import { BASE_URL, DEFAULT_PARAMS } from '../../config/env.js';
 import { standardThresholds } from '../../config/thresholds.js';
 import { logTestSummary } from '../../helpers/reporter.js';
-import keywords from '../../data/keywords.json';
+import keywords from '../../data/keywords.js';
 
 // ---------------------------------------------------------------------------
 // Custom Metrics

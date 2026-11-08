@@ -25,7 +25,7 @@ import { Trend, Rate, Counter, Gauge } from 'k6/metrics';
 import { BASE_URL, DEFAULT_PARAMS } from '../../config/env.js';
 import { soakThresholds } from '../../config/thresholds.js';
 import { logTestSummary } from '../../helpers/reporter.js';
-import keywords from '../../data/keywords.json';
+import keywords from '../../data/keywords.js';
 
 // ---------------------------------------------------------------------------
 // Custom Metrics
