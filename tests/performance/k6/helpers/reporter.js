@@ -70,7 +70,20 @@ function getMetric(data, metric, stat) {
  * @returns {Object} - k6 handleSummary return map (stdout + optional file)
  */
 export function logTestSummary(data, opts = {}) {
-  const scenarioName = opts.scenarioName || 'TalentAI Performance Test';
+  let scenarioName = 'TalentAI Performance Test';
+  let slaP95Limit = 200;
+  let slaP99Limit = 400;
+  let slaErrorLimit = 0.005;
+
+  if (typeof opts === 'string') {
+    scenarioName = arguments.length > 2 ? `${opts} — ${arguments[2]}` : opts;
+  } else if (opts && typeof opts === 'object') {
+    scenarioName = opts.scenarioName || scenarioName;
+    if (opts.slaP95 !== undefined) slaP95Limit = opts.slaP95;
+    if (opts.slaP99 !== undefined) slaP99Limit = opts.slaP99;
+    if (opts.slaError !== undefined) slaErrorLimit = opts.slaError;
+  }
+
   const divider = '='.repeat(70);
   const thinLine = '-'.repeat(70);
 
@@ -89,11 +102,6 @@ export function logTestSummary(data, opts = {}) {
   // ── Throughput ─────────────────────────────────────────────────────────────
   const reqRate   = getMetric(data, 'http_reqs', 'rate');
   const totalReqs = getMetric(data, 'http_reqs', 'count');
-
-  // ── SLA Limits ────────────────────────────────────────────────────────────
-  const slaP95Limit   = opts.slaP95 || 200;
-  const slaP99Limit   = opts.slaP99 || 400;
-  const slaErrorLimit = opts.slaError !== undefined ? opts.slaError : 0.005;
 
   // ── SLA Verdict ────────────────────────────────────────────────────────────
   const slaP95Pass    = p95   !== undefined && p95   < slaP95Limit;
