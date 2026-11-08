@@ -70,7 +70,7 @@ export default function () {
     'content is empty array (0 results)': (r) => {
       try {
         const body = JSON.parse(r.body);
-        const list = body.data?.content || body.data?.jobs || body.data || [];
+        const list = body.data?.items || body.data?.content || body.data?.jobs || (Array.isArray(body.data) ? body.data : []);
         return Array.isArray(list) && list.length === 0;
       } catch (_) {
         return false;
@@ -95,6 +95,11 @@ export default function () {
 }
 
 export function handleSummary(data) {
-  return logTestSummary(data, 'PERF-SEARCH-008', 'Query không có kết quả (30 VU, 5m, keyword=zzNoJob987)');
+  return logTestSummary(data, {
+    scenarioName: 'PERF-SEARCH-008 — Query không có kết quả (30 VU, 5m, keyword=zzNoJob987)',
+    slaP95: 2000,
+    slaP99: 4000,
+    slaError: 0.01,
+  });
 }
 

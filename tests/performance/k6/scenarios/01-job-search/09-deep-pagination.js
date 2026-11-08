@@ -108,7 +108,7 @@ export default function () {
     'content array is returned': (r) => {
       try {
         const body = JSON.parse(r.body);
-        const list = body.data?.content || body.data?.jobs || body.data || [];
+        const list = body.data?.items || body.data?.content || body.data?.jobs || (Array.isArray(body.data) ? body.data : []);
         return Array.isArray(list);
       } catch (_) {
         return false;
@@ -124,6 +124,11 @@ export default function () {
 }
 
 export function handleSummary(data) {
-  return logTestSummary(data, 'PERF-SEARCH-009', 'Tải phân trang sâu (30 VU, 5m, pages: 0..249)');
+  return logTestSummary(data, {
+    scenarioName: 'PERF-SEARCH-009 — Tải phân trang sâu (30 VU, 5m, pages: 0..249)',
+    slaP95: 2000,
+    slaP99: 4000,
+    slaError: 0.01,
+  });
 }
 
