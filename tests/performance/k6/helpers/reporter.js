@@ -90,10 +90,15 @@ export function logTestSummary(data, opts = {}) {
   const reqRate   = getMetric(data, 'http_reqs', 'rate');
   const totalReqs = getMetric(data, 'http_reqs', 'count');
 
+  // ── SLA Limits ────────────────────────────────────────────────────────────
+  const slaP95Limit   = opts.slaP95 || 200;
+  const slaP99Limit   = opts.slaP99 || 400;
+  const slaErrorLimit = opts.slaError !== undefined ? opts.slaError : 0.005;
+
   // ── SLA Verdict ────────────────────────────────────────────────────────────
-  const slaP95Pass    = p95   !== undefined && p95   < 200;
-  const slaP99Pass    = p99   !== undefined ? p99   < 400 : true;
-  const slaErrorPass  = errorRate !== undefined && errorRate < 0.005;
+  const slaP95Pass    = p95   !== undefined && p95   < slaP95Limit;
+  const slaP99Pass    = p99   !== undefined ? p99   < slaP99Limit : true;
+  const slaErrorPass  = errorRate !== undefined && errorRate <= slaErrorLimit;
   const slaOverall    = slaP95Pass && slaP99Pass && slaErrorPass;
 
   const verdict = slaOverall ? '✅  PASS — All SLAs met' : '❌  FAIL — One or more SLAs violated';
@@ -118,8 +123,8 @@ export function logTestSummary(data, opts = {}) {
   output += `  Min           ${String(fmtMs(minD)).padEnd(16)}  —            —\n`;
   output += `  Max           ${String(fmtMs(maxD)).padEnd(16)}  —            —\n`;
   output += `  p50           ${String(fmtMs(p50)).padEnd(16)}  —            —\n`;
-  output += `  p95           ${String(fmtMs(p95)).padEnd(16)}  < 200 ms     ${slaP95Pass ? '✅ PASS' : '❌ FAIL'}\n`;
-  output += `  p99           ${String(fmtMs(p99)).padEnd(16)}  < 400 ms     ${slaP99Pass ? '✅ PASS' : '❌ FAIL'}\n\n`;
+  output += `  p95           ${String(fmtMs(p95)).padEnd(16)}  < ${String(slaP95Limit + ' ms').padEnd(10)} ${slaP95Pass ? '✅ PASS' : '❌ FAIL'}\n`;
+  output += `  p99           ${String(fmtMs(p99)).padEnd(16)}  < ${String(slaP99Limit + ' ms').padEnd(10)} ${slaP99Pass ? '✅ PASS' : '❌ FAIL'}\n\n`;
 
   output += `${thinLine}\n`;
   output += `  RELIABILITY\n`;
