@@ -35,6 +35,7 @@ const coldErrorRate = new Rate('cache_cold_error_rate');
 const warmErrorRate = new Rate('cache_warm_error_rate');
 
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   scenarios: {
     // Phase 1: Cold Cache (2.5 phút) - query với keyword mới ngẫu nhiên
     cold_cache_phase: {

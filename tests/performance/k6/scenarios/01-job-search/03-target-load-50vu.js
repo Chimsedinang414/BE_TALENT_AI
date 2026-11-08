@@ -35,6 +35,7 @@ const targetTotalReqs      = new Counter('target_total_requests');
 // k6 Test Options
 // ---------------------------------------------------------------------------
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   stages: [
     { duration: '1m',  target: 50 },   // Ramp up to 50 VUs over 1 minute
     { duration: '5m',  target: 50 },   // Hold at 50 VUs for 5 minutes (target plateau)
@@ -98,10 +99,11 @@ export default function () {
       '[target] response body parseable': (r) => {
         try { JSON.parse(r.body); return true; } catch (_) { return false; }
       },
-      '[target] data.content is array': (r) => {
+      '[target] data items is array': (r) => {
         try {
           const body = JSON.parse(r.body);
-          return body && body.data && Array.isArray(body.data.content);
+          const list = body && body.data && (body.data.items || body.data.content);
+          return Array.isArray(list);
         } catch (_) { return false; }
       },
       '[target] data.totalElements defined': (r) => {

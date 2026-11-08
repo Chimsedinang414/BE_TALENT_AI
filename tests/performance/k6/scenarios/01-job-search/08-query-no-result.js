@@ -30,6 +30,7 @@ const emptySearchDuration = new Trend('search_no_result_duration', true);
 const errorRate = new Rate('search_no_result_error_rate');
 
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   scenarios: {
     no_results: {
       executor: 'constant-vus',

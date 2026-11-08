@@ -40,6 +40,7 @@ const soakLatestLatency = new Gauge('soak_latest_latency_ms');
 // k6 Test Options
 // ---------------------------------------------------------------------------
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   stages: [
     { duration: '2m',  target: 30 },   // Ramp up to 30 VUs
     { duration: '26m', target: 30 },   // Hold 30 VUs for 26 minutes (soak plateau)
@@ -124,10 +125,11 @@ export default function () {
       '[soak] body parseable': (r) => {
         try { JSON.parse(r.body); return true; } catch (_) { return false; }
       },
-      '[soak] data.content exists': (r) => {
+      '[soak] data items exists': (r) => {
         try {
           const body = JSON.parse(r.body);
-          return body && body.data && Array.isArray(body.data.content);
+          const list = body && body.data && (body.data.items || body.data.content);
+          return Array.isArray(list);
         } catch (_) { return false; }
       },
     });
