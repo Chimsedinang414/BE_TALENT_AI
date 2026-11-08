@@ -3,8 +3,8 @@
 # Lưu ý: Cần build context từ root repository để truy cập shared/proto:
 #   docker build -f services/job-posting-service/Dockerfile -t job-posting-service .
 
-# Stage 1: Build
-FROM maven:3.9-eclipse-temurin-21-alpine AS builder
+# Stage 1: Build (sử dụng image Debian để tương thích với Protobuf/gRPC compiler binary x86_64)
+FROM maven:3.9-eclipse-temurin-21 AS builder
 WORKDIR /workspace/services/job-posting-service
 
 # Copy shared protobuf definitions (bắt buộc cho protobuf-maven-plugin)
