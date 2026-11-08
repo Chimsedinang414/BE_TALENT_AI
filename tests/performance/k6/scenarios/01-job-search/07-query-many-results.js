@@ -33,6 +33,7 @@ const searchManyDuration = new Trend('search_many_results_duration', true);
 const errorRate = new Rate('search_many_results_error_rate');
 
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   scenarios: {
     many_results: {
       executor: 'constant-vus',

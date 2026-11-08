@@ -39,6 +39,7 @@ const slaViolations     = new Counter('stress_sla_violations');
 // k6 Test Options
 // ---------------------------------------------------------------------------
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   scenarios: {
     stress_breakpoint: {
       executor: 'ramping-vus',

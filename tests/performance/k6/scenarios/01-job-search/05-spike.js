@@ -37,6 +37,7 @@ const spikeReqs         = new Counter('spike_total_requests');
 // k6 Test Options
 // ---------------------------------------------------------------------------
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   stages: [
     // Phase 1: Warm-up — steady baseline
     { duration: '10s', target: 5   },
@@ -128,7 +129,8 @@ export default function (ctx) {
       '[spike] data exists': (r) => {
         try {
           const body = JSON.parse(r.body);
-          return body && body.data !== undefined && Array.isArray(body.data.content);
+          const list = body && body.data && (body.data.items || body.data.content);
+          return Array.isArray(list);
         } catch (_) { return false; }
       },
     });

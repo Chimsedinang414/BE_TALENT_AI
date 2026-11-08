@@ -34,6 +34,7 @@ const totalSearches    = new Counter('baseline_total_searches');
 // k6 Test Options
 // ---------------------------------------------------------------------------
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   stages: [
     { duration: '30s', target: 10 },   // Ramp up to 10 VUs over 30 seconds
     { duration: '3m',  target: 10 },   // Hold 10 VUs for 3 minutes (baseline plateau)
@@ -98,10 +99,11 @@ export default function () {
           return body && body.data !== undefined;
         } catch (_) { return false; }
       },
-      '[baseline] content is array': (r) => {
+      '[baseline] items is array': (r) => {
         try {
           const body = JSON.parse(r.body);
-          return Array.isArray(body.data.content);
+          const list = body && body.data && (body.data.items || body.data.content);
+          return Array.isArray(list);
         } catch (_) { return false; }
       },
       '[baseline] totalElements >= 0': (r) => {

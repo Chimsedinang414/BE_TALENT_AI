@@ -33,6 +33,7 @@ const errorRate        = new Rate('smoke_error_rate');
 // k6 Test Options
 // ---------------------------------------------------------------------------
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   // executor: shared-iterations ensures exactly 10 iterations total across VUs
   scenarios: {
     smoke: {
@@ -86,10 +87,11 @@ export default function () {
           return body && body.data !== undefined;
         } catch (_) { return false; }
       },
-      '[smoke] data.content is array': (r) => {
+      '[smoke] data items is array': (r) => {
         try {
           const body = JSON.parse(r.body);
-          return Array.isArray(body.data.content);
+          const list = body && body.data && (body.data.items || body.data.content);
+          return Array.isArray(list);
         } catch (_) { return false; }
       },
       '[smoke] totalElements >= 0': (r) => {
@@ -126,7 +128,8 @@ export default function () {
       '[smoke] keyword response has data': (r) => {
         try {
           const body = JSON.parse(r.body);
-          return body && body.data !== undefined && Array.isArray(body.data.content);
+          const list = body && body.data && (body.data.items || body.data.content);
+          return Array.isArray(list);
         } catch (_) { return false; }
       },
     });
@@ -138,8 +141,9 @@ export default function () {
       let jobId = null;
       try {
         const body = JSON.parse(res.body);
-        if (body.data.content && body.data.content.length > 0) {
-          jobId = body.data.content[0].id;
+        const list = body && body.data && (body.data.items || body.data.content);
+        if (list && list.length > 0) {
+          jobId = list[0].id || list[0].jobPostId;
         }
       } catch (_) {}
 

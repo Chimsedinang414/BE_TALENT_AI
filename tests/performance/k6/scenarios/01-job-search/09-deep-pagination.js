@@ -33,6 +33,7 @@ const deepPageDuration    = new Trend('pagination_deep_duration',    true); // p
 const errorRate           = new Rate('pagination_error_rate');
 
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   scenarios: {
     deep_pagination: {
       executor: 'constant-vus',
