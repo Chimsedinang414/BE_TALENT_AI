@@ -198,16 +198,17 @@
 ### Dòng 51: PERF-CV-002 — Tải lên CV & Gửi đơn (Baseline 5 VU)
 - **Kịch bản:** `scenarios/02-cv-apply/02-upload-baseline-5vu.js`
 - **Mục tiêu:** Đo đạc hiệu năng nền tảng nộp đơn kèm CV 1MB với 5 VU liên tục trong 5 phút.
-- **Trạng thái thực tế:** **BLOCKED** (Luồng upload/apply chưa được thực thi trên VPS — đang tối ưu payload init và bắt exception)
-- **Phân tích nguyên nhân thực nghiệm:**
-  1. *Nghẽn CPU do nối chuỗi $O(n^2)$:* Trong hàm cũ `makeSyntheticPdfBytes`, vòng lặp `while` nối chuỗi `body += fillUnit` cho tệp 1MB–2MB trong engine Goja của k6 tiêu tốn hàng giây CPU mỗi iteration, khiến các VU bị kẹt thời gian xử lý cục bộ.
-  2. *Exception chưa được bắt trong default function:* Kịch bản gặp script exception trong Goja khiến iteration bị hủy trước khi kịp phát request HTTP thực tế.
-  3. *PASS giả do chỉ có 2 request setup:* Kết quả trước đây hiển thị PASS giả vì chỉ có 2 request trong `setup()` chạy, 0 request VU nào được gửi.
+- **Trạng thái thực tế:** **Không đạt (Lỗi chức năng)**: Upload CV bị từ chối 100% (233/235 requests fail), chưa thể đánh giá hiệu năng.
+- **Phân tích kết quả thực nghiệm:**
+  - `Total Reqs`: **235** (2 requests setup thành công, **233 requests upload CV đều bị từ chối**).
+  - `Error Rate`: **99.149%**.
+  - `Thời gian server từ chối`: Min **3.7 ms**, p50 **39.0 ms**.
+  - `Check Rate`: **19.828%** (chỉ pass check độ trễ do server từ chối tức thì).
+  - `Nguyên nhân cốt lõi phát hiện tại Backend:` Cấu hình [`SecurityConfig.java`](file:///d:/Project/Search%20Job/services/profile-service/src/main/java/com/searchjob/profile/security/SecurityConfig.java) trong `profile-service` chỉ khai báo `requestMatchers("/api/v1/cvs/**")`, thiếu URI gốc `"/api/v1/cvs"`. Trong Spring Boot 3 (PathPatternParser), pattern này không khớp với request `POST /api/v1/cvs` dẫn đến bị chặn bởi rule `.anyRequest().denyAll()` và trả về mã `403 Forbidden` (`{"error":{"code":"FORBIDDEN","message":"Insufficient role to access this resource"}}`).
 - **Biện pháp xử lý đã áp dụng:**
-  - Tối ưu $O(n)$ thuật toán tạo tệp bằng `fillUnit.repeat().slice()`.
-  - Khởi tạo trước hằng số `PRELOADED_CV_1MB` tại Init Context (chỉ tạo 1 lần duy nhất, overhead 0ms trong iteration).
-  - Bọc toàn bộ `default function` trong khối `try / catch` và in stacktrace chi tiết khi có exception.
-  - Cập nhật `reporter.js` bắt buộc tối thiểu 10 requests và check rate $\ge 90\%$ mới cho phép đánh giá PASS.
+  1. Đã fix `SecurityConfig.java` trong `profile-service` thêm `"/api/v1/cvs"`.
+  2. Tối ưu $O(n)$ thuật toán tạo tệp bằng `fillUnit.repeat().slice()` và nạp sẵn tại Init Context (`PRELOADED_CV_1MB`).
+  3. Bổ sung log HTTP status và body trong `helpers/cv-upload.js` và kịch bản để theo dõi lỗi chi tiết.
 
 ---
 
