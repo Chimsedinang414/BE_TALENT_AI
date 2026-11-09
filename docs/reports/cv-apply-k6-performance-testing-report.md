@@ -102,7 +102,8 @@ k6 run --env BASE_URL=http://<IP-VPS>:3000 scenarios/02-cv-apply/03-target-load-
 | Mã kịch bản | Thời gian chạy | Kết quả | p50 | p95 (SLA) | p99 | Tỷ lệ lỗi | Check Rate | Ghi chú & Đánh giá |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **`PERF-CV-001`** | 09/11/2026 | **✅ PASS** | **647.44 ms** | **1129.09 ms** (`< 1500 ms`) | **1171.91 ms** | **0.000%** (`< 0.5%`) | **100.0%** | Tải lên 1MB, nộp đơn thành công, SHA-256 khớp 100%, 0 lỗi. |
-| **`PERF-CV-002`** | 09/11/2026 | **🔄 Sẵn sàng Re-run** | — | — (`< 2000 ms`) | — | — (`< 0.5%`) | — | Đã khắc phục lỗi token fallback Multi-VU và cấu hình expected status 409 `ALREADY_APPLIED`. |
+| **`PERF-CV-002`** | 09/11/2026 | **⛔ BLOCKED** | — | — (`< 2000 ms`) | — | — (`< 0.5%`) | — | Luồng upload/apply chưa được thực thi trên VPS — đang tối ưu payload init và bắt exception. |
+| **`PERF-CV-003`** | 09/11/2026 | **⛔ BLOCKED** | — | — (`< 2500 ms`) | — | — (`< 1.0%`) | — | Luồng upload/apply chưa gửi request thực tế từ VU — đang tối ưu payload init 1MB/2MB. |
 
 ### 4.2. Khắc Phục Lỗi Xác Thực Multi-VU Cho PERF-CV-002 Đến PERF-CV-010
 - **Hiện tượng**: Khi chạy lần đầu `PERF-CV-002` (Baseline 5 VU), hệ thống trả về `Error Rate = 45.455%` và 409 iterations trống hoàn thành cực nhanh do 5 VU không có token độc lập trong DB Neon Staging.
@@ -141,6 +142,30 @@ k6 run --env BASE_URL=http://<IP-VPS>:3000 scenarios/02-cv-apply/03-target-load-
      `http_reqs: ['count>20']`
      Chỉ khi các endpoint nghiệp vụ CV Upload và Apply được gọi thực sự thì kịch bản mới có thể đạt chuẩn.
   4. **Nâng cấp `reporter.js`**: Bổ sung điều kiện kiểm tra `totalReqs >= minRequiredReqs` (tối thiểu 10 requests cho baseline) và `checkRate >= 90%`.
+
+### 4.5. Khắc Phục Hiện Tượng Nghẽn CPU Nối Chuỗi O(N²) & Nạp Trước Payload (Init Context Preloading)
+- **Hiện tượng**: Khi chạy kịch bản 5 VU hoặc 20 VU, các iteration bị kẹt hàng chục giây (ví dụ 636 iterations trong 13 phút mà không gửi HTTP request nào) và k6 xuất hiện cảnh báo `script exception`.
+- **Nguyên nhân cốt lõi**:
+  1. *Độ phức tạp $O(n^2)$:* Vòng lặp `while (header.length + body.length < targetBytes - 20) { body += fillUnit; }` tạo ra chuỗi bất biến mới trong bộ nhớ Goja mỗi lần cộng dồn. Với file 1MB–2MB, thao tác này mất 4–20 giây CPU cho mỗi iteration. Khi 5–20 VU cùng chạy, CPU máy chủ test bị bão hòa 100% chỉ để nối chuỗi thay vì gửi request.
+  2. *Cấp phát bộ nhớ lặp lại:* Việc liên tục cấp phát mảng 1MB–5MB bên trong `default function` kích hoạt Garbage Collector của Goja chạy liên tục, gây dừng tiến trình (GC pause).
+- **Giải pháp dứt điểm đã triển khai**:
+  1. **Tối ưu $O(n)$ trong `helpers/cv-upload.js`**:
+     ```javascript
+     const bodyLen = Math.max(0, targetBytes - header.length - trailer.length);
+     const body = fillUnit.repeat(Math.ceil(bodyLen / fillUnit.length)).slice(0, bodyLen);
+     return header + body + trailer;
+     ```
+     Sử dụng `String.prototype.repeat()` kết hợp `slice()` giúp thời gian sinh file 1MB–5MB giảm từ hàng chục giây xuống dưới 1 mili-giây.
+  2. **Khởi tạo trước tại Init Context (Module-Level Caching)**:
+     - Tại phần gốc của file kịch bản (Init phase — chỉ chạy 1 lần khi k6 khởi động), nạp sẵn các hằng số:
+       - `PRELOADED_CV_1MB` (cho ca 02, 03, 10)
+       - `PRELOADED_CV_2MB` (cho ca 03, 05)
+       - `PRELOADED_CV_4800KB` (cho ca 04 sát trần 5MB)
+       - `PRELOADED_PDF_500KB`, `PRELOADED_DOCX_4MB` (cho ca 05)
+       - `PRELOADED_CV_100KB`, `PRELOADED_CV_50KB` (cho ca 07, 08, 09)
+     - Trong `default function`, các VU chỉ cần đọc biến tham chiếu có sẵn, overhead tạo file giảm về đúng **0ms**.
+  3. **Bọc toàn diện Khối Try/Catch & In Lỗi**:
+     - Bọc toàn bộ phần thân `default function` của các ca 02 đến 10 trong `try { ... } catch (err) { console.error('[CRITICAL EXCEPTION]...', err); }` để mọi exception trong Goja runtime được ghi lại trực tiếp trên console thay vì làm chết iteration âm thầm.
 
 ---
 

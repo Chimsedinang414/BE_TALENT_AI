@@ -32,6 +32,9 @@ const maxSizeApplyDuration = new Trend('cv_max_size_apply_duration', true);
 const truncateFailureCount = new Counter('cv_max_size_truncate_failures');
 const maxSizeErrorRate = new Rate('cv_max_size_error_rate');
 
+// Khởi tạo trước tệp CV 4.8MB tại Init Context (0ms overhead trong iteration)
+const PRELOADED_CV_4800KB = makeSyntheticPdfBytes(Math.floor(4.8 * 1024 * 1024), 'max_size_4800kb');
+
 export const options = {
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   stages: [
@@ -46,7 +49,9 @@ export const options = {
     cv_max_size_apply_duration: ['p(95)<3000'],
     cv_max_size_error_rate: ['rate<0.01'],
     http_req_failed: ['rate<0.01'],
-    http_reqs: ['count>0'],
+    'http_reqs{endpoint:cv_upload}': ['count>5'],
+    'http_reqs{endpoint:application_submit}': ['count>5'],
+    http_reqs: ['count>10'],
   },
 
   tags: {
@@ -76,98 +81,99 @@ export function setup() {
 }
 
 export default function (data) {
-  const token = data.primaryToken;
+  try {
+    const token = data && data.primaryToken;
 
-  if (!token) {
-    maxSizeErrorRate.add(1);
-    sleep(2);
-    return;
-  }
-
-  // 4.8 MB (~4,915,200 bytes) - Sát ngưỡng trần 5 MB
-  const targetBytes = Math.floor(4.8 * 1024 * 1024);
-  const filename = `max_size_4800kb_vu${__VU}_iter${__ITER}.pdf`;
-  const fileBytes = makeSyntheticPdfBytes(targetBytes, `max_size_${__VU}_${__ITER}`);
-
-  let uploadedCvId = null;
-  let fileUrl = null;
-
-  // 1. Upload CV sát trần dung lượng
-  group('Upload Near-Limit CV (4.8MB)', () => {
-    const start = Date.now();
-    const res = uploadCv(BASE_URL, token, fileBytes, filename, 'application/pdf');
-    maxSizeUploadDuration.add(Date.now() - start);
-
-    const ok = check(res.response, {
-      '[PERF-CV-004] Max size upload status is 201': (r) => r.status === 201,
-      '[PERF-CV-004] Max size upload p95 < 4000ms': (r) => r.timings.duration < 4000,
-      '[PERF-CV-004] Valid cvId returned for large file': () => res.cvId !== null,
-    });
-
-    if (ok) {
-      if (__ITER <= 2) {
-        console.log(`[PERF-CV-004 VU ${__VU}] Upload 4.8MB SUCCESS: cvId=${res.cvId}`);
-      }
-    } else {
-      if (__ITER <= 2) {
-        console.error(`[PERF-CV-004 VU ${__VU}] Upload 4.8MB FAILED: status=${res.response.status}`);
-      }
-    }
-
-    if (ok) {
-      uploadedCvId = res.cvId;
-      fileUrl = res.fileUrl;
-      maxSizeErrorRate.add(0);
-    } else {
+    if (!token) {
       maxSizeErrorRate.add(1);
+      sleep(2);
+      return;
     }
-  });
 
-  if (!uploadedCvId) {
-    sleep(2);
-    return;
-  }
+    // 4.8 MB (~4,915,200 bytes) - Sát ngưỡng trần 5 MB (nạp sẵn từ Init Context, 0ms overhead)
+    const filename = `max_size_4800kb_vu${__VU}_iter${__ITER}_${Date.now()}.pdf`;
 
-  // 2. Nộp đơn kèm CV vừa tải lên
-  const jobs = data.availableJobs || [];
-  const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
+    let uploadedCvId = null;
+    let fileUrl = null;
 
-  group('Submit Application with Max-Size CV', () => {
-    const start = Date.now();
-    const applyRes = submitApplication(
-      BASE_URL,
-      token,
-      targetJobId,
-      uploadedCvId,
-      `PERF-CV-004 Max size apply VU ${__VU} iter ${__ITER}`
-    );
-    maxSizeApplyDuration.add(Date.now() - start);
+    // 1. Upload CV sát trần dung lượng
+    group('Upload Near-Limit CV (4.8MB)', () => {
+      const start = Date.now();
+      const res = uploadCv(BASE_URL, token, PRELOADED_CV_4800KB, filename, 'application/pdf');
+      maxSizeUploadDuration.add(Date.now() - start);
 
-    const ok = check(applyRes.response, {
-      '[PERF-CV-004] Apply responded 201 or 409': (r) => r.status === 201 || r.status === 409,
-    });
-
-    if (!ok) {
-      maxSizeErrorRate.add(1);
-    }
-  });
-
-  // 3. Kiểm tra tính nguyên vẹn không bị cắt ngắn (truncate check) mỗi 5 iterations
-  if (__ITER % 5 === 0 && fileUrl) {
-    group('Inspect Saved File For Truncation', () => {
-      const dl = downloadFile(fileUrl, token);
-      const isNotTruncated = dl.sizeBytes >= (4.7 * 1024 * 1024);
-      check(dl.response, {
-        '[PERF-CV-004] File size is not truncated (> 4.7MB)': () => isNotTruncated,
+      const ok = check(res.response, {
+        '[PERF-CV-004] Max size upload status is 201': (r) => r.status === 201,
+        '[PERF-CV-004] Max size upload p95 < 4000ms': (r) => r.timings.duration < 4000,
+        '[PERF-CV-004] Valid cvId returned for large file': () => res.cvId !== null,
       });
 
-      if (!isNotTruncated) {
-        truncateFailureCount.add(1);
+      if (ok) {
+        if (__ITER <= 2) {
+          console.log(`[PERF-CV-004 VU ${__VU}] Upload 4.8MB SUCCESS: cvId=${res.cvId}`);
+        }
+        uploadedCvId = res.cvId;
+        fileUrl = res.fileUrl;
+        maxSizeErrorRate.add(0);
+      } else {
+        if (__ITER <= 2) {
+          console.error(`[PERF-CV-004 VU ${__VU}] Upload 4.8MB FAILED: status=${res.response.status}`);
+        }
+        maxSizeErrorRate.add(1);
       }
     });
-  }
 
-  sleep(2);
+    if (!uploadedCvId) {
+      sleep(2);
+      return;
+    }
+
+    // 2. Nộp đơn kèm CV vừa tải lên
+    const jobs = (data && data.availableJobs) || [];
+    const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
+
+    group('Submit Application with Max-Size CV', () => {
+      const start = Date.now();
+      const applyRes = submitApplication(
+        BASE_URL,
+        token,
+        targetJobId,
+        uploadedCvId,
+        `PERF-CV-004 Max size apply VU ${__VU} iter ${__ITER}`
+      );
+      maxSizeApplyDuration.add(Date.now() - start);
+
+      const ok = check(applyRes.response, {
+        '[PERF-CV-004] Apply responded 201 or 409': (r) => r.status === 201 || r.status === 409,
+      });
+
+      if (!ok) {
+        maxSizeErrorRate.add(1);
+      }
+    });
+
+    // 3. Kiểm tra tính nguyên vẹn không bị cắt ngắn (truncate check) mỗi 5 iterations
+    if (__ITER % 5 === 0 && fileUrl) {
+      group('Inspect Saved File For Truncation', () => {
+        const dl = downloadFile(fileUrl, token);
+        const isNotTruncated = dl.sizeBytes >= (4.7 * 1024 * 1024);
+        check(dl.response, {
+          '[PERF-CV-004] File size is not truncated (> 4.7MB)': () => isNotTruncated,
+        });
+
+        if (!isNotTruncated) {
+          truncateFailureCount.add(1);
+        }
+      });
+    }
+
+    sleep(2);
+  } catch (err) {
+    console.error(`[PERF-CV-004 CRITICAL EXCEPTION] VU ${__VU} iter ${__ITER} crashed:`, err);
+    maxSizeErrorRate.add(1);
+    sleep(2);
+  }
+}
 }
 
 export function handleSummary(data) {
