@@ -1,0 +1,142 @@
+/**
+ * ============================================================
+ * Mã kịch bản   : PERF-CV-003
+ * Tên kịch bản  : Hiệu năng - Gửi đơn ứng tuyển đồng thời — Tải mục tiêu 20 VU
+ * Độ ưu tiên    : P1 (NFR-CV-APPLY)
+ * Người phụ trách: Nguyễn Anh Quân
+ * Quy trình     :
+ *   1. Ramp 0→20 VU trong 2 phút
+ *   2. Giữ tải ổn định 10 phút gửi đơn kèm CV (1MB - 2MB)
+ *   3. Ramp-down 1 phút
+ *   4. Đối chiếu số lượng đơn trên DB với log gửi qua counter metric
+ * Kỳ vọng       : p95 < 2500ms; lỗi < 1%; throughput ổn định;
+ *                 số lượng bản ghi đơn ứng tuyển trên DB khớp 100% số request thành công; không rớt đơn.
+ * Môi trường   : Staging / VPS / Local
+ * Chạy          : k6 run scenarios/02-cv-apply/03-target-load-apply-20vu.js
+ * ============================================================
+ */
+
+import http from 'k6/http';
+import { check, group, sleep } from 'k6';
+import { Trend, Rate, Counter } from 'k6/metrics';
+
+import { BASE_URL, TEST_JOB_ID, getCandidateCredentials } from '../../config/env.js';
+import { ensureUserAndGetToken } from '../../helpers/auth.js';
+import { uploadCv, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
+import { submitApplication, fetchAvailableJobs } from '../../helpers/application.js';
+import { cvApplyTargetLoadThresholds } from '../../config/thresholds.js';
+import { logTestSummary } from '../../helpers/reporter.js';
+
+// Custom metrics
+const applyCycleDuration = new Trend('cv_target_apply_cycle_duration', true);
+const targetLoadErrorRate = new Rate('cv_target_error_rate');
+const submittedApplicationsCount = new Counter('cv_target_submitted_applications_total');
+const successfulCreationsCount = new Counter('cv_target_created_applications_total');
+
+export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
+  stages: [
+    { duration: '2m', target: 20 },  // 1. Ramp 0→20 VU trong 2 phút
+    { duration: '10m', target: 20 }, // 2. Giữ tải ổn định 10 phút gửi đơn kèm CV
+    { duration: '1m', target: 0 },   // 3. Ramp-down 1 phút
+  ],
+
+  thresholds: {
+    ...cvApplyTargetLoadThresholds,
+    cv_target_apply_cycle_duration: ['p(95)<2500'],
+    cv_target_error_rate: ['rate<0.01'],
+    http_req_failed: ['rate<0.01'],
+  },
+
+  tags: {
+    scenario: 'PERF-CV-003',
+    category: 'cv-apply',
+    type: 'target-load',
+  },
+};
+
+export function setup() {
+  const adminCreds = getCandidateCredentials(1);
+  const token = ensureUserAndGetToken(BASE_URL, adminCreds.email, adminCreds.password, adminCreds.displayName);
+  let availableJobs = [];
+  if (TEST_JOB_ID) {
+    availableJobs = [TEST_JOB_ID];
+  } else {
+    availableJobs = fetchAvailableJobs(BASE_URL, token, 20);
+  }
+  return { availableJobs };
+}
+
+export default function (data) {
+  const vuIndex = __VU;
+  const creds = getCandidateCredentials(vuIndex);
+  const token = ensureUserAndGetToken(BASE_URL, creds.email, creds.password, creds.displayName);
+
+  if (!token) {
+    targetLoadErrorRate.add(1);
+    sleep(2);
+    return;
+  }
+
+  // Luân phiên kích thước CV giữa 1MB và 2MB
+  const targetBytes = (__ITER % 2 === 0) ? (1024 * 1024) : (2 * 1024 * 1024);
+  const filename = `target_vu${__VU}_${targetBytes === 1048576 ? '1mb' : '2mb'}_${__ITER}.pdf`;
+  const fileBytes = makeLargeSyntheticBytes(targetBytes, `target_${__VU}_${__ITER}`);
+
+  const cycleStart = Date.now();
+
+  // 1. Upload CV
+  const uploadRes = uploadCv(BASE_URL, token, fileBytes, filename, 'application/pdf');
+  const uploadSuccess = check(uploadRes.response, {
+    '[PERF-CV-003] Upload succeeded': (r) => r.status === 201,
+  });
+
+  if (!uploadSuccess || !uploadRes.cvId) {
+    targetLoadErrorRate.add(1);
+    sleep(2);
+    return;
+  }
+
+  // 2. Submit application
+  const jobs = data.availableJobs || [];
+  const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
+
+  submittedApplicationsCount.add(1);
+
+  const applyRes = submitApplication(
+    BASE_URL,
+    token,
+    targetJobId,
+    uploadRes.cvId,
+    `Target load application VU ${__VU} iter ${__ITER}`
+  );
+
+  const applyOk = check(applyRes.response, {
+    '[PERF-CV-003] Apply responded 201 or 409': (r) => r.status === 201 || r.status === 409,
+    '[PERF-CV-003] Apply cycle duration < 2500ms': () => (Date.now() - cycleStart) < 2500,
+  });
+
+  applyCycleDuration.add(Date.now() - cycleStart);
+
+  if (applyOk) {
+    targetLoadErrorRate.add(0);
+    if (applyRes.isSuccess) {
+      successfulCreationsCount.add(1);
+    }
+  } else {
+    targetLoadErrorRate.add(1);
+  }
+
+  // Pacing / think time
+  sleep(1.5);
+}
+
+export function handleSummary(data) {
+  return logTestSummary(data, {
+    scenarioName: 'PERF-CV-003 — Gửi đơn ứng tuyển đồng thời (Tải mục tiêu 20 VU)',
+    slaP95: 2500,
+    slaP99: 4000,
+    slaError: 0.01,
+  });
+}
+
