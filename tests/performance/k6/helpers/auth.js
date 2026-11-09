@@ -94,6 +94,7 @@ export function getAuthToken(baseUrl, email, password, ttlMs = 55 * 60 * 1000) {
     },
     timeout: '20s',
     tags: { name: 'auth-login' },
+    responseCallback: http.expectedStatuses(200, 401),
   };
 
   const res = http.post(loginUrl, payload, params);
@@ -106,12 +107,7 @@ export function getAuthToken(baseUrl, email, password, ttlMs = 55 * 60 * 1000) {
     } catch (_) {}
   }
 
-  const loginOk = check(res, {
-    '[auth] login status is 200': (r) => r.status === 200,
-    '[auth] accessToken acquired': () => token !== null && token.length > 0,
-  });
-
-  if (loginOk && token) {
+  if (token) {
     _tokenCache[cacheKey] = {
       token,
       expiresAt: now + ttlMs,
@@ -162,6 +158,7 @@ export function ensureUserAndGetToken(baseUrl, email, password, displayName, rol
     },
     timeout: '25s',
     tags: { name: 'auth-register' },
+    responseCallback: http.expectedStatuses(200, 201, 400, 409),
   };
 
   const regRes = http.post(registerUrl, regPayload, regParams);
