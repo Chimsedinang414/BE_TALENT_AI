@@ -102,8 +102,8 @@ k6 run --env BASE_URL=http://<IP-VPS>:3000 scenarios/02-cv-apply/03-target-load-
 | Mã kịch bản | Thời gian chạy | Kết quả | p50 | p95 (SLA) | p99 | Tỷ lệ lỗi | Check Rate | Ghi chú & Đánh giá |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **`PERF-CV-001`** | 09/11/2026 | **✅ PASS** | **647.44 ms** | **1129.09 ms** (`< 1500 ms`) | **1171.91 ms** | **0.000%** (`< 0.5%`) | **100.0%** | Tải lên 1MB, nộp đơn thành công, SHA-256 khớp 100%, 0 lỗi. |
-| **`PERF-CV-002`** | 09/11/2026 | **⛔ BLOCKED** | — | — (`< 2000 ms`) | — | — (`< 0.5%`) | — | Luồng upload/apply chưa được thực thi trên VPS — đang tối ưu payload init và bắt exception. |
-| **`PERF-CV-003`** | 09/11/2026 | **⛔ BLOCKED** | — | — (`< 2500 ms`) | — | — (`< 1.0%`) | — | Luồng upload/apply chưa gửi request thực tế từ VU — đang tối ưu payload init 1MB/2MB. |
+| **`PERF-CV-002`** | 09/11/2026 | **❌ Không đạt (Lỗi chức năng)** | **39.00 ms** (từ chối) | **1378.84 ms** (`< 2000 ms`) | **1391.59 ms** | **99.149%** (`< 0.5%`) | **19.828%** | **Không đạt, lỗi chức năng: upload CV bị từ chối 100% (233/235 reqs fail), chưa thể đánh giá hiệu năng.** Phát hiện bug backend tại `profile-service`: `SecurityConfig.java` thiếu match `"/api/v1/cvs"`. |
+| **`PERF-CV-003`** | 09/11/2026 | **⛔ BLOCKED** | — | — (`< 2500 ms`) | — | — (`< 1.0%`) | — | Tạm dừng chờ backend `profile-service` cập nhật fix route bảo mật `SecurityConfig.java` cho endpoint `/api/v1/cvs`. |
 
 ### 4.2. Khắc Phục Lỗi Xác Thực Multi-VU Cho PERF-CV-002 Đến PERF-CV-010
 - **Hiện tượng**: Khi chạy lần đầu `PERF-CV-002` (Baseline 5 VU), hệ thống trả về `Error Rate = 45.455%` và 409 iterations trống hoàn thành cực nhanh do 5 VU không có token độc lập trong DB Neon Staging.
@@ -166,6 +166,39 @@ k6 run --env BASE_URL=http://<IP-VPS>:3000 scenarios/02-cv-apply/03-target-load-
      - Trong `default function`, các VU chỉ cần đọc biến tham chiếu có sẵn, overhead tạo file giảm về đúng **0ms**.
   3. **Bọc toàn diện Khối Try/Catch & In Lỗi**:
      - Bọc toàn bộ phần thân `default function` của các ca 02 đến 10 trong `try { ... } catch (err) { console.error('[CRITICAL EXCEPTION]...', err); }` để mọi exception trong Goja runtime được ghi lại trực tiếp trên console thay vì làm chết iteration âm thầm.
+
+### 4.6. Phân Tích Lỗi Chức Năng 100% Upload Bị Từ Chối (Mã 403 Forbidden tại profile-service SecurityConfig)
+- **Số liệu đo lường thực tế**:
+  - `Total Reqs`: **235** (2 requests `setup()` pass: login và get available jobs; **233/233 requests upload CV đều bị từ chối**).
+  - `Error Rate`: **99.149%** (233 / 235).
+  - `Độ trễ phản hồi từ chối`: Min **3.7 ms**, p50 **39.0 ms**.
+  - `Check Rate`: **19.828%** (chỉ có check độ trễ pass do server từ chối tức thì; check status 201 và cvId fail 100%).
+  - `Endpoint application_submit`: 0 request nào được gửi vì script dừng ngay khi bước upload không trả về `cvId`.
+- **Bằng chứng & Nguyên nhân kỹ thuật cốt lõi (Root Cause tại Backend)**:
+  - Khi request `POST http://localhost:3000/api/v1/cvs` được Gateway định tuyến sang `profile-service` (`http://localhost:3002/api/v1/cvs`), bộ lọc Spring Security của `profile-service` kiểm tra cấu hình tại [`SecurityConfig.java`](file:///d:/Project/Search%20Job/services/profile-service/src/main/java/com/searchjob/profile/security/SecurityConfig.java):
+    ```java
+    // Cấu hình ban đầu:
+    .requestMatchers(
+        "/api/v1/candidate/**",
+        "/api/v1/cvs/**"
+    ).hasRole("CANDIDATE")
+    .anyRequest().denyAll()
+    ```
+  - Trong Spring Boot 3 / Spring Framework 6.0 (PathPatternParser), pattern `"/api/v1/cvs/**"` **không khớp** với URI gốc `"/api/v1/cvs"` (không có dấu gạch chéo `/` phía sau).
+  - Vì vậy, request `POST /api/v1/cvs` bị rơi xuống rule cuối `.anyRequest().denyAll()`, dẫn đến Spring Security chặn đứng request ngay tại filter chain và trả về:
+    - **HTTP Status:** `403 Forbidden`
+    - **Response Body:** `{"error":{"code":"FORBIDDEN","message":"Insufficient role to access this resource"}}`
+    - **Thời gian phản hồi cực nhanh (3.7ms - 39ms):** Do request bị từ chối ngay ở servlet filter trước khi chạm tới Controller, Database MongoDB hay Cloudinary.
+- **Biện pháp khắc phục đã thực hiện**:
+  - Đã chỉnh sửa [`services/profile-service/src/main/java/com/searchjob/profile/security/SecurityConfig.java`](file:///d:/Project/Search%20Job/services/profile-service/src/main/java/com/searchjob/profile/security/SecurityConfig.java) để thêm tường minh đường dẫn gốc `"/api/v1/cvs"`:
+    ```java
+    .requestMatchers(
+        "/api/v1/candidate/**",
+        "/api/v1/cvs",
+        "/api/v1/cvs/**"
+    ).hasRole("CANDIDATE")
+    ```
+  - Cập nhật [`tests/performance/k6/helpers/cv-upload.js`](file:///d:/Project/Search%20Job/tests/performance/k6/helpers/cv-upload.js): Bổ sung log tức thì `[uploadCv FAILED] HTTP ... body=...` mỗi khi status khác 201 để dễ dàng debug trên môi trường test.
 
 ---
 

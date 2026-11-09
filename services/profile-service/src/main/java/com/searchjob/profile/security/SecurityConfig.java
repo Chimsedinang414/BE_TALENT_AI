@@ -37,6 +37,7 @@ public class SecurityConfig {
                         // Candidate-only: profile, skills, education, experience, certificates, avatar, CV management
                         .requestMatchers(
                                 "/api/v1/candidate/**",
+                                "/api/v1/cvs",
                                 "/api/v1/cvs/**"
                         ).hasRole("CANDIDATE")
                         // Deny everything else not explicitly matched

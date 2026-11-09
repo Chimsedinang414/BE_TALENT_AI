@@ -62,6 +62,10 @@ export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', con
     return { cvId: null, fileUrl: null, response: { status: 0, body: String(err) } };
   }
 
+  if (response.status !== 201) {
+    console.error(`[uploadCv FAILED] HTTP ${response.status} from ${url} | body=${(response.body || '').slice(0, 300)}`);
+  }
+
   const uploadOk = check(response, {
     'CV upload: status is 201 Created': (r) => r.status === 201,
     'CV upload: response has data.id': (r) => {
