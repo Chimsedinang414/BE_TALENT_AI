@@ -22,7 +22,7 @@ import http from 'k6/http';
 import { check, group, sleep } from 'k6';
 import { Trend, Rate } from 'k6/metrics';
 
-import { BASE_URL, TEST_JOB_ID, getCandidateCredentials } from '../../config/env.js';
+import { BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, TEST_JOB_ID, getCandidateCredentials } from '../../config/env.js';
 import { ensureUserAndGetToken } from '../../helpers/auth.js';
 import {
   uploadCv,
@@ -55,6 +55,7 @@ export const options = {
     cv_mixed_docx_4mb_duration: ['p(95)<4000'],
     cv_mixed_error_rate: ['rate<0.01'],
     http_req_failed: ['rate<0.01'],
+    http_reqs: ['count>0'],
   },
 
   tags: {
@@ -65,7 +66,15 @@ export const options = {
 };
 
 export function setup() {
+  if (!AUTH_EMAIL || !AUTH_PASSWORD) {
+    throw new Error('[FAIL-FAST] Thiếu cấu hình AUTH_EMAIL hoặc AUTH_PASSWORD! Vui lòng truyền qua --env hoặc kiểm tra file config/env.js');
+  }
+
   const primaryToken = ensureUserAndGetToken(BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, 'Perf Candidate Primary');
+  if (!primaryToken) {
+    throw new Error(`[FAIL-FAST] Không thể lấy Access Token cho tài khoản ${AUTH_EMAIL} tại ${BASE_URL}/api/v1/auth/login. Vui lòng kiểm tra server!`);
+  }
+
   let availableJobs = [];
   if (TEST_JOB_ID) {
     availableJobs = [TEST_JOB_ID];

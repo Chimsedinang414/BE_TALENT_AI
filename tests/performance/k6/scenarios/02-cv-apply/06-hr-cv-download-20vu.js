@@ -20,7 +20,15 @@ import http from 'k6/http';
 import { check, group, sleep } from 'k6';
 import { Trend, Rate, Counter } from 'k6/metrics';
 
-import { BASE_URL, getCandidateCredentials, getRecruiterCredentials } from '../../config/env.js';
+import {
+  BASE_URL,
+  AUTH_EMAIL,
+  AUTH_PASSWORD,
+  RECRUITER_EMAIL,
+  RECRUITER_PASSWORD,
+  getCandidateCredentials,
+  getRecruiterCredentials,
+} from '../../config/env.js';
 import { ensureUserAndGetToken } from '../../helpers/auth.js';
 import { uploadCv, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
 import { downloadFile, computeSha256 } from '../../helpers/application.js';
@@ -44,6 +52,7 @@ export const options = {
     cv_hr_download_error_rate: ['rate<0.01'],
     cv_hr_checksum_match_rate: ['rate>=0.95'],
     http_req_failed: ['rate<0.01'],
+    http_reqs: ['count>0'],
   },
 
   tags: {
@@ -54,8 +63,15 @@ export const options = {
 };
 
 export function setup() {
+  if (!AUTH_EMAIL || !AUTH_PASSWORD) {
+    throw new Error('[FAIL-FAST] Thiếu cấu hình AUTH_EMAIL hoặc AUTH_PASSWORD! Vui lòng kiểm tra config/env.js');
+  }
+
   // 1. Chuẩn bị sẵn kho dữ liệu CV bằng tài khoản ứng viên
   const candToken = ensureUserAndGetToken(BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, 'Perf Candidate Primary', 'CANDIDATE');
+  if (!candToken) {
+    throw new Error(`[FAIL-FAST] Không thể lấy Access Token cho Candidate (${AUTH_EMAIL}) để seed file CV mẫu!`);
+  }
 
   const cvPool = [];
   const sampleSizes = [200 * 1024, 500 * 1024, 1024 * 1024, 2 * 1024 * 1024];

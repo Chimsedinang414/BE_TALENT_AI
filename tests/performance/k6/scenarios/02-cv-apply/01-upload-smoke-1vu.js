@@ -52,6 +52,7 @@ export const options = {
     'http_req_duration{endpoint:cv_upload}': ['p(95)<1500'],
     'http_req_duration{endpoint:application_submit}': ['p(95)<1500'],
     http_req_failed: ['rate<0.05'],
+    http_reqs: ['count>0'],
     checks: ['rate>=0.90'],
   },
 
@@ -63,8 +64,15 @@ export const options = {
 };
 
 export function setup() {
+  if (!AUTH_EMAIL || !AUTH_PASSWORD) {
+    throw new Error('[FAIL-FAST] Thiếu cấu hình AUTH_EMAIL hoặc AUTH_PASSWORD! Vui lòng kiểm tra config/env.js');
+  }
+
   // Chuẩn bị tài khoản & đăng nhập trước tại setup() để không làm nhiễu metrics VU
   const token = ensureUserAndGetToken(BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, 'Smoke Candidate', 'CANDIDATE');
+  if (!token) {
+    throw new Error(`[FAIL-FAST] Không thể lấy Access Token cho tài khoản ${AUTH_EMAIL} tại ${BASE_URL}/api/v1/auth/login. Vui lòng kiểm tra server!`);
+  }
   let activeJobId = TEST_JOB_ID;
   if (!activeJobId && token) {
     const jobs = fetchAvailableJobs(BASE_URL, token, 5);

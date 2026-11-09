@@ -104,12 +104,18 @@ export function logTestSummary(data, opts = {}) {
   const totalReqs = getMetric(data, 'http_reqs', 'count');
 
   // ── SLA Verdict ────────────────────────────────────────────────────────────
-  const slaP95Pass    = p95   !== undefined && p95   < slaP95Limit;
-  const slaP99Pass    = p99   !== undefined ? p99   < slaP99Limit : true;
-  const slaErrorPass  = errorRate !== undefined && errorRate <= slaErrorLimit;
-  const slaOverall    = slaP95Pass && slaP99Pass && slaErrorPass;
+  const hasExecutedRequests = typeof totalReqs === 'number' && totalReqs > 0;
+  const slaP95Pass    = hasExecutedRequests && p95   !== undefined && p95   < slaP95Limit;
+  const slaP99Pass    = hasExecutedRequests && (p99   !== undefined ? p99   < slaP99Limit : true);
+  const slaErrorPass  = hasExecutedRequests && errorRate !== undefined && errorRate <= slaErrorLimit;
+  const slaOverall    = hasExecutedRequests && slaP95Pass && slaP99Pass && slaErrorPass;
 
-  const verdict = slaOverall ? '✅  PASS — All SLAs met' : '❌  FAIL — One or more SLAs violated';
+  let verdict = '❌  FAIL — One or more SLAs violated';
+  if (!hasExecutedRequests) {
+    verdict = '❌  FAIL — Zero HTTP requests executed (Script exception or setup aborted)';
+  } else if (slaOverall) {
+    verdict = '✅  PASS — All SLAs met';
+  }
 
   // ── Custom Trend Metrics (optional — e.g. cache tests) ────────────────────
   const coldP95 = getMetric(data, 'cold_cache_duration', 'p(95)');
