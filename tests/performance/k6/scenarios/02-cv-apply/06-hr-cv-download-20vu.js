@@ -31,7 +31,7 @@ import {
 } from '../../config/env.js';
 import { ensureUserAndGetToken } from '../../helpers/auth.js';
 import { uploadCv, makeSyntheticPdfBytes, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
-import { downloadFile, computeSha256 } from '../../helpers/application.js';
+import { downloadFile, computeSha256, getCvDetail } from '../../helpers/application.js';
 import { cvDownloadThresholds } from '../../config/thresholds.js';
 import { logTestSummary } from '../../helpers/reporter.js';
 
@@ -94,8 +94,16 @@ export function setup() {
     }
   }
 
-  // 2. Khởi tạo trước token cho 20 tài khoản HR
-  const primaryHrToken = ensureUserAndGetToken(BASE_URL, RECRUITER_EMAIL, RECRUITER_PASSWORD, 'Perf Recruiter Primary', 'RECRUITER') || candToken;
+  if (cvPool.length === 0) {
+    throw new Error('[FAIL-FAST] Không thể khởi tạo CV mẫu trong setup()! Backend profile-service có thể đang từ chối upload.');
+  }
+
+  // 2. Khởi tạo trước token cho 20 tài khoản HR (yêu cầu chuẩn xác role RECRUITER, không fallback Candidate)
+  const primaryHrToken = ensureUserAndGetToken(BASE_URL, RECRUITER_EMAIL, RECRUITER_PASSWORD, 'Perf Recruiter Primary', 'RECRUITER');
+  if (!primaryHrToken) {
+    throw new Error(`[FAIL-FAST] Không thể lấy Access Token cho Recruiter (${RECRUITER_EMAIL})!`);
+  }
+
   const hrAccounts = [];
   for (let i = 1; i <= 20; i++) {
     const hr = getRecruiterCredentials(i);
@@ -107,14 +115,14 @@ export function setup() {
     hrAccounts.push({ creds: hr, token });
   }
 
-  return { cvPool, hrAccounts, primaryHrToken, candToken };
+  return { cvPool, hrAccounts, primaryHrToken };
 }
 
 export default function (data) {
   try {
     const vuIndex = (__VU - 1) % 20;
     const hrAccount = (data && data.hrAccounts && data.hrAccounts[vuIndex]) || null;
-    const hrToken = (hrAccount && hrAccount.token) || (data && (data.primaryHrToken || data.candToken));
+    const hrToken = (hrAccount && hrAccount.token) || (data && data.primaryHrToken);
 
     if (!hrToken) {
       downloadErrorRate.add(1);
@@ -124,7 +132,7 @@ export default function (data) {
 
     const pool = (data && data.cvPool) || [];
     if (pool.length === 0) {
-      downloadErrorRate.add(0);
+      downloadErrorRate.add(1);
       sleep(1);
       return;
     }
@@ -132,25 +140,41 @@ export default function (data) {
     // Chọn ngẫu nhiên 1 CV trong kho
     const targetCv = pool[(__VU + __ITER) % pool.length];
 
-    group('HR Download Candidate CV', () => {
+    group('HR Access Candidate CV via Backend', () => {
       const start = Date.now();
-      const dlResult = downloadFile(targetCv.fileUrl, hrToken);
+
+      // 1. Gọi backend profile-service (GET /api/v1/cvs/{id}) để kiểm tra quyền RECRUITER và đọc DB
+      const detailRes = getCvDetail(BASE_URL, hrToken, targetCv.cvId);
       const duration = Date.now() - start;
-
       hrDownloadDuration.add(duration);
-      downloadedBytesTotal.add(dlResult.sizeBytes);
 
-      const ok = check(dlResult.response, {
-        '[PERF-CV-006] Download HTTP 200': (r) => r.status === 200,
-        '[PERF-CV-006] Download p95 < 1500ms': () => duration < 1500,
-        '[PERF-CV-006] Download received file bytes': () => dlResult.sizeBytes > 0,
+      const detailOk = check(detailRes.response, {
+        '[PERF-CV-006] Backend GET /api/v1/cvs/{id} status 200': (r) => r.status === 200,
+        '[PERF-CV-006] Backend latency p95 < 1500ms': () => duration < 1500,
+        '[PERF-CV-006] Backend returned valid fileUrl': () => detailRes.cvData && detailRes.cvData.fileUrl,
       });
 
-      if (ok) {
+      if (!detailOk || !detailRes.cvData || !detailRes.cvData.fileUrl) {
+        downloadErrorRate.add(1);
+        checksumMatchRate.add(0);
+        return;
+      }
+
+      // 2. Tải tệp và đối chiếu checksum SHA-256 chính xác 100% (không dùng dung sai)
+      const dlResult = downloadFile(detailRes.cvData.fileUrl);
+      downloadedBytesTotal.add(dlResult.sizeBytes);
+
+      const downloadedSha = computeSha256(dlResult.body);
+      const isExactMatch = downloadedSha === targetCv.sha256;
+
+      const ok = check(dlResult.response, {
+        '[PERF-CV-006] File download status 200': (r) => r.status === 200,
+        '[PERF-CV-006] Exact SHA-256 match with original': () => isExactMatch,
+      });
+
+      if (ok && isExactMatch) {
         downloadErrorRate.add(0);
-        const downloadedSha = computeSha256(dlResult.body);
-        const isMatch = downloadedSha === targetCv.sha256 || Math.abs(dlResult.sizeBytes - targetCv.sizeBytes) < 2048;
-        checksumMatchRate.add(isMatch ? 1 : 0);
+        checksumMatchRate.add(1);
       } else {
         downloadErrorRate.add(1);
         checksumMatchRate.add(0);

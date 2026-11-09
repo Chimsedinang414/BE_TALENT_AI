@@ -34,6 +34,7 @@ const maxSizeErrorRate = new Rate('cv_max_size_error_rate');
 
 // Khởi tạo trước tệp CV 4.8MB tại Init Context (0ms overhead trong iteration)
 const PRELOADED_CV_4800KB = makeSyntheticPdfBytes(Math.floor(4.8 * 1024 * 1024), 'max_size_4800kb');
+const PRELOADED_CV_4800KB_SHA = computeSha256(PRELOADED_CV_4800KB);
 
 export const options = {
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
@@ -147,21 +148,36 @@ export default function (data) {
         '[PERF-CV-004] Apply responded 201 or 409': (r) => r.status === 201 || r.status === 409,
       });
 
-      if (!ok) {
+      if (ok) {
+        maxSizeErrorRate.add(0);
+      } else {
         maxSizeErrorRate.add(1);
       }
     });
 
-    // 3. Kiểm tra tính nguyên vẹn không bị cắt ngắn (truncate check) mỗi 5 iterations
-    if (__ITER % 5 === 0 && fileUrl) {
-      group('Inspect Saved File For Truncation', () => {
+    // 3. Kiểm tra tính nguyên vẹn không bị cắt ngắn (truncate check qua SHA-256 đối chiếu) mỗi 5 iterations
+    if (__ITER % 5 === 0) {
+      group('Inspect Saved File For Truncation & SHA-256', () => {
+        if (!fileUrl) {
+          truncateFailureCount.add(1);
+          check(null, {
+            '[PERF-CV-004] Valid fileUrl returned for inspection': () => false,
+          });
+          return;
+        }
+
         const dl = downloadFile(fileUrl, token);
-        const isNotTruncated = dl.sizeBytes >= (4.7 * 1024 * 1024);
+        const dlSha = computeSha256(dl.body);
+        const isShaMatch = dlSha === PRELOADED_CV_4800KB_SHA;
+        const isSizeMatch = dl.sizeBytes === PRELOADED_CV_4800KB.length;
+
         check(dl.response, {
-          '[PERF-CV-004] File size is not truncated (> 4.7MB)': () => isNotTruncated,
+          '[PERF-CV-004] Download status 200': (r) => r.status === 200,
+          '[PERF-CV-004] File not truncated (SHA-256 matches original)': () => isShaMatch,
+          '[PERF-CV-004] Exact byte length matches (> 4.7MB)': () => isSizeMatch,
         });
 
-        if (!isNotTruncated) {
+        if (!isShaMatch || !isSizeMatch) {
           truncateFailureCount.add(1);
         }
       });
@@ -173,7 +189,6 @@ export default function (data) {
     maxSizeErrorRate.add(1);
     sleep(2);
   }
-}
 }
 
 export function handleSummary(data) {

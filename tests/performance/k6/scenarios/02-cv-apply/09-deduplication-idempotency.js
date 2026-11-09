@@ -23,7 +23,7 @@ import { check, group, sleep } from 'k6';
 import { Rate, Counter } from 'k6/metrics';
 
 import { BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, TEST_JOB_ID, getCandidateCredentials } from '../../config/env.js';
-import { ensureUserAndGetToken } from '../../helpers/auth.js';
+import { ensureUserAndGetToken, getBearerHeaders } from '../../helpers/auth.js';
 import { uploadCv, makeSyntheticPdfBytes } from '../../helpers/cv-upload.js';
 import { submitApplication, fetchAvailableJobs } from '../../helpers/application.js';
 import { cvApplyDeduplicationThresholds } from '../../config/thresholds.js';
@@ -96,9 +96,15 @@ export function setup() {
 
 export default function (data) {
   try {
-    const vuIndex = (__VU - 1) % 10;
-    const account = (data && data.accounts && data.accounts[vuIndex]) || null;
-    const token = (account && account.token) || (data && data.primaryToken);
+    // Để kiểm thử race condition nộp đơn đồng thời thực thụ (thay vì 100% 409 do nộp lại),
+    // mỗi iteration của từng VU sử dụng một tài khoản ứng viên độc lập vừa được tạo hoặc gán riêng:
+    const uniqueCandEmail = `dedup_cand_v${__VU}_it${__ITER}_${Date.now()}@talentai.perf`;
+    const token = ensureUserAndGetToken(
+      BASE_URL,
+      uniqueCandEmail,
+      'PerfTest@2024!',
+      `Dedup Candidate V${__VU} I${__ITER}`
+    ) || data.primaryToken;
 
     if (!token) {
       idempotencyPassRate.add(0);
@@ -107,7 +113,7 @@ export default function (data) {
     }
 
     // Chuẩn bị 1 CV cho chu kỳ này (sử dụng payload nạp sẵn tại Init Context, 0ms overhead)
-    const filename = `dedup_cv_vu${__VU}_iter${__ITER}_${Date.now()}.pdf`;
+    const filename = `dedup_cv_v${__VU}_it${__ITER}_${Date.now()}.pdf`;
     const uploadRes = uploadCv(BASE_URL, token, PRELOADED_CV_50KB, filename, 'application/pdf');
 
     if (!uploadRes.cvId) {
@@ -116,66 +122,66 @@ export default function (data) {
       return;
     }
 
-    // Chọn 1 job cố định cho chu kỳ này của VU
+    // Chọn 1 job mục tiêu
     const jobs = (data && data.availableJobs) || [];
-    const targetJobId = jobs.length > 0 ? jobs[(__ITER * 10 + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
+    const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
 
-    let req1Status = 0;
-    let req2Status = 0;
-
-    group('Double Submit: Request 1', () => {
-      const res1 = submitApplication(
-        BASE_URL,
-        token,
-        targetJobId,
-        uploadRes.cvId,
-        `Idempotency test request 1 VU ${__VU} iter ${__ITER}`
-      );
-      req1Status = res1.status;
-
-      if (res1.status === 201) {
-        firstSubmitSuccessCount.add(1);
-      }
+    // BẮN 2 REQUEST NỘP ĐƠN ĐỒNG THỜI TUYỆT ĐỐI BẰNG HTTP.BATCH (Tạo áp lực race condition thực sự)
+    const applyUrl = `${BASE_URL}/api/v1/applications`;
+    const applyBody = JSON.stringify({
+      jobId: targetJobId,
+      resumeId: uploadRes.cvId,
+      coverLetter: `Concurrent Idempotency Race Test VU ${__VU} iter ${__ITER}`,
     });
 
-    // Khoảng cách ngắn 100ms (0.1 giây) giữa 2 request
-    sleep(0.1);
+    const applyParams = {
+      headers: getBearerHeaders(token),
+      tags: { endpoint: 'application_submit' },
+      timeout: '30s',
+      responseCallback: http.expectedStatuses(201, 409),
+    };
 
-    group('Double Submit: Request 2 (Duplicate Attempt in 100ms)', () => {
-      const res2 = submitApplication(
-        BASE_URL,
-        token,
-        targetJobId,
-        uploadRes.cvId,
-        `Idempotency test request 2 (duplicate) VU ${__VU} iter ${__ITER}`
-      );
-      req2Status = res2.status;
+    const responses = http.batch([
+      ['POST', applyUrl, applyBody, applyParams],
+      ['POST', applyUrl, applyBody, applyParams],
+    ]);
 
-      if (res2.isAlreadyApplied || res2.status === 409) {
-        secondSubmitRejectedCount.add(1);
-      } else if (res2.status === 201) {
-        // Cả 2 request cùng thành công 201 là vi phạm trùng lặp bản ghi!
-        duplicateRecordViolations.add(1);
-      }
+    const r1 = responses[0];
+    const r2 = responses[1];
 
-      if (res2.status === 500 && res2.response.body && res2.response.body.toLowerCase().includes('deadlock')) {
+    const count201 = responses.filter((r) => r.status === 201).length;
+    const count409 = responses.filter((r) => r.status === 409).length;
+
+    if (count201 === 1) {
+      firstSubmitSuccessCount.add(1);
+    }
+    if (count409 >= 1) {
+      secondSubmitRejectedCount.add(1);
+    }
+
+    // Vi phạm trùng lặp: Nếu cả 2 request cùng trả về 201 Created thì backend bị lỗi concurrency!
+    const isDuplicateViolation = count201 > 1;
+    if (isDuplicateViolation) {
+      duplicateRecordViolations.add(1);
+      console.error(`[CRITICAL DEDUP VIOLATION] VU ${__VU} iter ${__ITER}: Cả 2 request đồng thời đều trả về 201 Created!`);
+    }
+
+    // Kiểm tra Deadlock DB một cách an toàn (tránh lỗi null body)
+    for (const r of responses) {
+      if (r.status === 500 && typeof r.body === 'string' && r.body.toLowerCase().includes('deadlock')) {
         deadlockCount.add(1);
       }
-    });
+    }
 
-    // Kiểm tra tính nhất quán: Request 2 PHẢI bị từ chối 409 (hoặc xử lý idempotent hợp lệ)
-    const isConsistent =
-      (req1Status === 201 && (req2Status === 409 || req2Status === 200)) ||
-      (req1Status === 409 && req2Status === 409);
-
+    // Tính nhất quán chuẩn: Đúng 1 request tạo thành công (201) và request kia bị từ chối chống nộp trùng (409)
+    const isRaceHandledCleanly = (count201 === 1 && count409 === 1);
     check(null, {
-      '[PERF-CV-009] No duplicate record created': () => req2Status !== 201 || req1Status !== 201,
-      '[PERF-CV-009] Request 2 rejected with 409 ALREADY_APPLIED or idempotent': () =>
-        req2Status === 409 || req2Status === 200,
-      '[PERF-CV-009] Consistency preserved': () => isConsistent,
+      '[PERF-CV-009] Exactly 1 request created (status 201)': () => count201 === 1,
+      '[PERF-CV-009] Duplicate rejected with 409 ALREADY_APPLIED': () => count409 >= 1,
+      '[PERF-CV-009] Zero duplicate record created (201 count <= 1)': () => count201 <= 1,
     });
 
-    idempotencyPassRate.add(isConsistent ? 1 : 0);
+    idempotencyPassRate.add(isRaceHandledCleanly ? 1 : 0);
 
     // Think time
     sleep(2);
@@ -187,6 +193,19 @@ export default function (data) {
 }
 
 export function handleSummary(data) {
+  const dupCount = (data && data.metrics && data.metrics.cv_dedup_duplicate_record_violations)
+    ? data.metrics.cv_dedup_duplicate_record_violations.values.count
+    : 0;
+
+  console.log('\n' + '='.repeat(70));
+  console.log('  HƯỚNG DẪN ĐỐI CHIẾU DỮ LIỆU CHỐNG TRÙNG LẶP — PERF-CV-009');
+  console.log('='.repeat(70));
+  console.log(`  * Tổng số vi phạm tạo trùng lặp bản ghi (2x 201 Created): ${dupCount}`);
+  console.log(`  * Câu lệnh SQL kiểm định toàn vẹn trên PostgreSQL (application-service):`);
+  console.log(`    SELECT user_id, job_id, COUNT(*) FROM applications GROUP BY user_id, job_id HAVING COUNT(*) > 1;`);
+  console.log(`  * Kỳ vọng: Kết quả trả về 0 DÒNG (Không có bất kỳ cặp user_id & job_id nào bị nhân đôi).`);
+  console.log('='.repeat(70) + '\n');
+
   return logTestSummary(data, {
     scenarioName: 'PERF-CV-009 — Phòng chống tạo bản ghi trùng lặp (Idempotency 10 VU)',
     slaP95: 2000,

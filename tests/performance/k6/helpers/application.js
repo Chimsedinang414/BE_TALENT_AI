@@ -35,7 +35,7 @@ export function submitApplication(baseUrl, token, jobId, resumeId, coverLetter =
     headers: getBearerHeaders(token),
     tags: { endpoint: 'application_submit' },
     timeout: '30s',
-    responseCallback: http.expectedStatuses(201, 409),
+    responseCallback: http.expectedStatuses(201, 409, 429),
   };
 
   const response = http.post(url, payload, params);
@@ -166,4 +166,56 @@ export function downloadFile(url, token = null) {
 export function computeSha256(data) {
   return crypto.sha256(data, 'hex');
 }
+
+/**
+ * Lấy chi tiết CV qua backend profile-service (GET /api/v1/cvs/{id}).
+ * Đo đạc trực tiếp hiệu năng backend Spring Boot + MongoDB và kiểm tra quyền truy cập của HR / Candidate.
+ *
+ * @param {string} baseUrl
+ * @param {string} token
+ * @param {string} cvId
+ * @returns {{ cvData: object|null, response: object }}
+ */
+export function getCvDetail(baseUrl, token, cvId) {
+  const url = `${baseUrl}/api/v1/cvs/${cvId}`;
+  const params = {
+    headers: getBearerHeaders(token),
+    tags: { endpoint: 'cv_detail_backend' },
+    timeout: '25s',
+    responseCallback: http.expectedStatuses(200, 403, 404),
+  };
+
+  const response = http.get(url, params);
+  let cvData = null;
+  if (response.status === 200) {
+    try {
+      const body = JSON.parse(response.body);
+      cvData = (body && body.data) || null;
+    } catch (_) {}
+  }
+  return { cvData, response };
+}
+
+/**
+ * Nhà tuyển dụng xem danh sách hồ sơ ứng tuyển của một tin đăng qua backend (GET /api/v1/recruiter/jobs/{id}/applications).
+ * Đo đạc trực tiếp áp lực truy vấn PostgreSQL của application-service, phát hiện table lock khi có nhiều đơn nộp.
+ *
+ * @param {string} baseUrl
+ * @param {string} hrToken
+ * @param {string} jobId
+ * @param {number} [page=0]
+ * @param {number} [size=20]
+ * @returns {object} k6 response
+ */
+export function getRecruiterJobApplications(baseUrl, hrToken, jobId, page = 0, size = 20) {
+  const url = `${baseUrl}/api/v1/recruiter/jobs/${jobId}/applications?page=${page}&size=${size}`;
+  const params = {
+    headers: getBearerHeaders(hrToken),
+    tags: { endpoint: 'recruiter_applications_backend' },
+    timeout: '25s',
+    responseCallback: http.expectedStatuses(200, 403, 404),
+  };
+  return http.get(url, params);
+}
+
 

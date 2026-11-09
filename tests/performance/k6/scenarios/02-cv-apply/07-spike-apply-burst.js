@@ -32,6 +32,8 @@ const spikeUploadDuration = new Trend('cv_spike_upload_duration', true);
 const spikeApplyDuration = new Trend('cv_spike_apply_duration', true);
 const serverErrorCount = new Counter('cv_spike_http_5xx_errors');
 const rateLimitCount = new Counter('cv_spike_http_429_rate_limits');
+const submittedAppsCount = new Counter('cv_spike_submitted_apps_total');
+const successfulAppsCount = new Counter('cv_spike_successful_apps_total');
 
 // Khởi tạo tệp CV 100KB tại Init Context (0ms overhead trong iteration)
 const PRELOADED_CV_100KB = makeSyntheticPdfBytes(100 * 1024, 'burst_100kb');
@@ -39,11 +41,12 @@ const PRELOADED_CV_100KB = makeSyntheticPdfBytes(100 * 1024, 'burst_100kb');
 export const options = {
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   stages: [
-    { duration: '2m', target: 5 },   // 1. Duy trì 5 VU trong 2 phút
-    { duration: '15s', target: 50 }, // 2. Burst đột ngột lên 50 VU trong 15s
-    { duration: '2m', target: 50 },  // 3. Giữ 2 phút tại đỉnh tải 50 VU
-    { duration: '15s', target: 5 },  // 4. Hạ nhanh về 5 VU
-    { duration: '3m', target: 5 },   // 5. Kiểm tra hồi phục trong 3 phút (p95 < 2000ms)
+    { duration: '15s', target: 5 },  // 1. Ramp nhanh lên 5 VU
+    { duration: '2m', target: 5 },   // 2. Giữ ổn định 5 VU nền
+    { duration: '10s', target: 50 }, // 3. Burst đột ngột lên 50 VU trong 10s
+    { duration: '2m', target: 50 },  // 4. Giữ 2 phút tại đỉnh áp lực 50 VU
+    { duration: '10s', target: 5 },  // 5. Hạ nhanh về 5 VU
+    { duration: '3m', target: 5 },   // 6. Pha hồi phục (Recovery) trong 3 phút (SLA: p95 < 2000ms)
   ],
 
   thresholds: {
@@ -51,6 +54,7 @@ export const options = {
     // Tuyệt đối không có lỗi sập hệ thống 5xx
     cv_spike_http_5xx_errors: ['count==0'],
     http_req_failed: ['rate<0.02'],
+    'http_req_duration{phase:recovery}': ['p(95)<2000'],
     'http_reqs{endpoint:cv_upload}': ['count>10'],
     'http_reqs{endpoint:application_submit}': ['count>10'],
     http_reqs: ['count>20'],
@@ -77,9 +81,9 @@ export function setup() {
   if (TEST_JOB_ID) {
     availableJobs = [TEST_JOB_ID];
   } else if (primaryToken) {
-    availableJobs = fetchAvailableJobs(BASE_URL, primaryToken, 10);
+    availableJobs = fetchAvailableJobs(BASE_URL, primaryToken, 30);
   }
-  return { primaryToken, availableJobs };
+  return { primaryToken, availableJobs, testStart: Date.now() };
 }
 
 export default function (data) {
@@ -91,6 +95,11 @@ export default function (data) {
       return;
     }
 
+    // Xác định pha kiểm thử: baseline, spike, hay recovery (đáp ứng tiêu chí đo SLA hồi phục riêng biệt)
+    const elapsedSec = (Date.now() - (data.testStart || Date.now())) / 1000;
+    const isRecovery = elapsedSec >= 275; // Bắt đầu từ 4m35s trở đi
+    const currentPhase = isRecovery ? 'recovery' : (elapsedSec >= 135 && elapsedSec <= 265 ? 'spike' : 'baseline');
+
     // Upload CV (tệp nhẹ ~100KB đã nạp sẵn tại Init Context, 0ms overhead)
     const filename = `spike_vu${__VU}_${__ITER}_${Date.now()}.pdf`;
 
@@ -99,7 +108,7 @@ export default function (data) {
     group('Spike: Upload CV', () => {
       const start = Date.now();
       const res = uploadCv(BASE_URL, token, PRELOADED_CV_100KB, filename, 'application/pdf');
-      spikeUploadDuration.add(Date.now() - start);
+      spikeUploadDuration.add(Date.now() - start, { phase: currentPhase });
 
       if (res.response.status >= 500) {
         serverErrorCount.add(1);
@@ -127,6 +136,8 @@ export default function (data) {
     const jobs = (data && data.availableJobs) || [];
     const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
 
+    submittedAppsCount.add(1);
+
     group('Spike: Submit Application', () => {
       const start = Date.now();
       const applyRes = submitApplication(
@@ -136,13 +147,16 @@ export default function (data) {
         uploadedCvId,
         `PERF-CV-007 Burst apply VU ${__VU}`
       );
-      spikeApplyDuration.add(Date.now() - start);
+      spikeApplyDuration.add(Date.now() - start, { phase: currentPhase });
 
       if (applyRes.status >= 500) {
         serverErrorCount.add(1);
       }
       if (applyRes.status === 429) {
         rateLimitCount.add(1);
+      }
+      if (applyRes.isSuccess) {
+        successfulAppsCount.add(1);
       }
 
       check(applyRes.response, {

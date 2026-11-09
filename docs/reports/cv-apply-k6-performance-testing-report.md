@@ -200,6 +200,19 @@ k6 run --env BASE_URL=http://<IP-VPS>:3000 scenarios/02-cv-apply/03-target-load-
     ```
   - Cập nhật [`tests/performance/k6/helpers/cv-upload.js`](file:///d:/Project/Search%20Job/tests/performance/k6/helpers/cv-upload.js): Bổ sung log tức thì `[uploadCv FAILED] HTTP ... body=...` mỗi khi status khác 201 để dễ dàng debug trên môi trường test.
 
+### 4.7. Tái Cấu Trúc Toàn Diện Bộ Kịch Bản k6 PERF-CV-003 Đến PERF-CV-010
+Nhằm chuẩn bị tối ưu cho các đợt chạy tiếp theo trên VPS, toàn bộ 8 kịch bản còn lại đã được nâng cấp đồng bộ:
+1. **PERF-CV-003 (Target Load 20 VU):** Tự động làm mới token mỗi 12 phút (đánh bại giới hạn 15m JWT của backend), phân tán nộp đơn trên pool 50 jobs, in câu truy vấn SQL đối soát số lượng đơn thực tế trên DB PostgreSQL.
+2. **PERF-CV-004 (Max Size 4.8MB):** Khởi tạo trước payload 4.8MB tại Init Context, tải lại tệp sau khi upload và đối soát mã băm SHA-256 chính xác 100%, sửa lỗi logic ghi nhận lỗi.
+3. **PERF-CV-005 (Mixed Sizes):** Nạp sẵn 500KB PDF, 2MB PDF, 4MB DOCX; kiểm tra tính toàn vẹn nhị phân sau upload; gắn tag theo từng bucket kích thước.
+4. **PERF-CV-006 (HR Download 20 VU):** Fail-fast nếu pool CV rỗng; bắt buộc quyền `ROLE_RECRUITER`; gọi backend `getCvDetail` + tải tệp và đối chiếu SHA-256.
+5. **PERF-CV-007 (Spike Burst 50 VU):** Phân rã giai đoạn chuẩn (15s ramp, 2m hold, 10s spike burst 50 VU, 2m plateau, 10s drop, 3m recovery); gắn tag `phase: recovery` và giám sát ngưỡng hồi phục SLA `p95 < 2000ms`.
+6. **PERF-CV-008 (Soak 30 Phút):** Tự động làm mới token sau 12 phút; phân tách dữ liệu 3 giai đoạn (`early_stage`, `mid_stage`, `late_stage`); gọi backend `getCvDetail`; in hướng dẫn theo dõi rò rỉ RAM với `docker stats`.
+7. **PERF-CV-009 (Concurrency & Idempotency):** Sử dụng `http.batch([req1, req2])` gửi đồng thời 2 POST requests cùng lúc từ 1 candidate mới mỗi iteration; xác nhận cơ chế khóa trùng lặp `count201 === 1 && count409 === 1`; in truy vấn đối soát `HAVING COUNT(*) > 1`.
+8. **PERF-CV-010 (Mixed Two-Way 30 VU):** Luồng HR gọi trực tiếp backend `getCvDetail()` (MongoDB) và `getRecruiterJobApplications()` (PostgreSQL) kết hợp tải tệp để đo áp lực tranh chấp tài nguyên hai chiều Candidate/HR.
+
+Chi tiết bảng thống kê vị trí file và tên hàm đã chỉnh sửa được ghi nhận đầy đủ tại [Báo Cáo Kỹ Thuật Tái Cấu Trúc k6](file:///d:/Project/Search%20Job/docs/reports/cv-apply-k6-architecture-overhaul-report.md).
+
 ---
 
 ## 5. Kết Luận

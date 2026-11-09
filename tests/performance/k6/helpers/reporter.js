@@ -121,6 +121,19 @@ export function logTestSummary(data, opts = {}) {
     verdict = '✅  PASS — All SLAs met';
   }
 
+  // Quét toàn bộ thresholds k6 (bao gồm custom thresholds như deadlock_count==0, 5xx==0)
+  const failedThresholds = [];
+  if (data && data.metrics) {
+    for (const [name, m] of Object.entries(data.metrics)) {
+      for (const [expr, t] of Object.entries(m.thresholds || {})) {
+        if (!t.ok) failedThresholds.push(`${name}: ${expr}`);
+      }
+    }
+  }
+  if (failedThresholds.length > 0) {
+    verdict = `❌  FAIL — thresholds crossed:\n    ${failedThresholds.join('\n    ')}`;
+  }
+
   // ── Custom Trend Metrics (optional — e.g. cache tests) ────────────────────
   const coldP95 = getMetric(data, 'cold_cache_duration', 'p(95)');
   const warmP95 = getMetric(data, 'warm_cache_duration', 'p(95)');
@@ -149,7 +162,7 @@ export function logTestSummary(data, opts = {}) {
   output += `${thinLine}\n`;
   output += `  Metric        Value           SLA Limit    Status\n`;
   output += `  ${'-'.repeat(60)}\n`;
-  output += `  Error Rate    ${String(fmtRate(errorRate)).padEnd(16)}  < 0.500%     ${slaErrorPass ? '✅ PASS' : '❌ FAIL'}\n`;
+  output += `  Error Rate    ${String(fmtRate(errorRate)).padEnd(16)}  < ${String(fmtRate(slaErrorLimit)).padEnd(10)} ${slaErrorPass ? '✅ PASS' : '❌ FAIL'}\n`;
   output += `  Check Rate    ${String(fmtRate(checkRate)).padEnd(16)}  —            —\n\n`;
 
   output += `${thinLine}\n`;

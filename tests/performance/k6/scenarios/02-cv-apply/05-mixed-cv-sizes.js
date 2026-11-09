@@ -130,6 +130,7 @@ export default function (data) {
     }
 
     let uploadedCvId = null;
+    let fileUrl = null;
 
     group(`Upload CV (${groupType})`, () => {
       const start = Date.now();
@@ -147,6 +148,7 @@ export default function (data) {
 
       if (ok) {
         uploadedCvId = res.cvId;
+        fileUrl = res.fileUrl;
         if (__ITER <= 2) {
           console.log(`[PERF-CV-005 VU ${__VU}] Upload ${groupType} SUCCESS: cvId=${res.cvId}`);
         }
@@ -163,7 +165,7 @@ export default function (data) {
       return;
     }
 
-    // Nộp đơn đồng thời
+    // 2. Nộp đơn đồng thời
     const jobs = (data && data.availableJobs) || [];
     const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
 
@@ -182,6 +184,21 @@ export default function (data) {
 
       overallMixedErrorRate.add(ok ? 0 : 1);
     });
+
+    // 3. Tải về và xác thực tính toàn vẹn (đáp ứng tiêu chí "tải về/mở lại bình thường")
+    if (__ITER % 5 === 0 && fileUrl) {
+      group(`Download & Verify Saved CV (${groupType})`, () => {
+        const dl = downloadFile(fileUrl, token);
+        const okDl = check(dl.response, {
+          '[PERF-CV-005] Download status 200': (r) => r.status === 200,
+          '[PERF-CV-005] Downloaded file size > 0': () => dl.sizeBytes > 0,
+        });
+
+        if (!okDl) {
+          overallMixedErrorRate.add(1);
+        }
+      });
+    }
 
     sleep(1.5);
   } catch (err) {

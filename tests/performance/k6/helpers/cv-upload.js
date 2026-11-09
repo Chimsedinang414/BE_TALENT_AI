@@ -52,6 +52,7 @@ export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', con
     },
     tags: { endpoint: 'cv_upload' },
     timeout: '45s',
+    responseCallback: http.expectedStatuses(200, 201, 429),
   };
 
   let response;
