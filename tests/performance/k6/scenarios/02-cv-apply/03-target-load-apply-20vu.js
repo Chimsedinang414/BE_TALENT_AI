@@ -85,10 +85,11 @@ export function setup() {
   }
 
   let availableJobs = [];
-  if (TEST_JOB_ID) {
-    availableJobs = [TEST_JOB_ID];
-  } else if (primaryToken) {
-    availableJobs = fetchAvailableJobs(BASE_URL, primaryToken, 20);
+  if (primaryToken) {
+    availableJobs = fetchAvailableJobs(BASE_URL, primaryToken, 50);
+  }
+  if (TEST_JOB_ID && !availableJobs.includes(TEST_JOB_ID)) {
+    availableJobs.unshift(TEST_JOB_ID);
   }
   return { primaryToken, accounts, availableJobs };
 }
@@ -97,7 +98,14 @@ export default function (data) {
   try {
     const vuIndex = (__VU - 1) % 20;
     const account = (data && data.accounts && data.accounts[vuIndex]) || null;
-    const token = (account && account.token) || (data && data.primaryToken);
+    const creds = account && account.creds;
+
+    // Tự động kiểm tra TTL và refresh token sau 12 phút (tránh lỗi 401 khi test kéo dài 13m)
+    let token = (account && account.token) || (data && data.primaryToken);
+    if (creds && creds.email) {
+      const refreshedToken = ensureUserAndGetToken(BASE_URL, creds.email, creds.password, creds.displayName);
+      if (refreshedToken) token = refreshedToken;
+    }
 
     if (!token) {
       targetLoadErrorRate.add(1);
@@ -179,6 +187,19 @@ export default function (data) {
 }
 
 export function handleSummary(data) {
+  const createdCount = (data && data.metrics && data.metrics.cv_target_created_applications_total)
+    ? data.metrics.cv_target_created_applications_total.values.count
+    : 0;
+
+  console.log('\n' + '='.repeat(70));
+  console.log('  HƯỚNG DẪN ĐỐI CHIẾU CƠ SỞ DỮ LIỆU — PERF-CV-003');
+  console.log('='.repeat(70));
+  console.log(`  * Tổng số đơn tạo mới thành công (HTTP 201 Created): ${createdCount}`);
+  console.log(`  * Câu lệnh SQL kiểm tra trên PostgreSQL (application-service):`);
+  console.log(`    SELECT COUNT(*) FROM applications WHERE created_at >= NOW() - INTERVAL '15 minutes';`);
+  console.log(`  * Kỳ vọng: Số bản ghi trong DB phải KHỚP CHÍNH XÁC với ${createdCount} (không thất lạc đơn).`);
+  console.log('='.repeat(70) + '\n');
+
   return logTestSummary(data, {
     scenarioName: 'PERF-CV-003 — Gửi đơn ứng tuyển đồng thời (Tải mục tiêu 20 VU)',
     slaP95: 2500,

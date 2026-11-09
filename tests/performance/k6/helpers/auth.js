@@ -72,10 +72,10 @@ export function extractAccessToken(body) {
  * @param {string} baseUrl   - Base URL of the API Gateway (e.g. http://localhost:3000)
  * @param {string} email     - Login email
  * @param {string} password  - Login password
- * @param {number} [ttlMs]   - How long (ms) to cache the token. Default: 55 minutes.
+ * @param {number} [ttlMs]   - How long (ms) to cache the token. Default: 12 minutes (đảm bảo an toàn trước TTL 15m của backend).
  * @returns {string|null}    - Valid JWT accessToken or null
  */
-export function getAuthToken(baseUrl, email, password, ttlMs = 55 * 60 * 1000) {
+export function getAuthToken(baseUrl, email, password, ttlMs = 12 * 60 * 1000) {
   const now = Date.now();
   const cacheKey = (email || '').toLowerCase().trim();
 
@@ -170,7 +170,7 @@ export function ensureUserAndGetToken(baseUrl, email, password, displayName, rol
       if (token) {
         _tokenCache[cacheKey] = {
           token,
-          expiresAt: Date.now() + 55 * 60 * 1000,
+          expiresAt: Date.now() + 12 * 60 * 1000,
         };
         return token;
       }

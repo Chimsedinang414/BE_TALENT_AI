@@ -33,7 +33,13 @@ import {
 } from '../../config/env.js';
 import { ensureUserAndGetToken } from '../../helpers/auth.js';
 import { uploadCv, makeSyntheticPdfBytes, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
-import { submitApplication, fetchAvailableJobs, downloadFile } from '../../helpers/application.js';
+import {
+  submitApplication,
+  fetchAvailableJobs,
+  downloadFile,
+  getCvDetail,
+  getRecruiterJobApplications,
+} from '../../helpers/application.js';
 import { cvMixedConcurrentThresholds } from '../../config/thresholds.js';
 import { logTestSummary } from '../../helpers/reporter.js';
 
@@ -94,7 +100,10 @@ export function setup() {
     throw new Error(`[FAIL-FAST] Không thể lấy Access Token cho Candidate (${AUTH_EMAIL}) tại ${BASE_URL}/api/v1/auth/login. Vui lòng kiểm tra server!`);
   }
 
-  const primaryHrToken = ensureUserAndGetToken(BASE_URL, RECRUITER_EMAIL, RECRUITER_PASSWORD, 'Perf Recruiter Primary', 'RECRUITER') || primaryCandToken;
+  const primaryHrToken = ensureUserAndGetToken(BASE_URL, RECRUITER_EMAIL, RECRUITER_PASSWORD, 'Perf Recruiter Primary', 'RECRUITER');
+  if (!primaryHrToken) {
+    throw new Error(`[FAIL-FAST] Không thể lấy Access Token cho Recruiter (${RECRUITER_EMAIL}) tại ${BASE_URL}/api/v1/auth/login. Kịch bản yêu cầu quyền RECRUITER!`);
+  }
 
   const candidateAccounts = [];
   for (let i = 1; i <= 15; i++) {
@@ -125,19 +134,25 @@ export function setup() {
     availableJobs = fetchAvailableJobs(BASE_URL, primaryCandToken, 20);
   }
 
-  // Chuẩn bị kho file mẫu cho HR download
-  const sharedCvUrls = [];
+  // Chuẩn bị kho file mẫu cho HR download & inspect (sử dụng PRELOADED_CV_1MB)
+  const sharedCvPool = [];
   if (primaryCandToken) {
-    for (let i = 0; i < 3; i++) {
-      const bytes = makeSyntheticPdfBytes(500 * 1024, `shared_pool_${i}`);
-      const res = uploadCv(BASE_URL, primaryCandToken, bytes, `pool_cv_${i}.pdf`, 'application/pdf');
-      if (res.fileUrl) {
-        sharedCvUrls.push(res.fileUrl);
+    for (let i = 0; i < 5; i++) {
+      const res = uploadCv(BASE_URL, primaryCandToken, PRELOADED_CV_1MB, `pool_cv_${i}.pdf`, 'application/pdf');
+      if (res && res.cvId) {
+        sharedCvPool.push({
+          cvId: res.cvId,
+          fileUrl: res.fileUrl,
+        });
       }
     }
   }
 
-  return { candidateAccounts, recruiterAccounts, availableJobs, sharedCvUrls, primaryCandToken, primaryHrToken };
+  if (sharedCvPool.length === 0) {
+    throw new Error('[FAIL-FAST] Không thể khởi tạo kho CV mẫu (sharedCvPool rỗng) trong setup()! Vui lòng kiểm tra endpoint upload CV.');
+  }
+
+  return { candidateAccounts, recruiterAccounts, availableJobs, sharedCvPool, primaryCandToken, primaryHrToken };
 }
 
 /**
@@ -147,7 +162,11 @@ export function candidateFlow(data) {
   try {
     const vuIndex = (__VU - 1) % 15;
     const candAccount = (data && data.candidateAccounts && data.candidateAccounts[vuIndex]) || null;
-    const token = (candAccount && candAccount.token) || (data && data.primaryCandToken);
+    let token = (candAccount && candAccount.token) || (data && data.primaryCandToken);
+
+    if (candAccount && candAccount.creds && candAccount.creds.email) {
+      token = ensureUserAndGetToken(BASE_URL, candAccount.creds.email, candAccount.creds.password, candAccount.creds.displayName, 'CANDIDATE') || token;
+    }
 
     if (!token) {
       overallErrorRate.add(1);
@@ -209,7 +228,11 @@ export function recruiterFlow(data) {
   try {
     const vuIndex = (__VU - 1) % 15;
     const hrAccount = (data && data.recruiterAccounts && data.recruiterAccounts[vuIndex]) || null;
-    const token = (hrAccount && hrAccount.token) || (data && (data.primaryHrToken || data.primaryCandToken));
+    let token = (hrAccount && hrAccount.token) || (data && data.primaryHrToken);
+
+    if (hrAccount && hrAccount.creds && hrAccount.creds.email) {
+      token = ensureUserAndGetToken(BASE_URL, hrAccount.creds.email, hrAccount.creds.password, hrAccount.creds.displayName, 'RECRUITER') || token;
+    }
 
     if (!token) {
       overallErrorRate.add(1);
@@ -217,24 +240,46 @@ export function recruiterFlow(data) {
       return;
     }
 
-    const urls = (data && data.sharedCvUrls) || [];
-    if (urls.length === 0) {
+    const pool = (data && data.sharedCvPool) || [];
+    if (pool.length === 0) {
+      overallErrorRate.add(1);
       sleep(1.5);
       return;
     }
 
-    const targetUrl = urls[(__VU + __ITER) % urls.length];
+    const targetCv = pool[(__VU + __ITER) % pool.length];
+    const jobs = (data && data.availableJobs) || [];
+    const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : TEST_JOB_ID;
+
     const start = Date.now();
 
-    const dl = downloadFile(targetUrl, token);
+    // 1. HR truy vấn chi tiết CV từ backend (profile-service -> MongoDB)
+    const cvDetailRes = getCvDetail(BASE_URL, token, targetCv.cvId);
+
+    // 2. HR tra cứu danh sách ứng viên theo Job (application-service -> PostgreSQL, kiểm tra table lock/contention với luồng Candidate apply)
+    let appListRes = null;
+    if (targetJobId) {
+      appListRes = getRecruiterJobApplications(BASE_URL, token, targetJobId, 0, 10);
+    }
+
+    // 3. HR tải xuống tệp nhị phân CV
+    let dlRes = null;
+    if (targetCv.fileUrl) {
+      dlRes = downloadFile(targetCv.fileUrl, token);
+    }
+
     const duration = Date.now() - start;
     hrDownloadDuration.add(duration);
 
-    const ok = check(dl.response, {
-      '[HR Flow] Download status 200': (r) => r.status === 200,
-      '[HR Flow] Download duration < 1500ms': () => duration < 1500,
-      '[HR Flow] Non-empty file body': () => dl.sizeBytes > 0,
-    });
+    const ok = check(cvDetailRes.response, {
+      '[HR Flow] Get CV detail 200': (r) => r.status === 200,
+      '[HR Flow] Total inspection duration < 2000ms': () => duration < 2000,
+    }) && (!dlRes || check(dlRes.response, {
+      '[HR Flow] Download file binary status 200': (r) => r.status === 200,
+      '[HR Flow] Non-empty file body': () => dlRes.sizeBytes > 0,
+    })) && (!appListRes || check(appListRes.response, {
+      '[HR Flow] Query job applications status 200': (r) => r.status === 200,
+    }));
 
     if (ok) {
       overallErrorRate.add(0);
