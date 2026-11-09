@@ -116,6 +116,17 @@ k6 run --env BASE_URL=http://<IP-VPS>:3000 scenarios/02-cv-apply/03-target-load-
   3. **Xử lý Mã Trạng Thái Idempotent**: Trong `helpers/application.js`, cấu hình `responseCallback: http.expectedStatuses(201, 409)` cho request `submitApplication()`. Khi đó, cả phản hồi 201 (Created) và 409 (`ALREADY_APPLIED` - đúng cơ chế phòng chống nộp trùng) đều được ghi nhận là HTTP hợp lệ theo thiết kế nghiệp vụ, đảm bảo `http_req_failed = 0.00%`.
   4. **Probe an toàn trong Auth**: Thêm `responseCallback: http.expectedStatuses(200, 401)` vào `getAuthToken()` và `(200, 201, 400, 409)` vào `ensureUserAndGetToken()` để việc probe tài khoản mới không làm ô nhiễm bộ chỉ số của bài test tải.
 
+### 4.3. Khắc Phục Lỗi ReferenceError & Cơ Chế Chống PASS Giả Khi 0 Requests
+- **Hiện tượng**: `ERRO[0000] ReferenceError: AUTH_EMAIL is not defined at setup()` khiến script crash ngay từ đầu, dẫn đến 0 HTTP request nào được gửi, nhưng bảng tổng kết vẫn hiển thị `VERDICT: ✅ PASS — All SLAs met`.
+- **Nguyên nhân**:
+  1. Các kịch bản từ `02` đến `10` dùng biến `AUTH_EMAIL` và `AUTH_PASSWORD` trong `setup()` nhưng câu lệnh import chỉ lấy `{ BASE_URL, TEST_JOB_ID, ... }` từ `config/env.js`.
+  2. Bảng tổng kết `reporter.js` trước đây chỉ so sánh `p95 < 2000` và `errorRate <= 0.01`, khi `totalReqs = 0` thì các giá trị bằng 0 nên vô tình rơi vào nhánh thỏa mãn điều kiện.
+- **Giải pháp hoàn thiện**:
+  1. **Bổ sung import đầy đủ**: Khai báo rõ ràng `import { BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, ... }` trong toàn bộ 10 file scenario.
+  2. **Kiểm tra Fail-Fast**: Tại `setup()`, kiểm tra nếu thiếu biến môi trường hoặc không thể đăng nhập lấy Bearer token thì ném Exception rõ ràng kèm hướng dẫn khắc phục thay vì tiếp tục chạy rỗng.
+  3. **Ngưỡng chống PASS giả**: Bổ sung `http_reqs: ['count>0']` vào cả 10 bộ profile thresholds trong `config/thresholds.js` và trong từng file scenario.
+  4. **Cập nhật `reporter.js`**: Ràng buộc `hasExecutedRequests = totalReqs > 0`, nếu 0 request chạy thì chắc chắn trả về `❌ FAIL — Zero HTTP requests executed (Script exception or setup aborted)`.
+
 ---
 
 ## 5. Kết Luận
