@@ -34,6 +34,9 @@ const applyDuration = new Trend('cv_baseline_apply_duration', true);
 const baselineErrorRate = new Rate('cv_baseline_error_rate');
 const successfulApplications = new Counter('cv_baseline_successful_apps');
 
+// Khởi tạo sẵn tệp CV chuẩn 1MB một lần duy nhất tại Init Context (0ms CPU trong iteration)
+const PRELOADED_CV_1MB = makeSyntheticPdfBytes(1024 * 1024, 'baseline_1mb');
+
 export const options = {
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   stages: [
@@ -92,94 +95,98 @@ export function setup() {
 }
 
 export default function (data) {
-  const vuIndex = (__VU - 1) % 5;
-  const account = (data.accounts && data.accounts[vuIndex]) || null;
-  const token = (account && account.token) || data.primaryToken;
+  try {
+    const vuIndex = (__VU - 1) % 5;
+    const account = (data && data.accounts && data.accounts[vuIndex]) || null;
+    const token = (account && account.token) || (data && data.primaryToken);
 
-  if (!token) {
-    console.error(`[PERF-CV-002 VU ${__VU}] Token is null/undefined! data=`, JSON.stringify(data));
+    if (!token) {
+      console.error(`[PERF-CV-002 VU ${__VU}] Token is null/undefined! data=`, JSON.stringify(data));
+      baselineErrorRate.add(1);
+      sleep(2);
+      return;
+    }
+
+    if (__ITER === 0) {
+      console.log(`[PERF-CV-002 VU ${__VU}] Started execution with valid token.`);
+    }
+
+    // 1. Tải lên tệp CV chuẩn 1MB (tái sử dụng payload 1MB đã nạp sẵn ở Init context)
+    const filename = `baseline_vu${__VU}_iter${__ITER}_${Date.now()}.pdf`;
+
+    let uploadedCvId = null;
+    group('Upload 1MB CV', () => {
+      const startTime = Date.now();
+      const res = uploadCv(BASE_URL, token, PRELOADED_CV_1MB, filename, 'application/pdf');
+      const duration = Date.now() - startTime;
+      uploadDuration.add(duration);
+
+      const ok = check(res.response, {
+        '[PERF-CV-002] Upload status is 201': (r) => r.status === 201,
+        '[PERF-CV-002] Upload p95 < 2000ms': () => duration < 2000,
+        '[PERF-CV-002] Valid cvId returned': () => res.cvId !== null,
+      });
+
+      if (ok) {
+        uploadedCvId = res.cvId;
+        if (__ITER <= 2) {
+          console.log(`[PERF-CV-002 VU ${__VU}] Upload SUCCESS: cvId=${res.cvId}, duration=${duration}ms`);
+        }
+      } else {
+        console.error(`[PERF-CV-002 VU ${__VU}] Upload FAILED: status=${res.response.status}, body=${res.response.body}`);
+        baselineErrorRate.add(1);
+      }
+    });
+
+    if (!uploadedCvId) {
+      sleep(2);
+      return;
+    }
+
+    // 2. Gửi đơn ứng tuyển đính kèm CV
+    const jobList = (data && data.availableJobs) || [];
+    const targetJobId = jobList.length > 0
+      ? jobList[(__ITER + __VU) % jobList.length]
+      : '00000000-0000-0000-0000-000000000001';
+
+    group('Submit Application', () => {
+      const startTime = Date.now();
+      const applyRes = submitApplication(
+        BASE_URL,
+        token,
+        targetJobId,
+        uploadedCvId,
+        `PERF-CV-002 Baseline application VU ${__VU} iter ${__ITER}`
+      );
+      const duration = Date.now() - startTime;
+      applyDuration.add(duration);
+
+      const ok = check(applyRes.response, {
+        '[PERF-CV-002] Apply status 201 or 409 (already applied)': (r) => r.status === 201 || r.status === 409,
+        '[PERF-CV-002] Apply p95 < 2000ms': () => duration < 2000,
+      });
+
+      if (ok) {
+        baselineErrorRate.add(0);
+        if (applyRes.isSuccess) {
+          successfulApplications.add(1);
+        }
+        if (__ITER <= 2) {
+          console.log(`[PERF-CV-002 VU ${__VU}] Apply result: status=${applyRes.status}, isSuccess=${applyRes.isSuccess}`);
+        }
+      } else {
+        console.error(`[PERF-CV-002 VU ${__VU}] Apply FAILED: status=${applyRes.status}, body=${applyRes.response.body}`);
+        baselineErrorRate.add(1);
+      }
+    });
+
+    // Think time 2s theo đặc tả
+    sleep(2);
+  } catch (err) {
+    console.error(`[PERF-CV-002 CRITICAL EXCEPTION] VU ${__VU} iter ${__ITER} crashed:`, err);
     baselineErrorRate.add(1);
     sleep(2);
-    return;
   }
-
-  if (__ITER === 0) {
-    console.log(`[PERF-CV-002 VU ${__VU}] Started execution with valid token.`);
-  }
-
-  // 1. Tải lên tệp CV chuẩn 1MB (string payload tương thích 100% với k6 multipart)
-  const targetSize = 1024 * 1024; // 1MB
-  const filename = `baseline_vu${__VU}_iter${__ITER}_${Date.now()}.pdf`;
-  const fileBytes = makeSyntheticPdfBytes(targetSize, `vu_${__VU}_${__ITER}`);
-
-  let uploadedCvId = null;
-  group('Upload 1MB CV', () => {
-    const startTime = Date.now();
-    const res = uploadCv(BASE_URL, token, fileBytes, filename, 'application/pdf');
-    const duration = Date.now() - startTime;
-    uploadDuration.add(duration);
-
-    const ok = check(res.response, {
-      '[PERF-CV-002] Upload status is 201': (r) => r.status === 201,
-      '[PERF-CV-002] Upload p95 < 2000ms': () => duration < 2000,
-      '[PERF-CV-002] Valid cvId returned': () => res.cvId !== null,
-    });
-
-    if (ok) {
-      uploadedCvId = res.cvId;
-      if (__ITER <= 2) {
-        console.log(`[PERF-CV-002 VU ${__VU}] Upload SUCCESS: cvId=${res.cvId}, duration=${duration}ms`);
-      }
-    } else {
-      console.error(`[PERF-CV-002 VU ${__VU}] Upload FAILED: status=${res.response.status}, body=${res.response.body}`);
-      baselineErrorRate.add(1);
-    }
-  });
-
-  if (!uploadedCvId) {
-    sleep(2);
-    return;
-  }
-
-  // 2. Gửi đơn ứng tuyển đính kèm CV
-  const jobList = data.availableJobs || [];
-  const targetJobId = jobList.length > 0
-    ? jobList[(__ITER + __VU) % jobList.length]
-    : '00000000-0000-0000-0000-000000000001';
-
-  group('Submit Application', () => {
-    const startTime = Date.now();
-    const applyRes = submitApplication(
-      BASE_URL,
-      token,
-      targetJobId,
-      uploadedCvId,
-      `PERF-CV-002 Baseline application VU ${__VU} iter ${__ITER}`
-    );
-    const duration = Date.now() - startTime;
-    applyDuration.add(duration);
-
-    const ok = check(applyRes.response, {
-      '[PERF-CV-002] Apply status 201 or 409 (already applied)': (r) => r.status === 201 || r.status === 409,
-      '[PERF-CV-002] Apply p95 < 2000ms': () => duration < 2000,
-    });
-
-    if (ok) {
-      baselineErrorRate.add(0);
-      if (applyRes.isSuccess) {
-        successfulApplications.add(1);
-      }
-      if (__ITER <= 2) {
-        console.log(`[PERF-CV-002 VU ${__VU}] Apply result: status=${applyRes.status}, isSuccess=${applyRes.isSuccess}`);
-      }
-    } else {
-      console.error(`[PERF-CV-002 VU ${__VU}] Apply FAILED: status=${applyRes.status}, body=${applyRes.response.body}`);
-      baselineErrorRate.add(1);
-    }
-  });
-
-  // Think time 2s theo đặc tả
-  sleep(2);
 }
 
 export function handleSummary(data) {

@@ -40,6 +40,11 @@ const pdf2mbDuration = new Trend('cv_mixed_pdf_2mb_duration', true);
 const docx4mbDuration = new Trend('cv_mixed_docx_4mb_duration', true);
 const overallMixedErrorRate = new Rate('cv_mixed_error_rate');
 
+// Khởi tạo trước các payload hỗn hợp tại Init Context (0ms overhead trong iteration)
+const PRELOADED_PDF_500KB = makeSyntheticPdfBytes(500 * 1024, 'mix_pdf_500kb');
+const PRELOADED_PDF_2MB = makeSyntheticPdfBytes(2 * 1024 * 1024, 'mix_pdf_2mb');
+const PRELOADED_DOCX_4MB = makeSyntheticDocxBytes(4 * 1024 * 1024, 'mix_docx_4mb');
+
 export const options = {
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   stages: [
@@ -56,7 +61,9 @@ export const options = {
     cv_mixed_docx_4mb_duration: ['p(95)<4000'],
     cv_mixed_error_rate: ['rate<0.01'],
     http_req_failed: ['rate<0.01'],
-    http_reqs: ['count>0'],
+    'http_reqs{endpoint:cv_upload}': ['count>10'],
+    'http_reqs{endpoint:application_submit}': ['count>10'],
+    http_reqs: ['count>20'],
   },
 
   tags: {
@@ -86,90 +93,102 @@ export function setup() {
 }
 
 export default function (data) {
-  const token = data.primaryToken;
+  try {
+    const token = data && data.primaryToken;
 
-  if (!token) {
-    overallMixedErrorRate.add(1);
-    sleep(2);
-    return;
-  }
-
-  // Tỷ lệ phân bổ tải:
-  // 60% PDF 500KB (rand < 0.60)
-  // 30% PDF 2MB (0.60 <= rand < 0.90)
-  // 10% DOCX 4MB (rand >= 0.90)
-  const rand = Math.random();
-  let fileBytes;
-  let filename;
-  let contentType;
-  let groupType;
-
-  if (rand < 0.60) {
-    groupType = 'pdf_500kb';
-    filename = `cv_mixed_500kb_vu${__VU}_${__ITER}.pdf`;
-    contentType = 'application/pdf';
-    fileBytes = makeSyntheticPdfBytes(500 * 1024, `mix_500_${__VU}_${__ITER}`);
-  } else if (rand < 0.90) {
-    groupType = 'pdf_2mb';
-    filename = `cv_mixed_2mb_vu${__VU}_${__ITER}.pdf`;
-    contentType = 'application/pdf';
-    fileBytes = makeSyntheticPdfBytes(2 * 1024 * 1024, `mix_2mb_${__VU}_${__ITER}`);
-  } else {
-    groupType = 'docx_4mb';
-    filename = `cv_mixed_4mb_vu${__VU}_${__ITER}.docx`;
-    contentType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-    fileBytes = makeSyntheticDocxBytes(4 * 1024 * 1024, `mix_docx_${__VU}_${__ITER}`);
-  }
-
-  let uploadedCvId = null;
-
-  group(`Upload CV (${groupType})`, () => {
-    const start = Date.now();
-    const res = uploadCv(BASE_URL, token, fileBytes, filename, contentType);
-    const duration = Date.now() - start;
-
-    if (groupType === 'pdf_500kb') pdf500kbDuration.add(duration);
-    else if (groupType === 'pdf_2mb') pdf2mbDuration.add(duration);
-    else docx4mbDuration.add(duration);
-
-    const ok = check(res.response, {
-      '[PERF-CV-005] Upload status 201': (r) => r.status === 201,
-      '[PERF-CV-005] Upload valid cvId': () => res.cvId !== null,
-    });
-
-    if (ok) {
-      uploadedCvId = res.cvId;
-    } else {
+    if (!token) {
       overallMixedErrorRate.add(1);
+      sleep(2);
+      return;
     }
-  });
 
-  if (!uploadedCvId) {
-    sleep(1.5);
-    return;
-  }
+    // Tỷ lệ phân bổ tải (sử dụng payload đã nạp sẵn ở Init Context, 0ms overhead):
+    // 60% PDF 500KB (rand < 0.60)
+    // 30% PDF 2MB (0.60 <= rand < 0.90)
+    // 10% DOCX 4MB (rand >= 0.90)
+    const rand = Math.random();
+    let fileBytes;
+    let filename;
+    let contentType;
+    let groupType;
 
-  // Nộp đơn đồng thời
-  const jobs = data.availableJobs || [];
-  const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
+    if (rand < 0.60) {
+      groupType = 'pdf_500kb';
+      filename = `cv_mixed_500kb_vu${__VU}_${__ITER}_${Date.now()}.pdf`;
+      contentType = 'application/pdf';
+      fileBytes = PRELOADED_PDF_500KB;
+    } else if (rand < 0.90) {
+      groupType = 'pdf_2mb';
+      filename = `cv_mixed_2mb_vu${__VU}_${__ITER}_${Date.now()}.pdf`;
+      contentType = 'application/pdf';
+      fileBytes = PRELOADED_PDF_2MB;
+    } else {
+      groupType = 'docx_4mb';
+      filename = `cv_mixed_4mb_vu${__VU}_${__ITER}_${Date.now()}.docx`;
+      contentType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      fileBytes = PRELOADED_DOCX_4MB;
+    }
 
-  group(`Submit Application (${groupType})`, () => {
-    const applyRes = submitApplication(
-      BASE_URL,
-      token,
-      targetJobId,
-      uploadedCvId,
-      `PERF-CV-005 mixed size ${groupType} application`
-    );
+    let uploadedCvId = null;
 
-    const ok = check(applyRes.response, {
-      '[PERF-CV-005] Apply status 201 or 409': (r) => r.status === 201 || r.status === 409,
+    group(`Upload CV (${groupType})`, () => {
+      const start = Date.now();
+      const res = uploadCv(BASE_URL, token, fileBytes, filename, contentType);
+      const duration = Date.now() - start;
+
+      if (groupType === 'pdf_500kb') pdf500kbDuration.add(duration);
+      else if (groupType === 'pdf_2mb') pdf2mbDuration.add(duration);
+      else docx4mbDuration.add(duration);
+
+      const ok = check(res.response, {
+        '[PERF-CV-005] Upload status 201': (r) => r.status === 201,
+        '[PERF-CV-005] Upload valid cvId': () => res.cvId !== null,
+      });
+
+      if (ok) {
+        uploadedCvId = res.cvId;
+        if (__ITER <= 2) {
+          console.log(`[PERF-CV-005 VU ${__VU}] Upload ${groupType} SUCCESS: cvId=${res.cvId}`);
+        }
+      } else {
+        if (__ITER <= 2) {
+          console.error(`[PERF-CV-005 VU ${__VU}] Upload ${groupType} FAILED: status=${res.response.status}`);
+        }
+        overallMixedErrorRate.add(1);
+      }
     });
 
-    overallMixedErrorRate.add(ok ? 0 : 1);
-  });
+    if (!uploadedCvId) {
+      sleep(1.5);
+      return;
+    }
 
-  sleep(1.5);
+    // Nộp đơn đồng thời
+    const jobs = (data && data.availableJobs) || [];
+    const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
+
+    group(`Submit Application (${groupType})`, () => {
+      const applyRes = submitApplication(
+        BASE_URL,
+        token,
+        targetJobId,
+        uploadedCvId,
+        `PERF-CV-005 mixed size ${groupType} application`
+      );
+
+      const ok = check(applyRes.response, {
+        '[PERF-CV-005] Apply status 201 or 409': (r) => r.status === 201 || r.status === 409,
+      });
+
+      overallMixedErrorRate.add(ok ? 0 : 1);
+    });
+
+    sleep(1.5);
+  } catch (err) {
+    console.error(`[PERF-CV-005 CRITICAL EXCEPTION] VU ${__VU} iter ${__ITER} crashed:`, err);
+    overallMixedErrorRate.add(1);
+    sleep(1.5);
+  }
 }
 
 export function handleSummary(data) {

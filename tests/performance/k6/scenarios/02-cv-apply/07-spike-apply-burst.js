@@ -33,6 +33,9 @@ const spikeApplyDuration = new Trend('cv_spike_apply_duration', true);
 const serverErrorCount = new Counter('cv_spike_http_5xx_errors');
 const rateLimitCount = new Counter('cv_spike_http_429_rate_limits');
 
+// Khởi tạo tệp CV 100KB tại Init Context (0ms overhead trong iteration)
+const PRELOADED_CV_100KB = makeSyntheticPdfBytes(100 * 1024, 'burst_100kb');
+
 export const options = {
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   stages: [
@@ -48,7 +51,9 @@ export const options = {
     // Tuyệt đối không có lỗi sập hệ thống 5xx
     cv_spike_http_5xx_errors: ['count==0'],
     http_req_failed: ['rate<0.02'],
-    http_reqs: ['count>0'],
+    'http_reqs{endpoint:cv_upload}': ['count>10'],
+    'http_reqs{endpoint:application_submit}': ['count>10'],
+    http_reqs: ['count>20'],
   },
 
   tags: {
@@ -78,76 +83,81 @@ export function setup() {
 }
 
 export default function (data) {
-  const token = data.primaryToken;
+  try {
+    const token = data && data.primaryToken;
 
-  if (!token) {
-    sleep(1);
-    return;
-  }
-
-  // Upload CV (tệp nhẹ ~100KB để phục vụ burst 50 VU)
-  const fileBytes = makeSyntheticPdfBytes(100 * 1024, `burst_${__VU}_${__ITER}`);
-  const filename = `spike_vu${__VU}_${Date.now()}.pdf`;
-
-  let uploadedCvId = null;
-
-  group('Spike: Upload CV', () => {
-    const start = Date.now();
-    const res = uploadCv(BASE_URL, token, fileBytes, filename, 'application/pdf');
-    spikeUploadDuration.add(Date.now() - start);
-
-    if (res.response.status >= 500) {
-      serverErrorCount.add(1);
-    }
-    if (res.response.status === 429) {
-      rateLimitCount.add(1);
+    if (!token) {
+      sleep(1);
+      return;
     }
 
-    const ok = check(res.response, {
-      '[PERF-CV-007] Upload not 5xx': (r) => r.status < 500,
-      '[PERF-CV-007] Upload 201 or 429 (rate limit)': (r) => r.status === 201 || r.status === 429,
+    // Upload CV (tệp nhẹ ~100KB đã nạp sẵn tại Init Context, 0ms overhead)
+    const filename = `spike_vu${__VU}_${__ITER}_${Date.now()}.pdf`;
+
+    let uploadedCvId = null;
+
+    group('Spike: Upload CV', () => {
+      const start = Date.now();
+      const res = uploadCv(BASE_URL, token, PRELOADED_CV_100KB, filename, 'application/pdf');
+      spikeUploadDuration.add(Date.now() - start);
+
+      if (res.response.status >= 500) {
+        serverErrorCount.add(1);
+      }
+      if (res.response.status === 429) {
+        rateLimitCount.add(1);
+      }
+
+      const ok = check(res.response, {
+        '[PERF-CV-007] Upload not 5xx': (r) => r.status < 500,
+        '[PERF-CV-007] Upload 201 or 429 (rate limit)': (r) => r.status === 201 || r.status === 429,
+      });
+
+      if (ok && res.cvId) {
+        uploadedCvId = res.cvId;
+      }
     });
 
-    if (ok && res.cvId) {
-      uploadedCvId = res.cvId;
-    }
-  });
-
-  if (!uploadedCvId) {
-    sleep(1);
-    return;
-  }
-
-  // Submit application under burst traffic
-  const jobs = data.availableJobs || [];
-  const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
-
-  group('Spike: Submit Application', () => {
-    const start = Date.now();
-    const applyRes = submitApplication(
-      BASE_URL,
-      token,
-      targetJobId,
-      uploadedCvId,
-      `PERF-CV-007 Burst apply VU ${__VU}`
-    );
-    spikeApplyDuration.add(Date.now() - start);
-
-    if (applyRes.status >= 500) {
-      serverErrorCount.add(1);
-    }
-    if (applyRes.status === 429) {
-      rateLimitCount.add(1);
+    if (!uploadedCvId) {
+      sleep(1);
+      return;
     }
 
-    check(applyRes.response, {
-      '[PERF-CV-007] Apply not 5xx': (r) => r.status < 500,
-      '[PERF-CV-007] Apply handled cleanly (201/409/429)': (r) =>
-        r.status === 201 || r.status === 409 || r.status === 429,
+    // Submit application under burst traffic
+    const jobs = (data && data.availableJobs) || [];
+    const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
+
+    group('Spike: Submit Application', () => {
+      const start = Date.now();
+      const applyRes = submitApplication(
+        BASE_URL,
+        token,
+        targetJobId,
+        uploadedCvId,
+        `PERF-CV-007 Burst apply VU ${__VU}`
+      );
+      spikeApplyDuration.add(Date.now() - start);
+
+      if (applyRes.status >= 500) {
+        serverErrorCount.add(1);
+      }
+      if (applyRes.status === 429) {
+        rateLimitCount.add(1);
+      }
+
+      check(applyRes.response, {
+        '[PERF-CV-007] Apply not 5xx': (r) => r.status < 500,
+        '[PERF-CV-007] Apply handled cleanly (201/409/429)': (r) =>
+          r.status === 201 || r.status === 409 || r.status === 429,
+      });
     });
-  });
 
-  sleep(1);
+    sleep(1);
+  } catch (err) {
+    console.error(`[PERF-CV-007 CRITICAL EXCEPTION] VU ${__VU} iter ${__ITER} crashed:`, err);
+    serverErrorCount.add(1);
+    sleep(1);
+  }
 }
 
 export function handleSummary(data) {

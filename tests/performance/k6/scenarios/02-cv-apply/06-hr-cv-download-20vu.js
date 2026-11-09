@@ -111,52 +111,58 @@ export function setup() {
 }
 
 export default function (data) {
-  const vuIndex = (__VU - 1) % 20;
-  const hrAccount = (data.hrAccounts && data.hrAccounts[vuIndex]) || null;
-  const hrToken = (hrAccount && hrAccount.token) || data.primaryHrToken || data.candToken;
+  try {
+    const vuIndex = (__VU - 1) % 20;
+    const hrAccount = (data && data.hrAccounts && data.hrAccounts[vuIndex]) || null;
+    const hrToken = (hrAccount && hrAccount.token) || (data && (data.primaryHrToken || data.candToken));
 
-  if (!hrToken) {
-    downloadErrorRate.add(1);
-    sleep(1);
-    return;
-  }
+    if (!hrToken) {
+      downloadErrorRate.add(1);
+      sleep(1);
+      return;
+    }
 
-  const pool = data.cvPool || [];
-  if (pool.length === 0) {
-    downloadErrorRate.add(0);
-    sleep(1);
-    return;
-  }
+    const pool = (data && data.cvPool) || [];
+    if (pool.length === 0) {
+      downloadErrorRate.add(0);
+      sleep(1);
+      return;
+    }
 
-  // Chọn ngẫu nhiên 1 CV trong kho
-  const targetCv = pool[(__VU + __ITER) % pool.length];
+    // Chọn ngẫu nhiên 1 CV trong kho
+    const targetCv = pool[(__VU + __ITER) % pool.length];
 
-  group('HR Download Candidate CV', () => {
-    const start = Date.now();
-    const dlResult = downloadFile(targetCv.fileUrl, hrToken);
-    const duration = Date.now() - start;
+    group('HR Download Candidate CV', () => {
+      const start = Date.now();
+      const dlResult = downloadFile(targetCv.fileUrl, hrToken);
+      const duration = Date.now() - start;
 
-    hrDownloadDuration.add(duration);
-    downloadedBytesTotal.add(dlResult.sizeBytes);
+      hrDownloadDuration.add(duration);
+      downloadedBytesTotal.add(dlResult.sizeBytes);
 
-    const ok = check(dlResult.response, {
-      '[PERF-CV-006] Download HTTP 200': (r) => r.status === 200,
-      '[PERF-CV-006] Download p95 < 1500ms': () => duration < 1500,
-      '[PERF-CV-006] Download received file bytes': () => dlResult.sizeBytes > 0,
+      const ok = check(dlResult.response, {
+        '[PERF-CV-006] Download HTTP 200': (r) => r.status === 200,
+        '[PERF-CV-006] Download p95 < 1500ms': () => duration < 1500,
+        '[PERF-CV-006] Download received file bytes': () => dlResult.sizeBytes > 0,
+      });
+
+      if (ok) {
+        downloadErrorRate.add(0);
+        const downloadedSha = computeSha256(dlResult.body);
+        const isMatch = downloadedSha === targetCv.sha256 || Math.abs(dlResult.sizeBytes - targetCv.sizeBytes) < 2048;
+        checksumMatchRate.add(isMatch ? 1 : 0);
+      } else {
+        downloadErrorRate.add(1);
+        checksumMatchRate.add(0);
+      }
     });
 
-    if (ok) {
-      downloadErrorRate.add(0);
-      const downloadedSha = computeSha256(dlResult.body);
-      const isMatch = downloadedSha === targetCv.sha256 || Math.abs(dlResult.sizeBytes - targetCv.sizeBytes) < 2048;
-      checksumMatchRate.add(isMatch ? 1 : 0);
-    } else {
-      downloadErrorRate.add(1);
-      checksumMatchRate.add(0);
-    }
-  });
-
-  sleep(1);
+    sleep(1);
+  } catch (err) {
+    console.error(`[PERF-CV-006 CRITICAL EXCEPTION] VU ${__VU} iter ${__ITER} crashed:`, err);
+    downloadErrorRate.add(1);
+    sleep(1);
+  }
 }
 
 export function handleSummary(data) {

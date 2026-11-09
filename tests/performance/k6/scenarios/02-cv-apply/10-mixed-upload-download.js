@@ -44,6 +44,9 @@ const overallErrorRate = new Rate('cv_mixed_concurrent_error_rate');
 const candidateSuccessCount = new Counter('cv_mixed_candidate_apps_total');
 const hrDownloadSuccessCount = new Counter('cv_mixed_hr_downloads_total');
 
+// Khởi tạo trước tệp CV 1MB tại Init Context (0ms overhead trong iteration)
+const PRELOADED_CV_1MB = makeSyntheticPdfBytes(1024 * 1024, 'mixed_cand_1mb');
+
 export const options = {
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   scenarios: {
@@ -69,7 +72,9 @@ export const options = {
     cv_mixed_hr_download_duration: ['p(95)<1500'],
     cv_mixed_concurrent_error_rate: ['rate<0.02'],
     http_req_failed: ['rate<0.02'],
-    http_reqs: ['count>0'],
+    'http_reqs{endpoint:cv_upload}': ['count>10'],
+    'http_reqs{endpoint:application_submit}': ['count>10'],
+    http_reqs: ['count>20'],
   },
 
   tags: {
@@ -139,100 +144,111 @@ export function setup() {
  * Luồng thực thi của 15 VU Ứng viên (Candidate)
  */
 export function candidateFlow(data) {
-  const vuIndex = (__VU - 1) % 15;
-  const candAccount = (data.candidateAccounts && data.candidateAccounts[vuIndex]) || null;
-  const token = (candAccount && candAccount.token) || data.primaryCandToken;
+  try {
+    const vuIndex = (__VU - 1) % 15;
+    const candAccount = (data && data.candidateAccounts && data.candidateAccounts[vuIndex]) || null;
+    const token = (candAccount && candAccount.token) || (data && data.primaryCandToken);
 
-  if (!token) {
+    if (!token) {
+      overallErrorRate.add(1);
+      sleep(2);
+      return;
+    }
+
+    const start = Date.now();
+
+    // 1. Upload CV 1MB (nạp sẵn tại Init Context, 0ms overhead)
+    const filename = `cand_vu${__VU}_iter${__ITER}_${Date.now()}.pdf`;
+    const uploadRes = uploadCv(BASE_URL, token, PRELOADED_CV_1MB, filename, 'application/pdf');
+
+    if (!uploadRes.cvId) {
+      overallErrorRate.add(1);
+      sleep(2);
+      return;
+    }
+
+    // 2. Submit Application
+    const jobs = (data && data.availableJobs) || [];
+    const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
+
+    const applyRes = submitApplication(
+      BASE_URL,
+      token,
+      targetJobId,
+      uploadRes.cvId,
+      `Mixed flow candidate VU ${__VU} iter ${__ITER}`
+    );
+
+    const duration = Date.now() - start;
+    uploadApplyDuration.add(duration);
+
+    const ok = check(applyRes.response, {
+      '[Candidate Flow] Upload & Apply responded cleanly (201/409)': (r) => r.status === 201 || r.status === 409,
+      '[Candidate Flow] Duration < 2500ms': () => duration < 2500,
+    });
+
+    if (ok) {
+      overallErrorRate.add(0);
+      candidateSuccessCount.add(1);
+    } else {
+      overallErrorRate.add(1);
+    }
+
+    sleep(1.5);
+  } catch (err) {
+    console.error(`[Candidate Flow CRITICAL EXCEPTION] VU ${__VU} iter ${__ITER} crashed:`, err);
     overallErrorRate.add(1);
-    sleep(2);
-    return;
+    sleep(1.5);
   }
-
-  const start = Date.now();
-
-  // 1. Upload CV 1MB
-  const fileBytes = makeSyntheticPdfBytes(1024 * 1024, `cand_${__VU}_${__ITER}`);
-  const filename = `cand_vu${__VU}_iter${__ITER}.pdf`;
-  const uploadRes = uploadCv(BASE_URL, token, fileBytes, filename, 'application/pdf');
-
-  if (!uploadRes.cvId) {
-    overallErrorRate.add(1);
-    sleep(2);
-    return;
-  }
-
-  // 2. Submit Application
-  const jobs = data.availableJobs || [];
-  const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
-
-  const applyRes = submitApplication(
-    BASE_URL,
-    token,
-    targetJobId,
-    uploadRes.cvId,
-    `Mixed flow candidate VU ${__VU} iter ${__ITER}`
-  );
-
-  const duration = Date.now() - start;
-  uploadApplyDuration.add(duration);
-
-  const ok = check(applyRes.response, {
-    '[Candidate Flow] Upload & Apply responded cleanly (201/409)': (r) => r.status === 201 || r.status === 409,
-    '[Candidate Flow] Duration < 2500ms': () => duration < 2500,
-  });
-
-  if (ok) {
-    overallErrorRate.add(0);
-    candidateSuccessCount.add(1);
-  } else {
-    overallErrorRate.add(1);
-  }
-
-  sleep(1.5);
 }
 
 /**
  * Luồng thực thi của 15 VU Nhà tuyển dụng (Recruiter / HR)
  */
 export function recruiterFlow(data) {
-  const vuIndex = (__VU - 1) % 15;
-  const hrAccount = (data.recruiterAccounts && data.recruiterAccounts[vuIndex]) || null;
-  const token = (hrAccount && hrAccount.token) || data.primaryHrToken || data.primaryCandToken;
+  try {
+    const vuIndex = (__VU - 1) % 15;
+    const hrAccount = (data && data.recruiterAccounts && data.recruiterAccounts[vuIndex]) || null;
+    const token = (hrAccount && hrAccount.token) || (data && (data.primaryHrToken || data.primaryCandToken));
 
-  if (!token) {
+    if (!token) {
+      overallErrorRate.add(1);
+      sleep(1.5);
+      return;
+    }
+
+    const urls = (data && data.sharedCvUrls) || [];
+    if (urls.length === 0) {
+      sleep(1.5);
+      return;
+    }
+
+    const targetUrl = urls[(__VU + __ITER) % urls.length];
+    const start = Date.now();
+
+    const dl = downloadFile(targetUrl, token);
+    const duration = Date.now() - start;
+    hrDownloadDuration.add(duration);
+
+    const ok = check(dl.response, {
+      '[HR Flow] Download status 200': (r) => r.status === 200,
+      '[HR Flow] Download duration < 1500ms': () => duration < 1500,
+      '[HR Flow] Non-empty file body': () => dl.sizeBytes > 0,
+    });
+
+    if (ok) {
+      overallErrorRate.add(0);
+      hrDownloadSuccessCount.add(1);
+    } else {
+      overallErrorRate.add(1);
+    }
+
+    sleep(1.5);
+  } catch (err) {
+    console.error(`[HR Flow CRITICAL EXCEPTION] VU ${__VU} iter ${__ITER} crashed:`, err);
     overallErrorRate.add(1);
     sleep(1.5);
-    return;
   }
-
-  const urls = data.sharedCvUrls || [];
-  if (urls.length === 0) {
-    sleep(1.5);
-    return;
-  }
-
-  const targetUrl = urls[(__VU + __ITER) % urls.length];
-  const start = Date.now();
-
-  const dl = downloadFile(targetUrl, token);
-  const duration = Date.now() - start;
-  hrDownloadDuration.add(duration);
-
-  const ok = check(dl.response, {
-    '[HR Flow] Download status 200': (r) => r.status === 200,
-    '[HR Flow] Download duration < 1500ms': () => duration < 1500,
-    '[HR Flow] Non-empty file body': () => dl.sizeBytes > 0,
-  });
-
-  if (ok) {
-    overallErrorRate.add(0);
-    hrDownloadSuccessCount.add(1);
-  } else {
-    overallErrorRate.add(1);
-  }
-
-  sleep(1.5);
 }
 
 export function handleSummary(data) {

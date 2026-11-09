@@ -34,6 +34,10 @@ const targetLoadErrorRate = new Rate('cv_target_error_rate');
 const submittedApplicationsCount = new Counter('cv_target_submitted_applications_total');
 const successfulCreationsCount = new Counter('cv_target_created_applications_total');
 
+// Khởi tạo sẵn tệp CV chuẩn 1MB và 2MB tại Init Context (0ms overhead trong iteration)
+const PRELOADED_CV_1MB = makeSyntheticPdfBytes(1024 * 1024, 'target_1mb');
+const PRELOADED_CV_2MB = makeSyntheticPdfBytes(2 * 1024 * 1024, 'target_2mb');
+
 export const options = {
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   stages: [
@@ -47,7 +51,9 @@ export const options = {
     cv_target_apply_cycle_duration: ['p(95)<2500'],
     cv_target_error_rate: ['rate<0.02'],
     http_req_failed: ['rate<0.02'],
-    http_reqs: ['count>0'],
+    'http_reqs{endpoint:cv_upload}': ['count>10'],
+    'http_reqs{endpoint:application_submit}': ['count>10'],
+    http_reqs: ['count>20'],
   },
 
   tags: {
@@ -88,75 +94,88 @@ export function setup() {
 }
 
 export default function (data) {
-  const vuIndex = (__VU - 1) % 20;
-  const account = (data.accounts && data.accounts[vuIndex]) || null;
-  const token = (account && account.token) || data.primaryToken;
+  try {
+    const vuIndex = (__VU - 1) % 20;
+    const account = (data && data.accounts && data.accounts[vuIndex]) || null;
+    const token = (account && account.token) || (data && data.primaryToken);
 
-  if (!token) {
-    targetLoadErrorRate.add(1);
-    sleep(2);
-    return;
-  }
+    if (!token) {
+      targetLoadErrorRate.add(1);
+      sleep(2);
+      return;
+    }
 
-  // Luân phiên kích thước CV giữa 1MB và 2MB
-  const targetBytes = (__ITER % 2 === 0) ? (1024 * 1024) : (2 * 1024 * 1024);
-  const filename = `target_vu${__VU}_${targetBytes === 1048576 ? '1mb' : '2mb'}_${__ITER}.pdf`;
-  const fileBytes = makeSyntheticPdfBytes(targetBytes, `target_${__VU}_${__ITER}`);
+    // Luân phiên kích thước CV giữa 1MB và 2MB từ dữ liệu đã nạp sẵn tại Init Context (0ms overhead)
+    const is1Mb = (__ITER % 2 === 0);
+    const fileBytes = is1Mb ? PRELOADED_CV_1MB : PRELOADED_CV_2MB;
+    const filename = `target_vu${__VU}_${is1Mb ? '1mb' : '2mb'}_${__ITER}_${Date.now()}.pdf`;
 
-  const cycleStart = Date.now();
+    const cycleStart = Date.now();
 
-  // 1. Upload CV
-  const uploadRes = uploadCv(BASE_URL, token, fileBytes, filename, 'application/pdf');
-  const uploadSuccess = check(uploadRes.response, {
-    '[PERF-CV-003] Upload succeeded': (r) => r.status === 201,
-  });
+    // 1. Upload CV
+    let uploadedCvId = null;
+    const uploadRes = uploadCv(BASE_URL, token, fileBytes, filename, 'application/pdf');
+    const uploadSuccess = check(uploadRes.response, {
+      '[PERF-CV-003] Upload succeeded': (r) => r.status === 201,
+      '[PERF-CV-003] Valid cvId returned': () => uploadRes.cvId !== null,
+    });
 
-  if (!uploadSuccess || !uploadRes.cvId) {
+    if (!uploadSuccess || !uploadRes.cvId) {
+      if (__ITER <= 2) {
+        console.error(`[PERF-CV-003 VU ${__VU}] Upload FAILED: status=${uploadRes.response.status}`);
+      }
+      targetLoadErrorRate.add(1);
+      sleep(2);
+      return;
+    }
+
+    uploadedCvId = uploadRes.cvId;
     if (__ITER <= 2) {
-      console.error(`[PERF-CV-003 VU ${__VU}] Upload FAILED: status=${uploadRes.response.status}`);
+      console.log(`[PERF-CV-003 VU ${__VU}] Upload SUCCESS: cvId=${uploadedCvId}`);
     }
-    targetLoadErrorRate.add(1);
-    sleep(2);
-    return;
-  }
 
-  if (__ITER <= 2) {
-    console.log(`[PERF-CV-003 VU ${__VU}] Upload SUCCESS: cvId=${uploadRes.cvId}`);
-  }
+    // 2. Submit application
+    const jobs = (data && data.availableJobs) || [];
+    const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
 
-  // 2. Submit application
-  const jobs = data.availableJobs || [];
-  const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
+    submittedApplicationsCount.add(1);
 
-  submittedApplicationsCount.add(1);
+    const applyRes = submitApplication(
+      BASE_URL,
+      token,
+      targetJobId,
+      uploadedCvId,
+      `Target load application VU ${__VU} iter ${__ITER}`
+    );
 
-  const applyRes = submitApplication(
-    BASE_URL,
-    token,
-    targetJobId,
-    uploadRes.cvId,
-    `Target load application VU ${__VU} iter ${__ITER}`
-  );
+    const duration = Date.now() - cycleStart;
+    applyCycleDuration.add(duration);
 
-  const duration = Date.now() - cycleStart;
-  applyCycleDuration.add(duration);
+    const applyOk = check(applyRes.response, {
+      '[PERF-CV-003] Apply responded 201 or 409': (r) => r.status === 201 || r.status === 409,
+      '[PERF-CV-003] Apply cycle duration < 2500ms': () => duration < 2500,
+    });
 
-  const applyOk = check(applyRes.response, {
-    '[PERF-CV-003] Apply responded 201 or 409': (r) => r.status === 201 || r.status === 409,
-    '[PERF-CV-003] Apply cycle duration < 2500ms': () => duration < 2500,
-  });
-
-  if (applyOk) {
-    targetLoadErrorRate.add(0);
-    if (applyRes.isSuccess) {
-      successfulCreationsCount.add(1);
+    if (applyOk) {
+      targetLoadErrorRate.add(0);
+      if (applyRes.isSuccess) {
+        successfulCreationsCount.add(1);
+      }
+      if (__ITER <= 2) {
+        console.log(`[PERF-CV-003 VU ${__VU}] Apply result: status=${applyRes.status}, isSuccess=${applyRes.isSuccess}`);
+      }
+    } else {
+      console.error(`[PERF-CV-003 VU ${__VU}] Apply FAILED: status=${applyRes.status}, body=${applyRes.response.body}`);
+      targetLoadErrorRate.add(1);
     }
-  } else {
-    targetLoadErrorRate.add(1);
-  }
 
-  // Pacing / think time
-  sleep(1.5);
+    // Pacing / think time
+    sleep(1.5);
+  } catch (err) {
+    console.error(`[PERF-CV-003 CRITICAL EXCEPTION] VU ${__VU} iter ${__ITER} crashed:`, err);
+    targetLoadErrorRate.add(1);
+    sleep(1.5);
+  }
 }
 
 export function handleSummary(data) {

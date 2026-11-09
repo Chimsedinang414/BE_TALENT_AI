@@ -31,6 +31,9 @@ const soakDuration = new Trend('cv_soak_apply_cycle_duration', true);
 const soakErrorRate = new Rate('cv_soak_error_rate');
 const soakCompletedCycles = new Counter('cv_soak_completed_cycles_total');
 
+// Khởi tạo tệp CV 500KB tại Init Context (0ms overhead trong iteration suốt 30m)
+const PRELOADED_CV_500KB = makeSyntheticPdfBytes(500 * 1024, 'soak_500kb');
+
 const TEST_DURATION = __ENV.SOAK_DURATION || '30m';
 
 export const options = {
@@ -43,7 +46,9 @@ export const options = {
     cv_soak_apply_cycle_duration: ['p(95)<2500'],
     cv_soak_error_rate: ['rate<0.01'],
     http_req_failed: ['rate<0.01'],
-    http_reqs: ['count>0'],
+    'http_reqs{endpoint:cv_upload}': ['count>10'],
+    'http_reqs{endpoint:application_submit}': ['count>10'],
+    http_reqs: ['count>20'],
   },
 
   tags: {
@@ -73,76 +78,81 @@ export function setup() {
 }
 
 export default function (data) {
-  const token = data.primaryToken;
+  try {
+    const token = data && data.primaryToken;
 
-  if (!token) {
-    soakErrorRate.add(1);
-    sleep(3);
-    return;
-  }
-
-  const cycleStart = Date.now();
-
-  // 1. Upload CV 500KB
-  const fileBytes = makeSyntheticPdfBytes(500 * 1024, `soak_${__VU}_${__ITER}`);
-  const filename = `soak_vu${__VU}_iter${__ITER}.pdf`;
-
-  let uploadedCvId = null;
-  let fileUrl = null;
-
-  group('Soak: Upload CV (500KB)', () => {
-    const res = uploadCv(BASE_URL, token, fileBytes, filename, 'application/pdf');
-    if (res.cvId) {
-      uploadedCvId = res.cvId;
-      fileUrl = res.fileUrl;
-    }
-  });
-
-  if (!uploadedCvId) {
-    soakErrorRate.add(1);
-    sleep(3);
-    return;
-  }
-
-  // 2. Submit application
-  const jobs = data.availableJobs || [];
-  const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
-
-  group('Soak: Submit Application', () => {
-    const applyRes = submitApplication(
-      BASE_URL,
-      token,
-      targetJobId,
-      uploadedCvId,
-      `Soak test application VU ${__VU} iter ${__ITER}`
-    );
-
-    const ok = check(applyRes.response, {
-      '[PERF-CV-008] Apply status 201 or 409': (r) => r.status === 201 || r.status === 409,
-    });
-
-    if (ok) {
-      soakErrorRate.add(0);
-      soakCompletedCycles.add(1);
-    } else {
+    if (!token) {
       soakErrorRate.add(1);
+      sleep(3);
+      return;
     }
-  });
 
-  // 3. Định kỳ tải xuống CV đã lưu để kiểm tra bộ lưu trữ & cache
-  if (fileUrl && __ITER % 3 === 0) {
-    group('Soak: Download Saved CV', () => {
-      const dl = downloadFile(fileUrl, token);
-      check(dl.response, {
-        '[PERF-CV-008] Download status 200': (r) => r.status === 200,
-      });
+    const cycleStart = Date.now();
+
+    // 1. Upload CV 500KB (dùng payload đã nạp sẵn tại Init Context, 0ms overhead)
+    const filename = `soak_vu${__VU}_iter${__ITER}_${Date.now()}.pdf`;
+
+    let uploadedCvId = null;
+    let fileUrl = null;
+
+    group('Soak: Upload CV (500KB)', () => {
+      const res = uploadCv(BASE_URL, token, PRELOADED_CV_500KB, filename, 'application/pdf');
+      if (res.cvId) {
+        uploadedCvId = res.cvId;
+        fileUrl = res.fileUrl;
+      }
     });
+
+    if (!uploadedCvId) {
+      soakErrorRate.add(1);
+      sleep(3);
+      return;
+    }
+
+    // 2. Submit application
+    const jobs = (data && data.availableJobs) || [];
+    const targetJobId = jobs.length > 0 ? jobs[(__ITER + __VU) % jobs.length] : '00000000-0000-0000-0000-000000000001';
+
+    group('Soak: Submit Application', () => {
+      const applyRes = submitApplication(
+        BASE_URL,
+        token,
+        targetJobId,
+        uploadedCvId,
+        `Soak test application VU ${__VU} iter ${__ITER}`
+      );
+
+      const ok = check(applyRes.response, {
+        '[PERF-CV-008] Apply status 201 or 409': (r) => r.status === 201 || r.status === 409,
+      });
+
+      if (ok) {
+        soakErrorRate.add(0);
+        soakCompletedCycles.add(1);
+      } else {
+        soakErrorRate.add(1);
+      }
+    });
+
+    // 3. Định kỳ tải xuống CV đã lưu để kiểm tra bộ lưu trữ & cache
+    if (fileUrl && __ITER % 3 === 0) {
+      group('Soak: Download Saved CV', () => {
+        const dl = downloadFile(fileUrl, token);
+        check(dl.response, {
+          '[PERF-CV-008] Download status 200': (r) => r.status === 200,
+        });
+      });
+    }
+
+    soakDuration.add(Date.now() - cycleStart);
+
+    // Think time 3s giữa các vòng lặp soak
+    sleep(3);
+  } catch (err) {
+    console.error(`[PERF-CV-008 CRITICAL EXCEPTION] VU ${__VU} iter ${__ITER} crashed:`, err);
+    soakErrorRate.add(1);
+    sleep(3);
   }
-
-  soakDuration.add(Date.now() - cycleStart);
-
-  // Think time 3s giữa các vòng lặp soak
-  sleep(3);
 }
 
 export function handleSummary(data) {

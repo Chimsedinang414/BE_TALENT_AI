@@ -89,6 +89,8 @@ export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', con
 
 /**
  * Creates a synthetic PDF byte string of specified size.
+ * Tối ưu hóa hiệu năng cao bằng String.repeat() và slice() — O(N) tức thì,
+ * triệt tiêu hoàn toàn nghẽn CPU do lặp nối chuỗi bình phương O(N^2).
  *
  * @param {number} targetBytes - Approximate file size in bytes
  * @param {string|number} seed - Unique seed for VU/iteration
@@ -96,68 +98,41 @@ export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', con
  */
 export function makeSyntheticPdfBytes(targetBytes = 1024, seed = 0) {
   const header = `%PDF-1.4\n%TalentAI-PerfTest\n% seed=${seed} size=${targetBytes}\n`;
+  const trailer = '\n%%EOF\n';
   const fillUnit =
     'BT /F1 12 Tf 72 720 Td (TalentAI Performance Test CV - Candidate Name: John Doe ' +
     '- Skills: Java Spring Boot React PostgreSQL Docker Kubernetes - Experience: 5 years) Tj ET\n';
-
-  let body = '';
-  while (header.length + body.length < targetBytes - 20) {
-    body += fillUnit;
-  }
-
-  const trailer = '\n%%EOF\n';
+  const bodyLen = Math.max(0, targetBytes - header.length - trailer.length);
+  const body = fillUnit.repeat(Math.ceil(bodyLen / fillUnit.length)).slice(0, bodyLen);
   return header + body + trailer;
 }
 
 /**
- * Creates a large synthetic PDF byte buffer (Uint8Array) of approximately the specified size.
+ * Creates a large synthetic PDF byte string of approximately the specified size.
+ * Tối ưu hóa bằng String.repeat() O(N) và trả về string tương thích 100% với k6 http.file.
  *
  * @param {number} targetBytes - Approximate target size in bytes (e.g. 4.8MB = 4800 * 1024)
  * @param {string|number} seed - Seed for unique content
- * @returns {Uint8Array}
+ * @returns {string}
  */
 export function makeLargeSyntheticBytes(targetBytes, seed = 0) {
-  const headerStr = `%PDF-1.4\n% TalentAI perf-test large seed=${seed}\n`;
-  const chunkTemplate =
-    'BT /F1 10 Tf 72 700 Td (Work Experience: Senior Software Engineer at Tech Corp) Tj ET\n' +
-    'The quick brown fox jumps over the lazy dog. '.repeat(30) +
-    'Java Spring Boot Microservices REST API PostgreSQL Redis Kafka Docker Kubernetes. '.repeat(20) +
-    '\n';
-
-  const bytes = new Uint8Array(targetBytes);
-  for (let i = 0; i < headerStr.length && i < targetBytes; i++) {
-    bytes[i] = headerStr.charCodeAt(i) & 0xff;
-  }
-
-  const chunkLen = chunkTemplate.length;
-  for (let i = headerStr.length; i < targetBytes; i++) {
-    bytes[i] = chunkTemplate.charCodeAt((i - headerStr.length) % chunkLen) & 0xff;
-  }
-
-  return bytes;
+  return makeSyntheticPdfBytes(targetBytes, seed);
 }
 
 /**
- * Creates a synthetic DOCX byte buffer (Uint8Array) of specified size.
+ * Creates a synthetic DOCX string of specified size.
  * Mimics OpenXML / ZIP binary signature (PK\x03\x04).
+ * Tối ưu hóa bằng String.repeat() O(N).
  *
  * @param {number} targetBytes - File size in bytes (e.g. 4MB = 4 * 1024 * 1024)
  * @param {string|number} seed - Seed for unique content
- * @returns {Uint8Array}
+ * @returns {string}
  */
 export function makeSyntheticDocxBytes(targetBytes, seed = 0) {
   const zipHeader = `PK\x03\x04\x14\x00\x06\x00\x08\x00\x00\x00!\x00[Content_Types].xml\n<!-- TalentAI DOCX seed=${seed} size=${targetBytes} -->\n`;
-  const chunk = 'TalentAI synthetic DOCX CV candidate profile experience skills education. '.repeat(40) + '\n';
-
-  const bytes = new Uint8Array(targetBytes);
-  for (let i = 0; i < zipHeader.length && i < targetBytes; i++) {
-    bytes[i] = zipHeader.charCodeAt(i) & 0xff;
-  }
-
-  const chunkLen = chunk.length;
-  for (let i = zipHeader.length; i < targetBytes; i++) {
-    bytes[i] = chunk.charCodeAt((i - zipHeader.length) % chunkLen) & 0xff;
-  }
-
-  return bytes;
+  const trailer = '\n<!-- End DOCX -->\n';
+  const chunk = 'TalentAI synthetic DOCX CV candidate profile experience skills education. '.repeat(20) + '\n';
+  const bodyLen = Math.max(0, targetBytes - zipHeader.length - trailer.length);
+  const body = chunk.repeat(Math.ceil(bodyLen / chunk.length)).slice(0, bodyLen);
+  return zipHeader + body + trailer;
 }
