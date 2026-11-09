@@ -23,8 +23,25 @@ import { check } from 'k6';
 export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', contentType = 'application/pdf') {
   const url = `${baseUrl}/api/v1/cvs`;
 
+  // Chuẩn hóa dữ liệu tệp cho k6 http.file:
+  // Nếu là Uint8Array, lấy underlying ArrayBuffer. Nếu là string hoặc ArrayBuffer thì giữ nguyên.
+  let filePayload = fileBytes;
+  if (typeof fileBytes !== 'string') {
+    if (fileBytes && fileBytes.buffer instanceof ArrayBuffer) {
+      filePayload = fileBytes.buffer;
+    }
+  }
+
+  let fileObj;
+  try {
+    fileObj = http.file(filePayload, filename, contentType);
+  } catch (err) {
+    console.error(`[uploadCv] Error constructing http.file: ${err}`);
+    return { cvId: null, fileUrl: null, response: { status: 0, body: String(err) } };
+  }
+
   const formData = {
-    file: http.file(fileBytes, filename, contentType),
+    file: fileObj,
   };
 
   const params = {
@@ -37,7 +54,13 @@ export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', con
     timeout: '45s',
   };
 
-  const response = http.post(url, formData, params);
+  let response;
+  try {
+    response = http.post(url, formData, params);
+  } catch (err) {
+    console.error(`[uploadCv] Error posting CV to ${url}: ${err}`);
+    return { cvId: null, fileUrl: null, response: { status: 0, body: String(err) } };
+  }
 
   const uploadOk = check(response, {
     'CV upload: status is 201 Created': (r) => r.status === 201,

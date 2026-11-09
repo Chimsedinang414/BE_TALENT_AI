@@ -104,15 +104,19 @@ export function logTestSummary(data, opts = {}) {
   const totalReqs = getMetric(data, 'http_reqs', 'count');
 
   // ── SLA Verdict ────────────────────────────────────────────────────────────
-  const hasExecutedRequests = typeof totalReqs === 'number' && totalReqs > 0;
+  const minRequiredReqs = (opts && opts.minReqs) || (scenarioName.toLowerCase().includes('smoke') ? 2 : 10);
+  const hasExecutedRequests = typeof totalReqs === 'number' && totalReqs >= minRequiredReqs;
   const slaP95Pass    = hasExecutedRequests && p95   !== undefined && p95   < slaP95Limit;
   const slaP99Pass    = hasExecutedRequests && (p99   !== undefined ? p99   < slaP99Limit : true);
   const slaErrorPass  = hasExecutedRequests && errorRate !== undefined && errorRate <= slaErrorLimit;
-  const slaOverall    = hasExecutedRequests && slaP95Pass && slaP99Pass && slaErrorPass;
+  const slaCheckPass  = hasExecutedRequests && checkRate !== undefined && checkRate >= 0.90;
+  const slaOverall    = hasExecutedRequests && slaP95Pass && slaP99Pass && slaErrorPass && slaCheckPass;
 
   let verdict = '❌  FAIL — One or more SLAs violated';
   if (!hasExecutedRequests) {
-    verdict = '❌  FAIL — Zero HTTP requests executed (Script exception or setup aborted)';
+    verdict = `❌  FAIL — Insufficient HTTP requests executed (${totalReqs || 0} < ${minRequiredReqs} expected)`;
+  } else if (!slaCheckPass) {
+    verdict = `❌  FAIL — Check verification rate failed (${fmtRate(checkRate)} < 90.000%)`;
   } else if (slaOverall) {
     verdict = '✅  PASS — All SLAs met';
   }

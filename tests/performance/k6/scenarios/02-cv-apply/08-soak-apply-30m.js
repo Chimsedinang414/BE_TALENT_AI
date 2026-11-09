@@ -22,7 +22,7 @@ import { Trend, Rate, Counter } from 'k6/metrics';
 
 import { BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, TEST_JOB_ID, getCandidateCredentials } from '../../config/env.js';
 import { ensureUserAndGetToken } from '../../helpers/auth.js';
-import { uploadCv, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
+import { uploadCv, makeSyntheticPdfBytes, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
 import { submitApplication, fetchAvailableJobs, downloadFile } from '../../helpers/application.js';
 import { cvApplySoakThresholds } from '../../config/thresholds.js';
 import { logTestSummary } from '../../helpers/reporter.js';
@@ -84,7 +84,7 @@ export default function (data) {
   const cycleStart = Date.now();
 
   // 1. Upload CV 500KB
-  const fileBytes = makeLargeSyntheticBytes(500 * 1024, `soak_${__VU}_${__ITER}`);
+  const fileBytes = makeSyntheticPdfBytes(500 * 1024, `soak_${__VU}_${__ITER}`);
   const filename = `soak_vu${__VU}_iter${__ITER}.pdf`;
 
   let uploadedCvId = null;

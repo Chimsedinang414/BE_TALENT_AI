@@ -21,7 +21,7 @@ import { Trend, Rate, Counter } from 'k6/metrics';
 
 import { BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, TEST_JOB_ID, getCandidateCredentials } from '../../config/env.js';
 import { ensureUserAndGetToken } from '../../helpers/auth.js';
-import { uploadCv, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
+import { uploadCv, makeSyntheticPdfBytes, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
 import { submitApplication, fetchAvailableJobs, downloadFile } from '../../helpers/application.js';
 import { cvApplyMaxSizeThresholds } from '../../config/thresholds.js';
 import { logTestSummary } from '../../helpers/reporter.js';
@@ -87,7 +87,7 @@ export default function (data) {
   // 4.8 MB (~4,915,200 bytes) - Sát ngưỡng trần 5 MB
   const targetBytes = Math.floor(4.8 * 1024 * 1024);
   const filename = `max_size_4800kb_vu${__VU}_iter${__ITER}.pdf`;
-  const fileBytes = makeLargeSyntheticBytes(targetBytes, `max_size_${__VU}_${__ITER}`);
+  const fileBytes = makeSyntheticPdfBytes(targetBytes, `max_size_${__VU}_${__ITER}`);
 
   let uploadedCvId = null;
   let fileUrl = null;
@@ -103,6 +103,16 @@ export default function (data) {
       '[PERF-CV-004] Max size upload p95 < 4000ms': (r) => r.timings.duration < 4000,
       '[PERF-CV-004] Valid cvId returned for large file': () => res.cvId !== null,
     });
+
+    if (ok) {
+      if (__ITER <= 2) {
+        console.log(`[PERF-CV-004 VU ${__VU}] Upload 4.8MB SUCCESS: cvId=${res.cvId}`);
+      }
+    } else {
+      if (__ITER <= 2) {
+        console.error(`[PERF-CV-004 VU ${__VU}] Upload 4.8MB FAILED: status=${res.response.status}`);
+      }
+    }
 
     if (ok) {
       uploadedCvId = res.cvId;

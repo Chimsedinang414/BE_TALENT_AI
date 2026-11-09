@@ -22,7 +22,7 @@ import { Trend, Rate } from 'k6/metrics';
 
 import { BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, TEST_JOB_ID } from '../../config/env.js';
 import { ensureUserAndGetToken } from '../../helpers/auth.js';
-import { uploadCv, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
+import { uploadCv, makeSyntheticPdfBytes, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
 import {
   submitApplication,
   fetchAvailableJobs,
@@ -96,7 +96,7 @@ export default function (data) {
   // Bước 2: Chuẩn bị file PDF 1MB và tính SHA-256 gốc
   const targetSize = 1024 * 1024; // 1MB
   const filename = `smoke_cv_1mb_${Date.now()}.pdf`;
-  const fileBytes = makeLargeSyntheticBytes(targetSize, `smoke_${Date.now()}`);
+  const fileBytes = makeSyntheticPdfBytes(targetSize, `smoke_${Date.now()}`);
   const originalSha256 = computeSha256(fileBytes);
 
   let uploadedCvId = null;
