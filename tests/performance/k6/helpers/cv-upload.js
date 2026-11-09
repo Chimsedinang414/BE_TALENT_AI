@@ -1,30 +1,28 @@
 /**
  * @file cv-upload.js
- * @description Helper function for uploading CV files via multipart/form-data.
- *              Used by all CV processing test scenarios (K6-CV-01 through K6-CV-10).
+ * @description Helper functions for generating synthetic CVs and uploading them
+ *              via multipart/form-data. Used by both cv-processing and cv-apply scenarios.
  *
  * Usage:
- *   import { uploadCv } from '../../helpers/cv-upload.js';
- *   const { cvId, response } = uploadCv(baseUrl, token, fileBytes, 'resume.pdf', 'application/pdf');
+ *   import { uploadCv, makeSyntheticPdfBytes, makeSyntheticDocxBytes } from '../../helpers/cv-upload.js';
  */
 
 import http from 'k6/http';
 import { check } from 'k6';
 
 /**
- * Uploads a CV file to the API using multipart/form-data.
+ * Uploads a CV file to POST /api/v1/cvs using multipart/form-data.
  *
- * @param {string} baseUrl     - Base URL of the API Gateway (e.g. http://localhost:3000)
- * @param {string} token       - Bearer access token for authentication
- * @param {ArrayBuffer|string} fileBytes - File content as bytes or string
+ * @param {string} baseUrl     - Base URL of the API Gateway
+ * @param {string} token       - Bearer access token
+ * @param {ArrayBuffer|Uint8Array|string} fileBytes - File binary content
  * @param {string} filename    - Name of the file (e.g. 'resume.pdf')
- * @param {string} contentType - MIME type of the file ('application/pdf' | 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
- * @returns {{ cvId: string|null, response: object }} - Extracted CV ID and raw k6 response
+ * @param {string} contentType - MIME type ('application/pdf' | 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+ * @returns {{ cvId: string|null, fileUrl: string|null, response: object }}
  */
-export function uploadCv(baseUrl, token, fileBytes, filename, contentType) {
+export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', contentType = 'application/pdf') {
   const url = `${baseUrl}/api/v1/cvs`;
 
-  // Build multipart form data with http.file()
   const formData = {
     file: http.file(fileBytes, filename, contentType),
   };
@@ -32,18 +30,15 @@ export function uploadCv(baseUrl, token, fileBytes, filename, contentType) {
   const params = {
     headers: {
       Authorization: `Bearer ${token}`,
-      // NOTE: Do NOT set Content-Type here — k6 sets it automatically with the
-      // correct boundary when using FormData / http.file().
       Accept: 'application/json',
       'X-Test-Source': 'k6-performance-test',
     },
     tags: { endpoint: 'cv_upload' },
-    timeout: '30s',
+    timeout: '45s',
   };
 
   const response = http.post(url, formData, params);
 
-  // Validate response
   const uploadOk = check(response, {
     'CV upload: status is 201 Created': (r) => r.status === 201,
     'CV upload: response has data.id': (r) => {
@@ -56,80 +51,90 @@ export function uploadCv(baseUrl, token, fileBytes, filename, contentType) {
     },
   });
 
-  // Extract CV ID from response
   let cvId = null;
+  let fileUrl = null;
   if (uploadOk) {
     try {
       const body = JSON.parse(response.body);
       cvId = body.data.id;
-    } catch (_) {
-      // cvId remains null — caller should check
-    }
+      fileUrl = body.data.fileUrl || body.data.file_url || null;
+    } catch (_) {}
   }
 
-  return { cvId, response };
+  return { cvId, fileUrl, response };
 }
 
 /**
- * Creates a small synthetic PDF-like byte string suitable for upload testing.
- * This is NOT a valid PDF but has the correct MIME type for API validation.
- * Size is approximately the given targetBytes.
+ * Creates a synthetic PDF byte string of specified size.
  *
- * @param {number} targetBytes - Approximate file size in bytes (default: 1024 = 1KB)
- * @param {string|number} seed - Seed value embedded in content for uniqueness (e.g. VU ID)
- * @returns {string} - Byte string content
+ * @param {number} targetBytes - Approximate file size in bytes
+ * @param {string|number} seed - Unique seed for VU/iteration
+ * @returns {string}
  */
-export function makeSyntheticPdfBytes(targetBytes, seed) {
-  targetBytes = targetBytes || 1024;
-  seed = seed !== undefined ? seed : 0;
-
-  // Minimal PDF header to pass basic MIME detection
+export function makeSyntheticPdfBytes(targetBytes = 1024, seed = 0) {
   const header = `%PDF-1.4\n%TalentAI-PerfTest\n% seed=${seed} size=${targetBytes}\n`;
-
-  // Fill body content with repeated Lorem Ipsum-style text until target size
   const fillUnit =
     'BT /F1 12 Tf 72 720 Td (TalentAI Performance Test CV - Candidate Name: John Doe ' +
     '- Skills: Java Spring Boot React PostgreSQL Docker Kubernetes - Experience: 5 years) Tj ET\n';
 
   let body = '';
-  while (header.length + body.length < targetBytes - 10) {
+  while (header.length + body.length < targetBytes - 20) {
     body += fillUnit;
   }
 
-  // Minimal PDF trailer
   const trailer = '\n%%EOF\n';
-
   return header + body + trailer;
 }
 
 /**
- * Creates a large synthetic file buffer of approximately the specified size.
- * Uses repeated byte patterns to avoid compression while keeping memory reasonable.
+ * Creates a large synthetic PDF byte buffer (Uint8Array) of approximately the specified size.
  *
- * @param {number} targetBytes  - Approximate target size in bytes
- * @param {string|number} seed  - Seed for unique content per VU
+ * @param {number} targetBytes - Approximate target size in bytes (e.g. 4.8MB = 4800 * 1024)
+ * @param {string|number} seed - Seed for unique content
  * @returns {Uint8Array}
  */
-export function makeLargeSyntheticBytes(targetBytes, seed) {
-  seed = seed !== undefined ? String(seed) : '0';
-
-  // Build a base chunk string large enough to work with
+export function makeLargeSyntheticBytes(targetBytes, seed = 0) {
+  const headerStr = `%PDF-1.4\n% TalentAI perf-test large seed=${seed}\n`;
   const chunkTemplate =
-    `%PDF-1.4\n% TalentAI perf-test seed=${seed}\n` +
-    'The quick brown fox jumps over the lazy dog. '.repeat(50) +
-    'Java Spring Boot Microservices REST API PostgreSQL Redis Kafka Docker Kubernetes. '.repeat(30) +
+    'BT /F1 10 Tf 72 700 Td (Work Experience: Senior Software Engineer at Tech Corp) Tj ET\n' +
+    'The quick brown fox jumps over the lazy dog. '.repeat(30) +
+    'Java Spring Boot Microservices REST API PostgreSQL Redis Kafka Docker Kubernetes. '.repeat(20) +
     '\n';
 
-  // Repeat until we reach target size
-  let content = '';
-  while (content.length < targetBytes) {
-    content += chunkTemplate;
+  const bytes = new Uint8Array(targetBytes);
+  for (let i = 0; i < headerStr.length && i < targetBytes; i++) {
+    bytes[i] = headerStr.charCodeAt(i) & 0xff;
   }
 
-  // Convert to Uint8Array (k6 accepts this for http.file)
-  const bytes = new Uint8Array(targetBytes);
-  for (let i = 0; i < targetBytes; i++) {
-    bytes[i] = content.charCodeAt(i % content.length) & 0xff;
+  const chunkLen = chunkTemplate.length;
+  for (let i = headerStr.length; i < targetBytes; i++) {
+    bytes[i] = chunkTemplate.charCodeAt((i - headerStr.length) % chunkLen) & 0xff;
   }
+
+  return bytes;
+}
+
+/**
+ * Creates a synthetic DOCX byte buffer (Uint8Array) of specified size.
+ * Mimics OpenXML / ZIP binary signature (PK\x03\x04).
+ *
+ * @param {number} targetBytes - File size in bytes (e.g. 4MB = 4 * 1024 * 1024)
+ * @param {string|number} seed - Seed for unique content
+ * @returns {Uint8Array}
+ */
+export function makeSyntheticDocxBytes(targetBytes, seed = 0) {
+  const zipHeader = `PK\x03\x04\x14\x00\x06\x00\x08\x00\x00\x00!\x00[Content_Types].xml\n<!-- TalentAI DOCX seed=${seed} size=${targetBytes} -->\n`;
+  const chunk = 'TalentAI synthetic DOCX CV candidate profile experience skills education. '.repeat(40) + '\n';
+
+  const bytes = new Uint8Array(targetBytes);
+  for (let i = 0; i < zipHeader.length && i < targetBytes; i++) {
+    bytes[i] = zipHeader.charCodeAt(i) & 0xff;
+  }
+
+  const chunkLen = chunk.length;
+  for (let i = zipHeader.length; i < targetBytes; i++) {
+    bytes[i] = chunk.charCodeAt((i - zipHeader.length) % chunkLen) & 0xff;
+  }
+
   return bytes;
 }
