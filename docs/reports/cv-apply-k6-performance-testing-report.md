@@ -127,6 +127,21 @@ k6 run --env BASE_URL=http://<IP-VPS>:3000 scenarios/02-cv-apply/03-target-load-
   3. **Ngưỡng chống PASS giả**: Bổ sung `http_reqs: ['count>0']` vào cả 10 bộ profile thresholds trong `config/thresholds.js` và trong từng file scenario.
   4. **Cập nhật `reporter.js`**: Ràng buộc `hasExecutedRequests = totalReqs > 0`, nếu 0 request chạy thì chắc chắn trả về `❌ FAIL — Zero HTTP requests executed (Script exception or setup aborted)`.
 
+### 4.4. Khắc Phục Hiện Tượng 2 Requests Trong Baseline (Chuẩn Hóa Payload Multipart Cho k6)
+- **Hiện tượng**: Ca PERF-CV-002 hoàn thành 409 iterations trong 6 phút nhưng chỉ có 2 HTTP requests được ghi nhận (tương ứng 2 request trong `setup()`), `Check Rate = 0.000%`.
+- **Nguyên nhân cốt lõi**:
+  1. Trong Goja runtime của k6, `http.file(data, ...)` chỉ chấp nhận kiểu `string` hoặc `ArrayBuffer`. Việc truyền trực tiếp đối tượng `Uint8Array` từ `makeLargeSyntheticBytes()` khiến Goja ném `TypeError`, dẫn đến `http.post()` bên trong `uploadCv()` không bao giờ được gọi.
+  2. Hai request thành công trong `setup()` (login và get jobs) khiến `totalReqs = 2 > 0`, thỏa mãn ngưỡng lỏng `http_reqs: ['count>0']`, vô tình che giấu việc các VU không gửi được file trong `default function()`.
+- **Giải pháp hoàn thiện**:
+  1. **Chuẩn hóa chuỗi PDF (`makeSyntheticPdfBytes`)**: Chuyển đổi cơ chế sinh file sang `makeSyntheticPdfBytes()` sinh chuỗi string chuẩn PDF (`%PDF-1.4...%%EOF`). Chuỗi string này được k6 `http.file` tiếp nhận 100% không qua trung gian TypedArray.
+  2. **Tự động trích xuất ArrayBuffer trong `uploadCv`**: Tại `helpers/cv-upload.js`, thêm kiểm tra: nếu nhận `Uint8Array`, tự động trích xuất `fileBytes.buffer` (là `ArrayBuffer` chuẩn). Đồng thời bọc `try / catch` và in log chi tiết nếu có lỗi khởi tạo multipart.
+  3. **Ngưỡng kiểm thử chặt chẽ theo từng Endpoint**: Cập nhật `thresholds.js` với các ngưỡng bắt buộc:
+     `'http_reqs{endpoint:cv_upload}': ['count>10']`
+     `'http_reqs{endpoint:application_submit}': ['count>10']`
+     `http_reqs: ['count>20']`
+     Chỉ khi các endpoint nghiệp vụ CV Upload và Apply được gọi thực sự thì kịch bản mới có thể đạt chuẩn.
+  4. **Nâng cấp `reporter.js`**: Bổ sung điều kiện kiểm tra `totalReqs >= minRequiredReqs` (tối thiểu 10 requests cho baseline) và `checkRate >= 90%`.
+
 ---
 
 ## 5. Kết Luận

@@ -30,7 +30,7 @@ import {
   getRecruiterCredentials,
 } from '../../config/env.js';
 import { ensureUserAndGetToken } from '../../helpers/auth.js';
-import { uploadCv, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
+import { uploadCv, makeSyntheticPdfBytes, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
 import { downloadFile, computeSha256 } from '../../helpers/application.js';
 import { cvDownloadThresholds } from '../../config/thresholds.js';
 import { logTestSummary } from '../../helpers/reporter.js';
@@ -79,7 +79,7 @@ export function setup() {
   if (candToken) {
     for (let i = 0; i < sampleSizes.length; i++) {
       const size = sampleSizes[i];
-      const bytes = makeLargeSyntheticBytes(size, `setup_seed_${i}`);
+      const bytes = makeSyntheticPdfBytes(size, `setup_seed_${i}`);
       const sha = computeSha256(bytes);
       const res = uploadCv(BASE_URL, candToken, bytes, `sample_pool_${i}.pdf`, 'application/pdf');
 

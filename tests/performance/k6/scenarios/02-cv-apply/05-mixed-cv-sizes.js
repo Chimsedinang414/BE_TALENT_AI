@@ -26,6 +26,7 @@ import { BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, TEST_JOB_ID, getCandidateCredentia
 import { ensureUserAndGetToken } from '../../helpers/auth.js';
 import {
   uploadCv,
+  makeSyntheticPdfBytes,
   makeLargeSyntheticBytes,
   makeSyntheticDocxBytes,
 } from '../../helpers/cv-upload.js';
@@ -107,12 +108,12 @@ export default function (data) {
     groupType = 'pdf_500kb';
     filename = `cv_mixed_500kb_vu${__VU}_${__ITER}.pdf`;
     contentType = 'application/pdf';
-    fileBytes = makeLargeSyntheticBytes(500 * 1024, `mix_500_${__VU}_${__ITER}`);
+    fileBytes = makeSyntheticPdfBytes(500 * 1024, `mix_500_${__VU}_${__ITER}`);
   } else if (rand < 0.90) {
     groupType = 'pdf_2mb';
     filename = `cv_mixed_2mb_vu${__VU}_${__ITER}.pdf`;
     contentType = 'application/pdf';
-    fileBytes = makeLargeSyntheticBytes(2 * 1024 * 1024, `mix_2mb_${__VU}_${__ITER}`);
+    fileBytes = makeSyntheticPdfBytes(2 * 1024 * 1024, `mix_2mb_${__VU}_${__ITER}`);
   } else {
     groupType = 'docx_4mb';
     filename = `cv_mixed_4mb_vu${__VU}_${__ITER}.docx`;

@@ -32,7 +32,7 @@ import {
   getRecruiterCredentials,
 } from '../../config/env.js';
 import { ensureUserAndGetToken } from '../../helpers/auth.js';
-import { uploadCv, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
+import { uploadCv, makeSyntheticPdfBytes, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
 import { submitApplication, fetchAvailableJobs, downloadFile } from '../../helpers/application.js';
 import { cvMixedConcurrentThresholds } from '../../config/thresholds.js';
 import { logTestSummary } from '../../helpers/reporter.js';
@@ -124,7 +124,7 @@ export function setup() {
   const sharedCvUrls = [];
   if (primaryCandToken) {
     for (let i = 0; i < 3; i++) {
-      const bytes = makeLargeSyntheticBytes(500 * 1024, `shared_pool_${i}`);
+      const bytes = makeSyntheticPdfBytes(500 * 1024, `shared_pool_${i}`);
       const res = uploadCv(BASE_URL, primaryCandToken, bytes, `pool_cv_${i}.pdf`, 'application/pdf');
       if (res.fileUrl) {
         sharedCvUrls.push(res.fileUrl);
@@ -152,7 +152,7 @@ export function candidateFlow(data) {
   const start = Date.now();
 
   // 1. Upload CV 1MB
-  const fileBytes = makeLargeSyntheticBytes(1024 * 1024, `cand_${__VU}_${__ITER}`);
+  const fileBytes = makeSyntheticPdfBytes(1024 * 1024, `cand_${__VU}_${__ITER}`);
   const filename = `cand_vu${__VU}_iter${__ITER}.pdf`;
   const uploadRes = uploadCv(BASE_URL, token, fileBytes, filename, 'application/pdf');
 

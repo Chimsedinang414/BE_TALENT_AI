@@ -23,7 +23,7 @@ import { Trend, Rate, Counter } from 'k6/metrics';
 
 import { BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, TEST_JOB_ID, getCandidateCredentials } from '../../config/env.js';
 import { ensureUserAndGetToken } from '../../helpers/auth.js';
-import { uploadCv, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
+import { uploadCv, makeSyntheticPdfBytes, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
 import { submitApplication, fetchAvailableJobs } from '../../helpers/application.js';
 import { cvApplyBaselineThresholds } from '../../config/thresholds.js';
 import { logTestSummary } from '../../helpers/reporter.js';
@@ -47,7 +47,9 @@ export const options = {
     cv_baseline_upload_duration: ['p(95)<2000'],
     cv_baseline_apply_duration: ['p(95)<2000'],
     cv_baseline_error_rate: ['rate<0.01'],
-    http_reqs: ['count>0'],
+    'http_reqs{endpoint:cv_upload}': ['count>10'],
+    'http_reqs{endpoint:application_submit}': ['count>10'],
+    http_reqs: ['count>20'],
   },
 
   tags: {
@@ -85,6 +87,7 @@ export function setup() {
     availableJobs = fetchAvailableJobs(BASE_URL, primaryToken, 10);
   }
 
+  console.log(`[PERF-CV-002 setup] Ready: primaryToken acquired, availableJobs count=${availableJobs.length}`);
   return { primaryToken, accounts, availableJobs };
 }
 
@@ -94,15 +97,20 @@ export default function (data) {
   const token = (account && account.token) || data.primaryToken;
 
   if (!token) {
+    console.error(`[PERF-CV-002 VU ${__VU}] Token is null/undefined! data=`, JSON.stringify(data));
     baselineErrorRate.add(1);
     sleep(2);
     return;
   }
 
-  // 1. Tải lên tệp CV chuẩn 1MB
+  if (__ITER === 0) {
+    console.log(`[PERF-CV-002 VU ${__VU}] Started execution with valid token.`);
+  }
+
+  // 1. Tải lên tệp CV chuẩn 1MB (string payload tương thích 100% với k6 multipart)
   const targetSize = 1024 * 1024; // 1MB
   const filename = `baseline_vu${__VU}_iter${__ITER}_${Date.now()}.pdf`;
-  const fileBytes = makeLargeSyntheticBytes(targetSize, `vu_${__VU}_${__ITER}`);
+  const fileBytes = makeSyntheticPdfBytes(targetSize, `vu_${__VU}_${__ITER}`);
 
   let uploadedCvId = null;
   group('Upload 1MB CV', () => {
@@ -119,7 +127,11 @@ export default function (data) {
 
     if (ok) {
       uploadedCvId = res.cvId;
+      if (__ITER <= 2) {
+        console.log(`[PERF-CV-002 VU ${__VU}] Upload SUCCESS: cvId=${res.cvId}, duration=${duration}ms`);
+      }
     } else {
+      console.error(`[PERF-CV-002 VU ${__VU}] Upload FAILED: status=${res.response.status}, body=${res.response.body}`);
       baselineErrorRate.add(1);
     }
   });
@@ -157,7 +169,11 @@ export default function (data) {
       if (applyRes.isSuccess) {
         successfulApplications.add(1);
       }
+      if (__ITER <= 2) {
+        console.log(`[PERF-CV-002 VU ${__VU}] Apply result: status=${applyRes.status}, isSuccess=${applyRes.isSuccess}`);
+      }
     } else {
+      console.error(`[PERF-CV-002 VU ${__VU}] Apply FAILED: status=${applyRes.status}, body=${applyRes.response.body}`);
       baselineErrorRate.add(1);
     }
   });

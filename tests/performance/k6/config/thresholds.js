@@ -53,8 +53,10 @@ export const cvCompleteThresholds = {
 export const cvApplySmokeThresholds = {
   'http_req_duration{endpoint:cv_upload}': ['p(95)<1500'],
   'http_req_duration{endpoint:application_submit}': ['p(95)<1500'],
+  'http_reqs{endpoint:cv_upload}': ['count>0'],
+  'http_reqs{endpoint:application_submit}': ['count>0'],
   http_req_failed: ['rate<0.02'],
-  http_reqs: ['count>0'],
+  http_reqs: ['count>=2'],
   checks: ['rate>=0.95'],
 };
 
@@ -64,8 +66,10 @@ export const cvApplySmokeThresholds = {
 export const cvApplyBaselineThresholds = {
   'http_req_duration{endpoint:cv_upload}': ['p(95)<2000'],
   'http_req_duration{endpoint:application_submit}': ['p(95)<2000'],
+  'http_reqs{endpoint:cv_upload}': ['count>10'],
+  'http_reqs{endpoint:application_submit}': ['count>10'],
   http_req_failed: ['rate<0.02'],
-  http_reqs: ['count>0'],
+  http_reqs: ['count>20'],
   checks: ['rate>=0.95'],
 };
 
@@ -75,8 +79,10 @@ export const cvApplyBaselineThresholds = {
 export const cvApplyTargetLoadThresholds = {
   'http_req_duration{endpoint:cv_upload}': ['p(95)<2500'],
   'http_req_duration{endpoint:application_submit}': ['p(95)<2500'],
+  'http_reqs{endpoint:cv_upload}': ['count>20'],
+  'http_reqs{endpoint:application_submit}': ['count>20'],
   http_req_failed: ['rate<0.02'],
-  http_reqs: ['count>0'],
+  http_reqs: ['count>40'],
   checks: ['rate>=0.95'],
 };
 
@@ -86,8 +92,9 @@ export const cvApplyTargetLoadThresholds = {
 export const cvApplyMaxSizeThresholds = {
   'http_req_duration{endpoint:cv_upload}': ['p(95)<4000'],
   'http_req_duration{endpoint:application_submit}': ['p(95)<3000'],
+  'http_reqs{endpoint:cv_upload}': ['count>5'],
   http_req_failed: ['rate<0.02'],
-  http_reqs: ['count>0'],
+  http_reqs: ['count>10'],
   checks: ['rate>=0.95'],
 };
 
@@ -97,8 +104,9 @@ export const cvApplyMaxSizeThresholds = {
 export const cvApplyMixedSizesThresholds = {
   'http_req_duration{endpoint:cv_upload}': ['p(95)<3000'],
   'http_req_duration{endpoint:application_submit}': ['p(95)<3000'],
+  'http_reqs{endpoint:cv_upload}': ['count>10'],
   http_req_failed: ['rate<0.02'],
-  http_reqs: ['count>0'],
+  http_reqs: ['count>20'],
   checks: ['rate>=0.95'],
 };
 
@@ -107,8 +115,9 @@ export const cvApplyMixedSizesThresholds = {
  */
 export const cvDownloadThresholds = {
   'http_req_duration{endpoint:file_download}': ['p(95)<1500', 'p(99)<2500'],
+  'http_reqs{endpoint:file_download}': ['count>10'],
   http_req_failed: ['rate<0.01'],
-  http_reqs: ['count>0'],
+  http_reqs: ['count>10'],
   checks: ['rate>=0.98'],
 };
 
@@ -117,7 +126,7 @@ export const cvDownloadThresholds = {
  */
 export const cvApplyBurstThresholds = {
   http_req_failed: ['rate<0.05'],
-  http_reqs: ['count>0'],
+  http_reqs: ['count>20'],
   checks: ['rate>=0.90'],
 };
 
@@ -127,8 +136,9 @@ export const cvApplyBurstThresholds = {
 export const cvApplySoakThresholds = {
   'http_req_duration{endpoint:cv_upload}': ['p(95)<2500'],
   'http_req_duration{endpoint:application_submit}': ['p(95)<2500'],
+  'http_reqs{endpoint:cv_upload}': ['count>20'],
   http_req_failed: ['rate<0.02'],
-  http_reqs: ['count>0'],
+  http_reqs: ['count>40'],
   checks: ['rate>=0.95'],
 };
 
@@ -136,7 +146,8 @@ export const cvApplySoakThresholds = {
  * PERF-CV-009: Deduplication / Idempotency (0 duplicates allowed)
  */
 export const cvApplyDeduplicationThresholds = {
-  http_reqs: ['count>0'],
+  'http_reqs{endpoint:application_submit}': ['count>10'],
+  http_reqs: ['count>10'],
   checks: ['rate>=0.98'],
 };
 
@@ -144,8 +155,10 @@ export const cvApplyDeduplicationThresholds = {
  * PERF-CV-010: Concurrent Bidirectional Upload/Download
  */
 export const cvMixedConcurrentThresholds = {
+  'http_reqs{endpoint:cv_upload}': ['count>10'],
+  'http_reqs{endpoint:file_download}': ['count>10'],
   http_req_failed: ['rate<0.02'],
-  http_reqs: ['count>0'],
+  http_reqs: ['count>20'],
   checks: ['rate>=0.95'],
 };
 

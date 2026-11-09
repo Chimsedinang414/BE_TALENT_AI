@@ -23,7 +23,7 @@ import { Trend, Rate, Counter } from 'k6/metrics';
 
 import { BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, TEST_JOB_ID, getCandidateCredentials } from '../../config/env.js';
 import { ensureUserAndGetToken } from '../../helpers/auth.js';
-import { uploadCv, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
+import { uploadCv, makeSyntheticPdfBytes, makeLargeSyntheticBytes } from '../../helpers/cv-upload.js';
 import { submitApplication, fetchAvailableJobs } from '../../helpers/application.js';
 import { cvApplyTargetLoadThresholds } from '../../config/thresholds.js';
 import { logTestSummary } from '../../helpers/reporter.js';
@@ -101,7 +101,7 @@ export default function (data) {
   // Luân phiên kích thước CV giữa 1MB và 2MB
   const targetBytes = (__ITER % 2 === 0) ? (1024 * 1024) : (2 * 1024 * 1024);
   const filename = `target_vu${__VU}_${targetBytes === 1048576 ? '1mb' : '2mb'}_${__ITER}.pdf`;
-  const fileBytes = makeLargeSyntheticBytes(targetBytes, `target_${__VU}_${__ITER}`);
+  const fileBytes = makeSyntheticPdfBytes(targetBytes, `target_${__VU}_${__ITER}`);
 
   const cycleStart = Date.now();
 
@@ -112,9 +112,16 @@ export default function (data) {
   });
 
   if (!uploadSuccess || !uploadRes.cvId) {
+    if (__ITER <= 2) {
+      console.error(`[PERF-CV-003 VU ${__VU}] Upload FAILED: status=${uploadRes.response.status}`);
+    }
     targetLoadErrorRate.add(1);
     sleep(2);
     return;
+  }
+
+  if (__ITER <= 2) {
+    console.log(`[PERF-CV-003 VU ${__VU}] Upload SUCCESS: cvId=${uploadRes.cvId}`);
   }
 
   // 2. Submit application
