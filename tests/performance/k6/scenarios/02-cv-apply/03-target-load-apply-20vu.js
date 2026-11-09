@@ -57,31 +57,32 @@ export const options = {
 };
 
 export function setup() {
+  const primaryToken = ensureUserAndGetToken(BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, 'Perf Candidate Primary');
+
   const accounts = [];
   for (let i = 1; i <= 20; i++) {
     const creds = getCandidateCredentials(i);
-    const token = ensureUserAndGetToken(BASE_URL, creds.email, creds.password, creds.displayName);
+    let token = primaryToken;
+    if (creds.email && creds.email !== AUTH_EMAIL) {
+      const userToken = ensureUserAndGetToken(BASE_URL, creds.email, creds.password, creds.displayName);
+      if (userToken) token = userToken;
+    }
     accounts.push({ creds, token });
   }
 
   let availableJobs = [];
   if (TEST_JOB_ID) {
     availableJobs = [TEST_JOB_ID];
-  } else if (accounts.length > 0 && accounts[0].token) {
-    availableJobs = fetchAvailableJobs(BASE_URL, accounts[0].token, 20);
+  } else if (primaryToken) {
+    availableJobs = fetchAvailableJobs(BASE_URL, primaryToken, 20);
   }
-  return { accounts, availableJobs };
+  return { primaryToken, accounts, availableJobs };
 }
 
 export default function (data) {
   const vuIndex = (__VU - 1) % 20;
   const account = (data.accounts && data.accounts[vuIndex]) || null;
-  const token = (account && account.token) || ensureUserAndGetToken(
-    BASE_URL,
-    getCandidateCredentials(__VU).email,
-    getCandidateCredentials(__VU).password,
-    getCandidateCredentials(__VU).displayName
-  );
+  const token = (account && account.token) || data.primaryToken;
 
   if (!token) {
     targetLoadErrorRate.add(1);

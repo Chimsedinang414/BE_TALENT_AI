@@ -35,6 +35,7 @@ export function submitApplication(baseUrl, token, jobId, resumeId, coverLetter =
     headers: getBearerHeaders(token),
     tags: { endpoint: 'application_submit' },
     timeout: '30s',
+    responseCallback: http.expectedStatuses(201, 409),
   };
 
   const response = http.post(url, payload, params);

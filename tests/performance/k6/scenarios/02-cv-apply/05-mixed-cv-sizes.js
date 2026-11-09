@@ -65,20 +65,18 @@ export const options = {
 };
 
 export function setup() {
-  const admin = getCandidateCredentials(1);
-  const token = ensureUserAndGetToken(BASE_URL, admin.email, admin.password, admin.displayName);
+  const primaryToken = ensureUserAndGetToken(BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, 'Perf Candidate Primary');
   let availableJobs = [];
   if (TEST_JOB_ID) {
     availableJobs = [TEST_JOB_ID];
-  } else {
-    availableJobs = fetchAvailableJobs(BASE_URL, token, 15);
+  } else if (primaryToken) {
+    availableJobs = fetchAvailableJobs(BASE_URL, primaryToken, 15);
   }
-  return { availableJobs };
+  return { primaryToken, availableJobs };
 }
 
 export default function (data) {
-  const creds = getCandidateCredentials(__VU);
-  const token = ensureUserAndGetToken(BASE_URL, creds.email, creds.password, creds.displayName);
+  const token = data.primaryToken;
 
   if (!token) {
     overallMixedErrorRate.add(1);

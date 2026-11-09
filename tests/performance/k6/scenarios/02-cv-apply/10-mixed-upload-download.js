@@ -70,41 +70,51 @@ export const options = {
 };
 
 export function setup() {
+  const primaryCandToken = ensureUserAndGetToken(BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, 'Perf Candidate Primary', 'CANDIDATE');
+  const primaryHrToken = ensureUserAndGetToken(BASE_URL, RECRUITER_EMAIL, RECRUITER_PASSWORD, 'Perf Recruiter Primary', 'RECRUITER') || primaryCandToken;
+
   const candidateAccounts = [];
   for (let i = 1; i <= 15; i++) {
     const creds = getCandidateCredentials(i);
-    const token = ensureUserAndGetToken(BASE_URL, creds.email, creds.password, creds.displayName, 'CANDIDATE');
+    let token = primaryCandToken;
+    if (creds.email && creds.email !== AUTH_EMAIL) {
+      const userToken = ensureUserAndGetToken(BASE_URL, creds.email, creds.password, creds.displayName, 'CANDIDATE');
+      if (userToken) token = userToken;
+    }
     candidateAccounts.push({ creds, token });
   }
 
   const recruiterAccounts = [];
   for (let i = 1; i <= 15; i++) {
     const creds = getRecruiterCredentials(i);
-    const token = ensureUserAndGetToken(BASE_URL, creds.email, creds.password, creds.displayName, 'RECRUITER');
+    let token = primaryHrToken;
+    if (creds.email && creds.email !== RECRUITER_EMAIL) {
+      const userToken = ensureUserAndGetToken(BASE_URL, creds.email, creds.password, creds.displayName, 'RECRUITER');
+      if (userToken) token = userToken;
+    }
     recruiterAccounts.push({ creds, token });
   }
 
   let availableJobs = [];
   if (TEST_JOB_ID) {
     availableJobs = [TEST_JOB_ID];
-  } else if (candidateAccounts.length > 0 && candidateAccounts[0].token) {
-    availableJobs = fetchAvailableJobs(BASE_URL, candidateAccounts[0].token, 20);
+  } else if (primaryCandToken) {
+    availableJobs = fetchAvailableJobs(BASE_URL, primaryCandToken, 20);
   }
 
   // Chuẩn bị kho file mẫu cho HR download
   const sharedCvUrls = [];
-  if (candidateAccounts.length > 0 && candidateAccounts[0].token) {
-    const candToken = candidateAccounts[0].token;
+  if (primaryCandToken) {
     for (let i = 0; i < 3; i++) {
       const bytes = makeLargeSyntheticBytes(500 * 1024, `shared_pool_${i}`);
-      const res = uploadCv(BASE_URL, candToken, bytes, `pool_cv_${i}.pdf`, 'application/pdf');
+      const res = uploadCv(BASE_URL, primaryCandToken, bytes, `pool_cv_${i}.pdf`, 'application/pdf');
       if (res.fileUrl) {
         sharedCvUrls.push(res.fileUrl);
       }
     }
   }
 
-  return { candidateAccounts, recruiterAccounts, availableJobs, sharedCvUrls };
+  return { candidateAccounts, recruiterAccounts, availableJobs, sharedCvUrls, primaryCandToken, primaryHrToken };
 }
 
 /**
@@ -113,13 +123,7 @@ export function setup() {
 export function candidateFlow(data) {
   const vuIndex = (__VU - 1) % 15;
   const candAccount = (data.candidateAccounts && data.candidateAccounts[vuIndex]) || null;
-  const token = (candAccount && candAccount.token) || ensureUserAndGetToken(
-    BASE_URL,
-    getCandidateCredentials(__VU).email,
-    getCandidateCredentials(__VU).password,
-    getCandidateCredentials(__VU).displayName,
-    'CANDIDATE'
-  );
+  const token = (candAccount && candAccount.token) || data.primaryCandToken;
 
   if (!token) {
     overallErrorRate.add(1);
@@ -176,13 +180,7 @@ export function candidateFlow(data) {
 export function recruiterFlow(data) {
   const vuIndex = (__VU - 1) % 15;
   const hrAccount = (data.recruiterAccounts && data.recruiterAccounts[vuIndex]) || null;
-  const token = (hrAccount && hrAccount.token) || ensureUserAndGetToken(
-    BASE_URL,
-    getRecruiterCredentials(__VU).email,
-    getRecruiterCredentials(__VU).password,
-    getRecruiterCredentials(__VU).displayName,
-    'RECRUITER'
-  );
+  const token = (hrAccount && hrAccount.token) || data.primaryHrToken || data.primaryCandToken;
 
   if (!token) {
     overallErrorRate.add(1);

@@ -30,7 +30,7 @@ export const AUTH_PASSWORD = __ENV.AUTH_PASSWORD || 'PerfTest@2024!';
 
 /**
  * Email used for HR / Recruiter test scenarios.
- * Override at runtime: k6 run --env RECRUITER_EMAIL=hr_test@talentai.vn script.js
+ * Override at runtime: k6 run --env RECRUITER_EMAIL=recruiter_test@talentai.vn script.js
  * @type {string}
  */
 export const RECRUITER_EMAIL = __ENV.RECRUITER_EMAIL || 'recruiter_test@talentai.vn';
@@ -83,33 +83,35 @@ export const DEFAULT_PARAMS = {
 
 /**
  * Generates or retrieves deterministic credentials for Candidate VUs.
- * Allows multi-VU scenarios (5, 10, 20 VUs) to test with distinct accounts.
+ * Defaults cleanly to AUTH_EMAIL unless individual CANDIDATE_EMAIL_{index} is set.
  *
  * @param {number} vuIndex - Zero-based or one-based VU index
  * @returns {{ email: string, password: string, displayName: string }}
  */
 export function getCandidateCredentials(vuIndex) {
   const index = Math.max(1, parseInt(vuIndex || 1, 10));
+  const customEmail = __ENV[`CANDIDATE_EMAIL_${index}`];
   return {
-    email: __ENV[`CANDIDATE_EMAIL_${index}`] || `candidate_perf_${index}@talentai.vn`,
-    password: __ENV.AUTH_PASSWORD || 'PerfTest@2024!',
-    displayName: `Candidate Test VU ${index}`,
+    email: customEmail || AUTH_EMAIL,
+    password: AUTH_PASSWORD,
+    displayName: `Candidate VU ${index}`,
   };
 }
 
 /**
  * Generates or retrieves deterministic credentials for Recruiter VUs.
- * Allows multi-VU scenarios to test HR endpoints with distinct accounts.
+ * Defaults cleanly to RECRUITER_EMAIL unless individual RECRUITER_EMAIL_{index} is set.
  *
  * @param {number} vuIndex - Zero-based or one-based VU index
  * @returns {{ email: string, password: string, displayName: string }}
  */
 export function getRecruiterCredentials(vuIndex) {
   const index = Math.max(1, parseInt(vuIndex || 1, 10));
+  const customEmail = __ENV[`RECRUITER_EMAIL_${index}`];
   return {
-    email: __ENV[`RECRUITER_EMAIL_${index}`] || `recruiter_perf_${index}@talentai.vn`,
-    password: __ENV.RECRUITER_PASSWORD || 'RecruiterTest@2024!',
-    displayName: `Recruiter Test VU ${index}`,
+    email: customEmail || RECRUITER_EMAIL,
+    password: RECRUITER_PASSWORD,
+    displayName: `Recruiter VU ${index}`,
   };
 }
 

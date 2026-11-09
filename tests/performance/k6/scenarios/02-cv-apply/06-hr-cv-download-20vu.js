@@ -55,8 +55,7 @@ export const options = {
 
 export function setup() {
   // 1. Chuẩn bị sẵn kho dữ liệu CV bằng tài khoản ứng viên
-  const cand = getCandidateCredentials(1);
-  const candToken = ensureUserAndGetToken(BASE_URL, cand.email, cand.password, cand.displayName, 'CANDIDATE');
+  const candToken = ensureUserAndGetToken(BASE_URL, AUTH_EMAIL, AUTH_PASSWORD, 'Perf Candidate Primary', 'CANDIDATE');
 
   const cvPool = [];
   const sampleSizes = [200 * 1024, 500 * 1024, 1024 * 1024, 2 * 1024 * 1024];
@@ -80,26 +79,25 @@ export function setup() {
   }
 
   // 2. Khởi tạo trước token cho 20 tài khoản HR
+  const primaryHrToken = ensureUserAndGetToken(BASE_URL, RECRUITER_EMAIL, RECRUITER_PASSWORD, 'Perf Recruiter Primary', 'RECRUITER') || candToken;
   const hrAccounts = [];
   for (let i = 1; i <= 20; i++) {
     const hr = getRecruiterCredentials(i);
-    const hrToken = ensureUserAndGetToken(BASE_URL, hr.email, hr.password, hr.displayName, 'RECRUITER');
-    hrAccounts.push({ creds: hr, token: hrToken });
+    let token = primaryHrToken;
+    if (hr.email && hr.email !== RECRUITER_EMAIL) {
+      const userToken = ensureUserAndGetToken(BASE_URL, hr.email, hr.password, hr.displayName, 'RECRUITER');
+      if (userToken) token = userToken;
+    }
+    hrAccounts.push({ creds: hr, token });
   }
 
-  return { cvPool, hrAccounts };
+  return { cvPool, hrAccounts, primaryHrToken, candToken };
 }
 
 export default function (data) {
   const vuIndex = (__VU - 1) % 20;
   const hrAccount = (data.hrAccounts && data.hrAccounts[vuIndex]) || null;
-  const hrToken = (hrAccount && hrAccount.token) || ensureUserAndGetToken(
-    BASE_URL,
-    getRecruiterCredentials(__VU).email,
-    getRecruiterCredentials(__VU).password,
-    getRecruiterCredentials(__VU).displayName,
-    'RECRUITER'
-  );
+  const hrToken = (hrAccount && hrAccount.token) || data.primaryHrToken || data.candToken;
 
   if (!hrToken) {
     downloadErrorRate.add(1);
