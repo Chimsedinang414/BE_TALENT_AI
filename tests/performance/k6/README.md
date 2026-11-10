@@ -52,7 +52,8 @@ tests/performance/k6/
 │   │   ├── 07-spike-apply-burst.js
 │   │   ├── 08-soak-apply-30m.js
 │   │   ├── 09-deduplication-idempotency.js
-│   │   └── 10-mixed-upload-download.js
+│   │   ├── 10-mixed-upload-download.js
+│   │   └── 11-gateway-rate-limit.js
 │   └── 02-cv-processing/          # Kịch bản phụ trợ AI Polling
 ├── run-cv-apply-suite.sh          # Runner tự động hóa thực thi trên Linux VPS / AWS EC2
 ├── run-cv-apply-suite.ps1         # Runner PowerShell cho Windows
@@ -61,7 +62,7 @@ tests/performance/k6/
 
 ---
 
-## 2. Bảng Danh Mục 10 Ca Kiểm Thử Tải Lên & Nộp Đơn Ứng Tuyển (Hạng mục 2)
+## 2. Bảng Danh Mục Ca Kiểm Thử Tải Lên & Nộp Đơn Ứng Tuyển (Hạng mục 2)
 
 | Mã ca test | Tên kịch bản | VU & Thời gian | Quy trình chính | SLO Kỳ vọng | File kịch bản |
 | :--- | :--- | :---: | :--- | :--- | :--- |
@@ -75,6 +76,14 @@ tests/performance/k6/
 | **`PERF-CV-008`** | Kiểm thử độ bền (Soak Test) tải file & nộp đơn | 10 VU (30m) | 1. Duy trì liên tục 10 VU nộp hồ sơ và tải CV trong 30m; 2. Giám sát RAM leak, dung lượng ổ đĩa tạm tmp, DB connection; 3. So sánh đầu/cuối. | Mức chiếm dụng tài nguyên không tăng tuyến tính; không rò rỉ tài nguyên; p95 < 2500ms và tỷ lệ lỗi duy trì ổn định. | [`08-soak-apply-30m.js`](file:///d:/Project/Search%20Job/tests/performance/k6/scenarios/02-cv-apply/08-soak-apply-30m.js) |
 | **`PERF-CV-009`** | Chống tạo bản ghi trùng lặp (Idempotency) | 10 VU (5m) | 1. 10 VU gửi liên tiếp 2 request nộp đơn cùng 1 ứng viên vào 1 job cách nhau 100ms; 2. Chạy 5m; 3. Đối chiếu số bản ghi DB. | Không có bản ghi bị nhân đôi (duplicate = 0); request 2 bị từ chối 409 ALREADY_APPLIED; tính nhất quán 100%; không deadlock. | [`09-deduplication-idempotency.js`](file:///d:/Project/Search%20Job/tests/performance/k6/scenarios/02-cv-apply/09-deduplication-idempotency.js) |
 | **`PERF-CV-010`** | Tải lên & Tải xuống hỗn hợp hai chiều | 30 VU (10m) | 1. 15 VU ứng viên nộp đơn tải lên CV đồng thời 15 VU HR xem/tải xuống CV; 2. Chạy 10m; 3. Phân tách đo độ trễ hai chiều upload/download. | Vận hành trơn tru; p95 upload < 2500ms; p95 download < 1500ms; tỷ lệ lỗi chung < 1%; không table lock gây nghẽn đơn. | [`10-mixed-upload-download.js`](file:///d:/Project/Search%20Job/tests/performance/k6/scenarios/02-cv-apply/10-mixed-upload-download.js) |
+| **`PERF-CV-011`** | Kiểm tra rate limit riêng tại Gateway | 1 VU, 110 request mặc định | Gọi GET công khai đến khi vượt quota cấu hình; đo phản hồi 200 và 429, xác nhận body lỗi của Gateway. | Có phản hồi 200 và 429; không có status bất ngờ; latency được phân nhóm theo status. | [`11-gateway-rate-limit.js`](file:///d:/Project/Search%20Job/tests/performance/k6/scenarios/02-cv-apply/11-gateway-rate-limit.js) |
+
+### Chuẩn bị môi trường và tài khoản
+
+- Các ca tải upload bình thường kỳ vọng upload trả **201**. Nếu muốn đo năng lực backend thay vì quota IP, hãy chạy trên staging cô lập và đặt `GATEWAY_RATE_LIMIT_MAX` cao hơn lưu lượng tối đa dự kiến của bài; không đổi quota production. Ghi lại giá trị quota cùng kết quả.
+- Ca 11 dành riêng cho rate limit. Chạy đơn lẻ, sau khi quota theo IP đã reset, và truyền đúng quota đang cấu hình cho Gateway: `k6 run --env EXPECTED_RATE_LIMIT_MAX=100 scenarios/02-cv-apply/11-gateway-rate-limit.js`. Mặc định bài gửi quota + 10 request.
+- Nếu không khai báo `CANDIDATE_EMAIL_1`, `CANDIDATE_EMAIL_2`, ... thì cấu hình sẽ sinh email test riêng theo VU bằng địa chỉ dạng `AUTH_EMAIL+k6-candidate-1`. Recruiter dùng hậu tố `k6-recruiter-N`. Có thể truyền email riêng qua biến môi trường nếu môi trường không hỗ trợ alias dấu `+`.
+- Upload helper không tự đánh dấu check thành công/thất bại; mỗi kịch bản chịu trách nhiệm kiểm tra kết quả nghiệp vụ. Các bài rate limit cho phép 429 tường minh, còn bài tải bình thường tính 429 là request lỗi.
 
 ---
 
@@ -112,7 +121,10 @@ chmod +x run-cv-apply-suite.sh
 # 5. Chạy ca Đồng thời 2 chiều 30 VU (PERF-CV-010):
 ./run-cv-apply-suite.sh 10
 
-# 6. Chạy TOÀN BỘ 10 ca kiểm thử tuần tự:
+# 6. Chạy ca rate limit riêng (mặc định quota Gateway 100 request/phút/IP):
+./run-cv-apply-suite.sh 11
+
+# Chạy 10 ca upload/apply tuần tự (không bao gồm bài rate limit riêng):
 ./run-cv-apply-suite.sh all
 ```
 

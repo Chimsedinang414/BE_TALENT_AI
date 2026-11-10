@@ -107,7 +107,7 @@ export default function (data) {
 
     group('Spike: Upload CV', () => {
       const start = Date.now();
-      const res = uploadCv(BASE_URL, token, PRELOADED_CV_100KB, filename, 'application/pdf');
+      const res = uploadCv(BASE_URL, token, PRELOADED_CV_100KB, filename, 'application/pdf', { allowRateLimit: true });
       spikeUploadDuration.add(Date.now() - start, { phase: currentPhase });
 
       if (res.response.status >= 500) {

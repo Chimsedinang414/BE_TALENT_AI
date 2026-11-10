@@ -25,6 +25,7 @@ export AUTH_EMAIL="${AUTH_EMAIL:-perf_test@talentai.vn}"
 export AUTH_PASSWORD="${AUTH_PASSWORD:-PerfTest@2024!}"
 export RECRUITER_EMAIL="${RECRUITER_EMAIL:-recruiter_test@talentai.vn}"
 export RECRUITER_PASSWORD="${RECRUITER_PASSWORD:-RecruiterTest@2024!}"
+export EXPECTED_RATE_LIMIT_MAX="${EXPECTED_RATE_LIMIT_MAX:-100}"
 export REPORTS_DIR="$SCRIPT_DIR/reports"
 
 mkdir -p "$REPORTS_DIR"
@@ -65,6 +66,7 @@ declare -A SCENARIOS=(
     ["08"]="scenarios/02-cv-apply/08-soak-apply-30m.js"
     ["09"]="scenarios/02-cv-apply/09-deduplication-idempotency.js"
     ["10"]="scenarios/02-cv-apply/10-mixed-upload-download.js"
+    ["11"]="scenarios/02-cv-apply/11-gateway-rate-limit.js"
 )
 
 declare -A SCENARIO_NAMES=(
@@ -78,6 +80,7 @@ declare -A SCENARIO_NAMES=(
     ["08"]="PERF-CV-008 (Soak Endurance Test — 10 VU 30m)"
     ["09"]="PERF-CV-009 (Deduplication / Idempotency — Double Submit 10 VU)"
     ["10"]="PERF-CV-010 (Concurrent Bidirectional — Upload & Download 30 VU)"
+    ["11"]="PERF-CV-011 (Gateway Rate Limit — isolated 429 behavior)"
 )
 
 run_test() {
@@ -102,6 +105,7 @@ run_test() {
         --env AUTH_PASSWORD="$AUTH_PASSWORD" \
         --env RECRUITER_EMAIL="$RECRUITER_EMAIL" \
         --env RECRUITER_PASSWORD="$RECRUITER_PASSWORD" \
+        --env EXPECTED_RATE_LIMIT_MAX="$EXPECTED_RATE_LIMIT_MAX" \
         --summary-export="$report_file" \
         "$script_file"
 

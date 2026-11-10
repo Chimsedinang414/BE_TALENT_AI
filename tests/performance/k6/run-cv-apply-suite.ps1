@@ -17,7 +17,8 @@ param(
     [string]$AuthEmail = $env:AUTH_EMAIL,
     [string]$AuthPassword = $env:AUTH_PASSWORD,
     [string]$RecruiterEmail = $env:RECRUITER_EMAIL,
-    [string]$RecruiterPassword = $env:RECRUITER_PASSWORD
+    [string]$RecruiterPassword = $env:RECRUITER_PASSWORD,
+    [string]$ExpectedRateLimitMax = $env:EXPECTED_RATE_LIMIT_MAX
 )
 
 $ErrorActionPreference = "Continue"
@@ -27,6 +28,7 @@ if (-not $AuthEmail) { $AuthEmail = "perf_test@talentai.vn" }
 if (-not $AuthPassword) { $AuthPassword = "PerfTest@2024!" }
 if (-not $RecruiterEmail) { $RecruiterEmail = "recruiter_test@talentai.vn" }
 if (-not $RecruiterPassword) { $RecruiterPassword = "RecruiterTest@2024!" }
+if (-not $ExpectedRateLimitMax) { $ExpectedRateLimitMax = "100" }
 
 $k6Dir = $PSScriptRoot
 Set-Location $k6Dir
@@ -56,6 +58,7 @@ $scenarios = @{
     "08" = @{ Path = "scenarios/02-cv-apply/08-soak-apply-30m.js"; Name = "PERF-CV-008 (Soak Endurance Test — 10 VU 30m)" }
     "09" = @{ Path = "scenarios/02-cv-apply/09-deduplication-idempotency.js"; Name = "PERF-CV-009 (Deduplication / Idempotency — Double Submit 10 VU)" }
     "10" = @{ Path = "scenarios/02-cv-apply/10-mixed-upload-download.js"; Name = "PERF-CV-010 (Concurrent Bidirectional — Upload & Download 30 VU)" }
+    "11" = @{ Path = "scenarios/02-cv-apply/11-gateway-rate-limit.js"; Name = "PERF-CV-011 (Gateway Rate Limit — isolated 429 behavior)" }
 }
 
 function Execute-Test([string]$key) {
@@ -81,6 +84,7 @@ function Execute-Test([string]$key) {
         --env AUTH_PASSWORD="$AuthPassword" `
         --env RECRUITER_EMAIL="$RecruiterEmail" `
         --env RECRUITER_PASSWORD="$RecruiterPassword" `
+        --env EXPECTED_RATE_LIMIT_MAX="$ExpectedRateLimitMax" `
         --summary-export="$reportFile" `
         $scriptPath
 
