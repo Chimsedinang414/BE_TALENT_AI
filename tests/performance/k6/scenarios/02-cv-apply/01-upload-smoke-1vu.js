@@ -115,13 +115,15 @@ export default function (data) {
       : Date.now() - startTime;
     uploadDuration.add(duration);
 
-    const ok = check(uploadResult.response, {
+    check(uploadResult.response, {
       '[PERF-CV-001] Upload status is 201': (r) => r.status === 201,
       '[PERF-CV-001] Upload latency p95 < 1500ms': () => duration < 1500,
       '[PERF-CV-001] Upload returned valid cvId': () => uploadResult.cvId !== null,
     });
 
-    if (ok) {
+    // Functional success is independent from the latency SLO. Continue the
+    // apply/download checks after a slow but successful upload.
+    if (uploadResult.response.status === 201 && uploadResult.cvId !== null) {
       uploadedCvId = uploadResult.cvId;
       directFileUrl = uploadResult.fileUrl;
     }
