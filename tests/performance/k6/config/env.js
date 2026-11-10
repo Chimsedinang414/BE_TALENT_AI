@@ -91,8 +91,12 @@ export const DEFAULT_PARAMS = {
 export function getCandidateCredentials(vuIndex) {
   const index = Math.max(1, parseInt(vuIndex || 1, 10));
   const customEmail = __ENV[`CANDIDATE_EMAIL_${index}`];
+  const [localPart, domain] = AUTH_EMAIL.split('@');
+  const defaultEmail = domain
+    ? `${localPart.slice(0, 40)}+k6-candidate-${index}@${domain}`
+    : AUTH_EMAIL;
   return {
-    email: customEmail || AUTH_EMAIL,
+    email: customEmail || defaultEmail,
     password: AUTH_PASSWORD,
     displayName: `Candidate VU ${index}`,
   };
@@ -108,8 +112,12 @@ export function getCandidateCredentials(vuIndex) {
 export function getRecruiterCredentials(vuIndex) {
   const index = Math.max(1, parseInt(vuIndex || 1, 10));
   const customEmail = __ENV[`RECRUITER_EMAIL_${index}`];
+  const [localPart, domain] = RECRUITER_EMAIL.split('@');
+  const defaultEmail = domain
+    ? `${localPart.slice(0, 40)}+k6-recruiter-${index}@${domain}`
+    : RECRUITER_EMAIL;
   return {
-    email: customEmail || RECRUITER_EMAIL,
+    email: customEmail || defaultEmail,
     password: RECRUITER_PASSWORD,
     displayName: `Recruiter VU ${index}`,
   };

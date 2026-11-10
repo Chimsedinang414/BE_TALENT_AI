@@ -33,6 +33,7 @@ const uploadDuration = new Trend('cv_baseline_upload_duration', true);
 const applyDuration = new Trend('cv_baseline_apply_duration', true);
 const baselineErrorRate = new Rate('cv_baseline_error_rate');
 const successfulApplications = new Counter('cv_baseline_successful_apps');
+const alreadyAppliedResponses = new Counter('cv_baseline_already_applied_total');
 
 // Khởi tạo sẵn tệp CV chuẩn 1MB một lần duy nhất tại Init Context (0ms CPU trong iteration)
 const PRELOADED_CV_1MB = makeSyntheticPdfBytes(1024 * 1024, 'baseline_1mb');
@@ -50,6 +51,7 @@ export const options = {
     cv_baseline_upload_duration: ['p(95)<2000'],
     cv_baseline_apply_duration: ['p(95)<2000'],
     cv_baseline_error_rate: ['rate<0.01'],
+    cv_baseline_successful_apps: ['count>10'],
     'http_reqs{endpoint:cv_upload}': ['count>10'],
     'http_reqs{endpoint:application_submit}': ['count>10'],
     http_reqs: ['count>20'],
@@ -170,6 +172,9 @@ export default function (data) {
         baselineErrorRate.add(0);
         if (applyRes.isSuccess) {
           successfulApplications.add(1);
+        } else if (applyRes.isAlreadyApplied) {
+          // 409 is an expected business conflict, but it is not a new application.
+          alreadyAppliedResponses.add(1);
         }
         if (__ITER <= 2) {
           console.log(`[PERF-CV-002 VU ${__VU}] Apply result: status=${applyRes.status}, isSuccess=${applyRes.isSuccess}`);

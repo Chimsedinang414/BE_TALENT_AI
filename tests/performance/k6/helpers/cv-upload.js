@@ -8,7 +8,11 @@
  */
 
 import http from 'k6/http';
-import { check } from 'k6';
+
+// Treat upload rejections as failed requests in normal load scenarios.
+// The dedicated rate-limit scenario opts into 429 as an expected response.
+const uploadExpectedStatuses = http.expectedStatuses(201);
+const uploadAndRateLimitExpectedStatuses = http.expectedStatuses(201, 429);
 
 /**
  * Uploads a CV file to POST /api/v1/cvs using multipart/form-data.
@@ -20,16 +24,13 @@ import { check } from 'k6';
  * @param {string} contentType - MIME type ('application/pdf' | 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
  * @returns {{ cvId: string|null, fileUrl: string|null, response: object }}
  */
-export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', contentType = 'application/pdf') {
+export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', contentType = 'application/pdf', options = {}) {
   const url = `${baseUrl}/api/v1/cvs`;
 
-  // Chuẩn hóa dữ liệu tệp cho k6 http.file:
-  // Nếu là Uint8Array, lấy underlying ArrayBuffer. Nếu là string hoặc ArrayBuffer thì giữ nguyên.
+  // Preserve only the selected view's bytes; its backing buffer can include unrelated bytes.
   let filePayload = fileBytes;
-  if (typeof fileBytes !== 'string') {
-    if (fileBytes && fileBytes.buffer instanceof ArrayBuffer) {
-      filePayload = fileBytes.buffer;
-    }
+  if (fileBytes && ArrayBuffer.isView(fileBytes)) {
+    filePayload = fileBytes.buffer.slice(fileBytes.byteOffset, fileBytes.byteOffset + fileBytes.byteLength);
   }
 
   let fileObj;
@@ -52,7 +53,9 @@ export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', con
     },
     tags: { endpoint: 'cv_upload' },
     timeout: '45s',
-    responseCallback: http.expectedStatuses(200, 201, 429),
+    responseCallback: options.allowRateLimit === true
+      ? uploadAndRateLimitExpectedStatuses
+      : uploadExpectedStatuses,
   };
 
   let response;
@@ -63,29 +66,20 @@ export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', con
     return { cvId: null, fileUrl: null, response: { status: 0, body: String(err) } };
   }
 
-  if (response.status !== 201) {
+  const expectedRateLimit = options.allowRateLimit === true && response.status === 429;
+  if (response.status !== 201 && !expectedRateLimit) {
     console.error(`[uploadCv FAILED] HTTP ${response.status} from ${url} | body=${(response.body || '').slice(0, 300)}`);
   }
 
-  const uploadOk = check(response, {
-    'CV upload: status is 201 Created': (r) => r.status === 201,
-    'CV upload: response has data.id': (r) => {
-      try {
-        const body = JSON.parse(r.body);
-        return body && body.data && typeof body.data.id !== 'undefined';
-      } catch (_) {
-        return false;
-      }
-    },
-  });
-
   let cvId = null;
   let fileUrl = null;
-  if (uploadOk) {
+  if (response.status === 201) {
     try {
       const body = JSON.parse(response.body);
-      cvId = body.data.id;
-      fileUrl = body.data.fileUrl || body.data.file_url || null;
+      if (body && body.data && body.data.id !== undefined && body.data.id !== null) {
+        cvId = body.data.id;
+        fileUrl = body.data.fileUrl || body.data.file_url || null;
+      }
     } catch (_) {}
   }
 
@@ -93,23 +87,47 @@ export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', con
 }
 
 /**
- * Creates a synthetic PDF byte string of specified size.
- * Tối ưu hóa hiệu năng cao bằng String.repeat() và slice() — O(N) tức thì,
- * triệt tiêu hoàn toàn nghẽn CPU do lặp nối chuỗi bình phương O(N^2).
+ * Creates a structurally valid, padded PDF string of the requested size.
  *
- * @param {number} targetBytes - Approximate file size in bytes
+ * @param {number} targetBytes - Requested file size in bytes
  * @param {string|number} seed - Unique seed for VU/iteration
  * @returns {string}
  */
 export function makeSyntheticPdfBytes(targetBytes = 1024, seed = 0) {
-  const header = `%PDF-1.4\n%TalentAI-PerfTest\n% seed=${seed} size=${targetBytes}\n`;
-  const trailer = '\n%%EOF\n';
-  const fillUnit =
-    'BT /F1 12 Tf 72 720 Td (TalentAI Performance Test CV - Candidate Name: John Doe ' +
-    '- Skills: Java Spring Boot React PostgreSQL Docker Kubernetes - Experience: 5 years) Tj ET\n';
-  const bodyLen = Math.max(0, targetBytes - header.length - trailer.length);
-  const body = fillUnit.repeat(Math.ceil(bodyLen / fillUnit.length)).slice(0, bodyLen);
-  return header + body + trailer;
+  // Keep generated documents parseable while padding inside the content stream.
+  // The ASCII-only payload makes character count equal to byte count.
+  const label = String(seed).replace(/[^\x20-\x7E]/g, '?').replace(/[\\()]/g, '\\$&');
+  const buildPdf = (paddingLength) => {
+    const content = `BT /F1 12 Tf 72 720 Td (TalentAI test CV ${label}) Tj ET\n${' '.repeat(paddingLength)}`;
+    const objects = [
+      '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+      '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+      '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>\nendobj\n',
+      `4 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`,
+      '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+    ];
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    for (const object of objects) {
+      offsets.push(pdf.length);
+      pdf += object;
+    }
+    const xrefOffset = pdf.length;
+    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i < offsets.length; i += 1) {
+      pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+    }
+    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+    return pdf;
+  };
+
+  let paddingLength = 0;
+  let pdf = buildPdf(paddingLength);
+  for (let attempt = 0; attempt < 8 && pdf.length < targetBytes; attempt += 1) {
+    paddingLength += targetBytes - pdf.length;
+    pdf = buildPdf(paddingLength);
+  }
+  return pdf;
 }
 
 /**
@@ -125,19 +143,91 @@ export function makeLargeSyntheticBytes(targetBytes, seed = 0) {
 }
 
 /**
- * Creates a synthetic DOCX string of specified size.
- * Mimics OpenXML / ZIP binary signature (PK\x03\x04).
- * Tối ưu hóa bằng String.repeat() O(N).
+ * Creates a valid, uncompressed DOCX ZIP package of the requested size.
  *
  * @param {number} targetBytes - File size in bytes (e.g. 4MB = 4 * 1024 * 1024)
  * @param {string|number} seed - Seed for unique content
- * @returns {string}
+ * @returns {Uint8Array}
  */
 export function makeSyntheticDocxBytes(targetBytes, seed = 0) {
-  const zipHeader = `PK\x03\x04\x14\x00\x06\x00\x08\x00\x00\x00!\x00[Content_Types].xml\n<!-- TalentAI DOCX seed=${seed} size=${targetBytes} -->\n`;
-  const trailer = '\n<!-- End DOCX -->\n';
-  const chunk = 'TalentAI synthetic DOCX CV candidate profile experience skills education. '.repeat(20) + '\n';
-  const bodyLen = Math.max(0, targetBytes - zipHeader.length - trailer.length);
-  const body = chunk.repeat(Math.ceil(bodyLen / chunk.length)).slice(0, bodyLen);
-  return zipHeader + body + trailer;
+  const label = String(seed).replace(/[^\x20-\x7E]/g, '?').replace(/[&<>]/g, ' ');
+  const crcTable = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let value = n;
+    for (let bit = 0; bit < 8; bit += 1) value = (value & 1) ? (0xEDB88320 ^ (value >>> 1)) : (value >>> 1);
+    crcTable[n] = value >>> 0;
+  }
+  const crc32 = (bytes) => {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i += 1) crc = crcTable[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  };
+  const ascii = (value) => {
+    const bytes = new Uint8Array(value.length);
+    for (let i = 0; i < value.length; i += 1) bytes[i] = value.charCodeAt(i);
+    return bytes;
+  };
+  const write16 = (bytes, offset, value) => {
+    bytes[offset] = value & 0xFF;
+    bytes[offset + 1] = (value >>> 8) & 0xFF;
+  };
+  const write32 = (bytes, offset, value) => {
+    bytes[offset] = value & 0xFF;
+    bytes[offset + 1] = (value >>> 8) & 0xFF;
+    bytes[offset + 2] = (value >>> 16) & 0xFF;
+    bytes[offset + 3] = (value >>> 24) & 0xFF;
+  };
+  const buildDocx = (paddingLength) => {
+    const documentXml = ascii(
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t xml:space="preserve">TalentAI test CV ${label}${' '.repeat(paddingLength)}</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`
+    );
+    const entries = [
+      { name: '[Content_Types].xml', data: ascii('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>') },
+      { name: '_rels/.rels', data: ascii('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>') },
+      { name: 'word/document.xml', data: documentXml },
+    ];
+    for (const entry of entries) {
+      entry.nameBytes = ascii(entry.name);
+      entry.crc = crc32(entry.data);
+    }
+    const localSize = entries.reduce((sum, entry) => sum + 30 + entry.nameBytes.length + entry.data.length, 0);
+    const centralSize = entries.reduce((sum, entry) => sum + 46 + entry.nameBytes.length, 0);
+    const output = new Uint8Array(localSize + centralSize + 22);
+    let localOffset = 0;
+    for (const entry of entries) {
+      write32(output, localOffset, 0x04034B50);
+      write16(output, localOffset + 4, 20);
+      write32(output, localOffset + 14, entry.crc);
+      write32(output, localOffset + 18, entry.data.length);
+      write32(output, localOffset + 22, entry.data.length);
+      write16(output, localOffset + 26, entry.nameBytes.length);
+      output.set(entry.nameBytes, localOffset + 30);
+      output.set(entry.data, localOffset + 30 + entry.nameBytes.length);
+      entry.localOffset = localOffset;
+      localOffset += 30 + entry.nameBytes.length + entry.data.length;
+    }
+    let centralOffset = localOffset;
+    for (const entry of entries) {
+      write32(output, centralOffset, 0x02014B50);
+      write16(output, centralOffset + 4, 20);
+      write16(output, centralOffset + 6, 20);
+      write32(output, centralOffset + 16, entry.crc);
+      write32(output, centralOffset + 20, entry.data.length);
+      write32(output, centralOffset + 24, entry.data.length);
+      write16(output, centralOffset + 28, entry.nameBytes.length);
+      write32(output, centralOffset + 42, entry.localOffset);
+      output.set(entry.nameBytes, centralOffset + 46);
+      centralOffset += 46 + entry.nameBytes.length;
+    }
+    write32(output, centralOffset, 0x06054B50);
+    write16(output, centralOffset + 8, entries.length);
+    write16(output, centralOffset + 10, entries.length);
+    write32(output, centralOffset + 12, centralSize);
+    write32(output, centralOffset + 16, localSize);
+    return output;
+  };
+
+  let docx = buildDocx(0);
+  if (docx.length < targetBytes) docx = buildDocx(targetBytes - docx.length);
+  return docx;
 }
