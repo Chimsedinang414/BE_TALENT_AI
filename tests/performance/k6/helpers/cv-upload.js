@@ -79,8 +79,16 @@ export function uploadCv(baseUrl, token, fileBytes, filename = 'resume.pdf', con
       if (body && body.data && body.data.id !== undefined && body.data.id !== null) {
         cvId = body.data.id;
         fileUrl = body.data.fileUrl || body.data.file_url || null;
+      } else {
+        const topLevelKeys = body && typeof body === 'object' ? Object.keys(body).join(',') : '(non-object)';
+        const dataKeys = body && body.data && typeof body.data === 'object'
+          ? Object.keys(body.data).join(',')
+          : '(missing)';
+        console.error(`[uploadCv] HTTP 201 but response has no data.id; top-level keys=${topLevelKeys}; data keys=${dataKeys}`);
       }
-    } catch (_) {}
+    } catch (err) {
+      console.error(`[uploadCv] HTTP 201 but response is not valid JSON: ${err}`);
+    }
   }
 
   return { cvId, fileUrl, response };
