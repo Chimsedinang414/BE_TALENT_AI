@@ -40,9 +40,14 @@ const integrityRate = new Rate('cv_smoke_sha256_integrity_rate');
 
 export const options = {
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
-  vus: 1,
-  iterations: 1,
-  maxDuration: '2m',
+  scenarios: {
+    smoke: {
+      executor: 'shared-iterations',
+      vus: 1,
+      iterations: 1,
+      maxDuration: '2m',
+    },
+  },
 
   thresholds: {
     // Ngưỡng SLO chuẩn theo đặc tả: p95 < 1500ms cho tải lên và nộp đơn
@@ -105,7 +110,9 @@ export default function (data) {
   group('Step 2: Upload 1MB Standard CV', () => {
     const startTime = Date.now();
     const uploadResult = uploadCv(BASE_URL, token, fileBytes, filename, 'application/pdf');
-    const duration = Date.now() - startTime;
+    const duration = uploadResult.response.timings
+      ? uploadResult.response.timings.duration
+      : Date.now() - startTime;
     uploadDuration.add(duration);
 
     const ok = check(uploadResult.response, {
