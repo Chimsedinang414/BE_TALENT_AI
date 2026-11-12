@@ -82,8 +82,7 @@ logs/
 
 # ---- Reports (Internal Documentation) ----
 /docs/job-application-grpc-work.md
-docs/reports/*.md
-**/reports/*.md
+docs/reports/
 
 .neon
 # Deployment documentation & credentials
