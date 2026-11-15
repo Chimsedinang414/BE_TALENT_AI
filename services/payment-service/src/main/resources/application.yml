@@ -68,11 +68,13 @@ springdoc:
     try-it-out-enabled: true
 
 payment:
-  payos:
-    client-id: ${PAYOS_CLIENT_ID:}
-    api-key: ${PAYOS_API_KEY:}
-    checksum-key: ${PAYOS_CHECKSUM_KEY:}
-    base-url: ${PAYOS_BASE_URL:https://api-merchant.payos.vn}
+  vietqr:
+    bank-id: ${VIETQR_BANK_ID:970422}
+    account-no: ${VIETQR_ACCOUNT_NO:0123456789}
+    account-name: ${VIETQR_ACCOUNT_NAME:TALENTAI}
+    template: ${VIETQR_TEMPLATE:compact2}
+    webhook-secret: ${VIETQR_WEBHOOK_SECRET:}
+    base-url: ${VIETQR_BASE_URL:https://img.vietqr.io}
   momo:
     partner-code: ${MOMO_PARTNER_CODE:}
     access-key: ${MOMO_ACCESS_KEY:}

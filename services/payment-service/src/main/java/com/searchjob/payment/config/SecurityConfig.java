@@ -43,7 +43,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/health", "/ready", "/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/v1/webhooks/**").permitAll()
-                        .requestMatchers("/api/v1/orders", "/api/v1/orders/**").hasAnyRole("RECRUITER", "ADMIN")
+                        .requestMatchers("/api/v1/orders", "/api/v1/orders/**", "/api/v1/payments", "/api/v1/payments/**").hasAnyRole("RECRUITER", "ADMIN")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthenticationFilter(authenticator),

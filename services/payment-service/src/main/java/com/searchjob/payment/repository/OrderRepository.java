@@ -3,6 +3,8 @@ package com.searchjob.payment.repository;
 import com.searchjob.payment.entity.Order;
 import com.searchjob.payment.entity.OrderStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -28,6 +30,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     Optional<Order> findByIdWithLock(@Param("id") UUID id);
 
     List<Order> findByUserIdOrderByCreatedAtDesc(UUID userId);
+
+    Page<Order> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
+
+    Page<Order> findByUserIdAndStatusOrderByCreatedAtDesc(UUID userId, OrderStatus status, Pageable pageable);
 
     @Query("SELECT o FROM Order o WHERE o.status = :status AND o.expiresAt < :now")
     List<Order> findExpiredOrders(@Param("status") OrderStatus status, @Param("now") Instant now);

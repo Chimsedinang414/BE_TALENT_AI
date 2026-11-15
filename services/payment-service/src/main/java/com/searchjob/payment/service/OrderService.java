@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.payment.dto.request.CreateOrderRequest;
 import com.searchjob.payment.dto.response.OrderResponse;
+import com.searchjob.payment.dto.response.OrderStatusResponse;
 import com.searchjob.payment.entity.IdempotencyKey;
 import com.searchjob.payment.entity.Order;
 import com.searchjob.payment.entity.OrderStatus;
@@ -19,10 +20,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -42,6 +46,7 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final PaymentGatewayRegistry gatewayRegistry;
+    private final PricingService pricingService;
     private final IdempotencyKeyRepository idempotencyKeyRepository;
     private final ObjectMapper objectMapper;
     private final int orderExpiryMinutes;
@@ -50,11 +55,13 @@ public class OrderService {
     @Autowired
     public OrderService(OrderRepository orderRepository,
                         PaymentGatewayRegistry gatewayRegistry,
+                        PricingService pricingService,
                         @Autowired(required = false) IdempotencyKeyRepository idempotencyKeyRepository,
                         @Autowired(required = false) ObjectMapper objectMapper,
                         @Value("${payment.order-expiry-minutes:15}") int orderExpiryMinutes) {
         this.orderRepository = orderRepository;
         this.gatewayRegistry = gatewayRegistry;
+        this.pricingService = pricingService != null ? pricingService : new PricingService();
         this.idempotencyKeyRepository = idempotencyKeyRepository;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper().findAndRegisterModules();
         this.orderExpiryMinutes = orderExpiryMinutes;
@@ -62,13 +69,28 @@ public class OrderService {
 
     public OrderService(OrderRepository orderRepository,
                         PaymentGatewayRegistry gatewayRegistry,
+                        PricingService pricingService,
                         int orderExpiryMinutes) {
-        this(orderRepository, gatewayRegistry, null, null, orderExpiryMinutes);
+        this(orderRepository, gatewayRegistry, pricingService, null, null, orderExpiryMinutes);
+    }
+
+    public OrderService(OrderRepository orderRepository,
+                        PaymentGatewayRegistry gatewayRegistry,
+                        IdempotencyKeyRepository idempotencyKeyRepository,
+                        ObjectMapper objectMapper,
+                        int orderExpiryMinutes) {
+        this(orderRepository, gatewayRegistry, new PricingService(), idempotencyKeyRepository, objectMapper, orderExpiryMinutes);
+    }
+
+    public OrderService(OrderRepository orderRepository,
+                        PaymentGatewayRegistry gatewayRegistry,
+                        int orderExpiryMinutes) {
+        this(orderRepository, gatewayRegistry, new PricingService(), null, null, orderExpiryMinutes);
     }
 
     public OrderService(OrderRepository orderRepository, PaymentGatewayPort paymentGatewayPort,
                         int orderExpiryMinutes) {
-        this(orderRepository, new PaymentGatewayRegistry(List.of(paymentGatewayPort)), orderExpiryMinutes);
+        this(orderRepository, new PaymentGatewayRegistry(List.of(paymentGatewayPort)), new PricingService(), orderExpiryMinutes);
     }
 
     public OrderResponse createOrder(UUID userId, CreateOrderRequest request) {
@@ -82,12 +104,12 @@ public class OrderService {
                 : null;
 
         String provider = request.paymentMethod() == null || request.paymentMethod().isBlank()
-                ? "PAYOS"
+                ? "VIETQR"
                 : request.paymentMethod().trim().toUpperCase(java.util.Locale.ROOT);
 
         String requestHash = null;
         if (normalizedIdempotencyKey != null && idempotencyKeyRepository != null) {
-            requestHash = calculateRequestHash(userId, request, provider);
+            requestHash = calculateRequestHash(userId, request, provider, request.amount());
             Optional<IdempotencyKey> existing = idempotencyKeyRepository
                     .findByKeyAndExpiresAtAfter(normalizedIdempotencyKey, Instant.now());
             if (existing.isPresent()) {
@@ -104,6 +126,10 @@ public class OrderService {
             }
         }
 
+        // Server-side price validation to prevent price tampering
+        BigDecimal verifiedAmount = pricingService.resolvePrice(request.itemType(), request.itemId());
+        pricingService.validatePrice(request.itemType(), request.itemId(), request.amount());
+
         PaymentGatewayPort paymentGatewayPort = gatewayRegistry.get(provider);
         long orderCode = generateUniqueOrderCode();
         Instant now = Instant.now();
@@ -119,7 +145,7 @@ public class OrderService {
                 userId,
                 request.itemType(),
                 request.itemId(),
-                request.amount(),
+                verifiedAmount,
                 "VND",
                 description,
                 OrderStatus.PENDING,
@@ -135,7 +161,7 @@ public class OrderService {
 
         PaymentLinkCommand command = new PaymentLinkCommand(
                 orderCode,
-                request.amount(),
+                verifiedAmount,
                 description,
                 request.returnUrl(),
                 request.cancelUrl()
@@ -185,6 +211,52 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public OrderStatusResponse getOrderStatus(UUID orderId, UUID currentUserId, boolean isAdmin) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new OrderNotFoundException("Order with ID " + orderId + " not found"));
+
+        if (!isAdmin && !order.getUserId().equals(currentUserId)) {
+            throw new AccessDeniedException("You do not have permission to view this order");
+        }
+
+        return OrderStatusResponse.from(order);
+    }
+
+    @Transactional
+    public OrderResponse cancelOrder(UUID orderId, UUID currentUserId, boolean isAdmin, String cancellationReason) {
+        Order order = orderRepository.findByIdWithLock(orderId)
+                .orElseThrow(() -> new OrderNotFoundException("Order with ID " + orderId + " not found"));
+
+        if (!isAdmin && !order.getUserId().equals(currentUserId)) {
+            throw new AccessDeniedException("You do not have permission to cancel this order");
+        }
+
+        if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.CREATED) {
+            throw new InvalidOrderStateException("Chỉ có thể hủy đơn hàng ở trạng thái PENDING. Trạng thái hiện tại: " + order.getStatus());
+        }
+
+        try {
+            PaymentGatewayPort gateway = gatewayRegistry.get(order.getPaymentProvider());
+            gateway.cancelPaymentLink(order.getOrderCode(), cancellationReason != null ? cancellationReason : "User cancelled");
+        } catch (Exception e) {
+            log.warn("Failed to notify gateway of order cancellation: {}", e.getMessage());
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
+        order = orderRepository.save(order);
+        log.info("Order {} cancelled successfully by user {}", order.getOrderCode(), currentUserId);
+        return OrderResponse.from(order);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<OrderResponse> getMyOrders(UUID userId, OrderStatus status, Pageable pageable) {
+        Page<Order> orders = (status != null)
+                ? orderRepository.findByUserIdAndStatusOrderByCreatedAtDesc(userId, status, pageable)
+                : orderRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
+        return orders.map(OrderResponse::from);
+    }
+
+    @Transactional(readOnly = true)
     public List<OrderResponse> getMyOrders(UUID userId) {
         return orderRepository.findByUserIdOrderByCreatedAtDesc(userId)
                 .stream()
@@ -206,9 +278,9 @@ public class OrderService {
         return code;
     }
 
-    private String calculateRequestHash(UUID userId, CreateOrderRequest request, String provider) {
+    private String calculateRequestHash(UUID userId, CreateOrderRequest request, String provider, BigDecimal amount) {
         String raw = userId + "|" + request.itemType() + "|" + request.itemId() + "|"
-                + request.amount() + "|" + provider;
+                + amount + "|" + provider;
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(raw.getBytes(StandardCharsets.UTF_8));

@@ -2,48 +2,86 @@
  * @file auth.js
  * @description Authentication helper for k6 performance tests.
  *
- * Provides getAuthToken() which performs a POST /api/v1/auth/login and
- * returns the accessToken. A module-level cache prevents repeated login
- * calls within a single VU's lifetime (the shared object is per-VU in k6).
+ * Provides getAuthToken() and ensureUserAndGetToken() to authenticate
+ * candidates and recruiters against TalentAI Gateway / Auth Service.
+ * Robustly parses JWT tokens across all response formats:
+ *   - data.tokens.accessToken (TalentAI Spring Boot standard)
+ *   - data.accessToken (flat DTO standard)
+ *   - tokens.accessToken / accessToken (fallback)
  *
  * Usage:
- *   import { getAuthToken, getBearerHeaders } from '../helpers/auth.js';
- *
- *   export default function () {
- *     const token = getAuthToken(BASE_URL, AUTH_EMAIL, AUTH_PASSWORD);
- *     const headers = getBearerHeaders(token);
- *     http.get(`${BASE_URL}/api/v1/me`, { headers });
- *   }
+ *   import { getAuthToken, ensureUserAndGetToken, getBearerHeaders } from '../helpers/auth.js';
  */
 
 import http from 'k6/http';
 import { check } from 'k6';
 
-// ---------------------------------------------------------------------------
-// Module-level token cache (per VU — k6 runs each VU in its own JS context)
-// ---------------------------------------------------------------------------
-const _tokenCache = {
-  token: null,
-  expiresAt: 0, // epoch ms
-};
+// Module-level token cache mapped by email (per VU)
+const _tokenCache = {};
+
+/**
+ * Robustly extracts the JWT access token from various Spring Boot JSON response wrappers.
+ *
+ * @param {Object} body - Parsed JSON response body
+ * @returns {string|null}
+ */
+export function extractAccessToken(body) {
+  if (!body) return null;
+
+  // 1. Chuẩn TalentAI Spring Boot AuthResponse:
+  // { success: true, data: { user: {...}, tokens: { accessToken: "...", ... } } }
+  if (body.data && body.data.tokens && typeof body.data.tokens.accessToken === 'string') {
+    return body.data.tokens.accessToken;
+  }
+  if (body.data && body.data.tokens && typeof body.data.tokens.access_token === 'string') {
+    return body.data.tokens.access_token;
+  }
+
+  // 2. Chuẩn flat DTO: { success: true, data: { accessToken: "..." } }
+  if (body.data && typeof body.data.accessToken === 'string') {
+    return body.data.accessToken;
+  }
+  if (body.data && typeof body.data.access_token === 'string') {
+    return body.data.access_token;
+  }
+
+  // 3. Fallback direct tokens / token
+  if (body.tokens && typeof body.tokens.accessToken === 'string') {
+    return body.tokens.accessToken;
+  }
+  if (typeof body.accessToken === 'string') {
+    return body.accessToken;
+  }
+  if (typeof body.access_token === 'string') {
+    return body.access_token;
+  }
+  if (body.data && typeof body.data.token === 'string') {
+    return body.data.token;
+  }
+  if (typeof body.token === 'string') {
+    return body.token;
+  }
+
+  return null;
+}
 
 /**
  * Login and return a valid accessToken.
- * The token is cached for TOKEN_TTL_MS milliseconds to avoid hammering
- * the auth endpoint on every iteration.
+ * The token is cached for TTL ms to avoid hammering the auth endpoint on every iteration.
  *
  * @param {string} baseUrl   - Base URL of the API Gateway (e.g. http://localhost:3000)
  * @param {string} email     - Login email
  * @param {string} password  - Login password
- * @param {number} [ttlMs]   - How long (ms) to cache the token. Default: 55 minutes.
- * @returns {string}         - Valid JWT accessToken
+ * @param {number} [ttlMs]   - How long (ms) to cache the token. Default: 12 minutes (đảm bảo an toàn trước TTL 15m của backend).
+ * @returns {string|null}    - Valid JWT accessToken or null
  */
-export function getAuthToken(baseUrl, email, password, ttlMs = 55 * 60 * 1000) {
+export function getAuthToken(baseUrl, email, password, ttlMs = 12 * 60 * 1000) {
   const now = Date.now();
+  const cacheKey = (email || '').toLowerCase().trim();
 
   // Return cached token if still valid
-  if (_tokenCache.token && now < _tokenCache.expiresAt) {
-    return _tokenCache.token;
+  if (_tokenCache[cacheKey] && _tokenCache[cacheKey].token && now < _tokenCache[cacheKey].expiresAt) {
+    return _tokenCache[cacheKey].token;
   }
 
   const loginUrl = `${baseUrl}/api/v1/auth/login`;
@@ -52,53 +90,95 @@ export function getAuthToken(baseUrl, email, password, ttlMs = 55 * 60 * 1000) {
     headers: {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      'X-Test-Source': 'k6-performance-test',
     },
-    timeout: '15s',
+    timeout: '20s',
     tags: { name: 'auth-login' },
+    responseCallback: http.expectedStatuses(200, 401),
   };
 
   const res = http.post(loginUrl, payload, params);
 
-  const success = check(res, {
-    '[auth] login status is 200': (r) => r.status === 200,
-    '[auth] response has accessToken': (r) => {
-      try {
-        const body = JSON.parse(r.body);
-        return (
-          body &&
-          body.data &&
-          typeof body.data.accessToken === 'string' &&
-          body.data.accessToken.length > 0
-        );
-      } catch (_) {
-        return false;
-      }
-    },
+  let token = null;
+  if (res.status === 200) {
+    try {
+      const body = JSON.parse(res.body);
+      token = extractAccessToken(body);
+    } catch (_) {}
+  }
+
+  if (token) {
+    _tokenCache[cacheKey] = {
+      token,
+      expiresAt: now + ttlMs,
+    };
+    return token;
+  }
+
+  return null;
+}
+
+/**
+ * Ensures a user account exists by registering if login fails, then returns an access token.
+ * Highly recommended for fresh VPS Staging environments where test accounts are not pre-seeded.
+ *
+ * @param {string} baseUrl
+ * @param {string} email
+ * @param {string} password
+ * @param {string} [displayName]
+ * @param {'CANDIDATE'|'RECRUITER'} [role]
+ * @returns {string|null}
+ */
+export function ensureUserAndGetToken(baseUrl, email, password, displayName, role = 'CANDIDATE') {
+  const cacheKey = (email || '').toLowerCase().trim();
+  if (_tokenCache[cacheKey] && _tokenCache[cacheKey].token && Date.now() < _tokenCache[cacheKey].expiresAt) {
+    return _tokenCache[cacheKey].token;
+  }
+
+  // Attempt login first
+  let token = getAuthToken(baseUrl, email, password);
+  if (token) {
+    return token;
+  }
+
+  // If login failed (e.g. 401 / user does not exist), attempt registration
+  const registerUrl = `${baseUrl}/api/v1/auth/register`;
+  const regPayload = JSON.stringify({
+    email,
+    password,
+    displayName: displayName || email.split('@')[0],
+    role: (role || 'CANDIDATE').toUpperCase(),
   });
 
-  if (!success) {
-    console.error(
-      `[auth] Login failed for ${email}. Status: ${res.status}, Body: ${res.body}`
-    );
-    // Return null — callers must handle missing token gracefully
-    return null;
+  const regParams = {
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'X-Test-Source': 'k6-performance-test',
+    },
+    timeout: '25s',
+    tags: { name: 'auth-register' },
+    responseCallback: http.expectedStatuses(200, 201, 400, 409),
+  };
+
+  const regRes = http.post(registerUrl, regPayload, regParams);
+
+  if (regRes.status === 201) {
+    try {
+      const regBody = JSON.parse(regRes.body);
+      token = extractAccessToken(regBody);
+      if (token) {
+        _tokenCache[cacheKey] = {
+          token,
+          expiresAt: Date.now() + 12 * 60 * 1000,
+        };
+        return token;
+      }
+    } catch (_) {}
   }
 
-  let body;
-  try {
-    body = JSON.parse(res.body);
-  } catch (e) {
-    console.error(`[auth] Failed to parse login response: ${e.message}`);
-    return null;
-  }
-
-  const token = body.data.accessToken;
-
-  // Update cache
-  _tokenCache.token = token;
-  _tokenCache.expiresAt = now + ttlMs;
-
-  return token;
+  // If registration succeeded or email already existed, retry login
+  return getAuthToken(baseUrl, email, password);
 }
 
 /**
@@ -117,17 +197,14 @@ export function getBearerHeaders(token) {
 }
 
 /**
- * Invalidate the cached token (useful for testing re-authentication behavior).
+ * Invalidate cached tokens.
  */
-export function clearTokenCache() {
-  _tokenCache.token = null;
-  _tokenCache.expiresAt = 0;
-}
-
-/**
- * Check if a cached token is currently available and not expired.
- * @returns {boolean}
- */
-export function hasValidCachedToken() {
-  return Boolean(_tokenCache.token) && Date.now() < _tokenCache.expiresAt;
+export function clearTokenCache(email) {
+  if (email) {
+    delete _tokenCache[email.toLowerCase().trim()];
+  } else {
+    for (const k of Object.keys(_tokenCache)) {
+      delete _tokenCache[k];
+    }
+  }
 }

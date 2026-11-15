@@ -214,13 +214,14 @@ class PasswordServiceTest {
         passwordService.requestPasswordReset(request);
 
         String rawToken = sentRawToken.get();
-        assertThat(rawToken).hasSize(64); // 32 bytes hex = 64 characters
+        assertThat(rawToken).matches("^\\d{6}$"); // 6-digit numeric OTP
 
         assertThat(deletedTokenUserIds).contains(sampleUser.getId());
         assertThat(savedTokens).hasSize(1);
         PasswordResetToken savedToken = savedTokens.get(0);
         assertThat(savedToken.getUser()).isEqualTo(sampleUser);
         assertThat(savedToken.getTokenHash()).isEqualTo(JwtTokenProvider.hashToken(rawToken));
+        assertThat(savedToken.getExpiresAt()).isBeforeOrEqualTo(Instant.now().plus(5, ChronoUnit.MINUTES));
 
         // Verify email was dispatched
         assertThat(emailSent.get()).isTrue();
