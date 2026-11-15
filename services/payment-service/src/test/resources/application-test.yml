@@ -35,11 +35,13 @@ jwt:
 payment:
   scheduling:
     enabled: false
-  payos:
-    client-id: test-client-id
-    api-key: test-api-key
-    checksum-key: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-    base-url: https://api-merchant.payos.vn
+  vietqr:
+    bank-id: 970422
+    account-no: 0123456789
+    account-name: TALENTAI
+    template: compact2
+    webhook-secret: test-secret
+    base-url: https://img.vietqr.io
   order-expiry-minutes: 15
   kafka:
     topic: searchjob.payment.events
