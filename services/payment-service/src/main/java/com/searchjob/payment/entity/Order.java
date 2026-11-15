@@ -36,7 +36,7 @@ public class Order {
     private String itemId;
 
     @Column(name = "payment_provider", nullable = false, length = 50)
-    private String paymentProvider = "PAYOS";
+    private String paymentProvider = "VIETQR";
 
     @Column(name = "provider_order_id", length = 150)
     private String providerOrderId;
