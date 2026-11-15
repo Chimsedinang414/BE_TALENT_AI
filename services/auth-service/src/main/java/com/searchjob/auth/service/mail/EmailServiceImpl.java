@@ -57,66 +57,70 @@ public class EmailServiceImpl implements EmailService {
             }
 
             helper.setTo(recipientEmail);
-            helper.setSubject("Yêu cầu đặt lại mật khẩu - TalentAI Platform");
+            helper.setSubject("Mã OTP xác nhận đổi mật khẩu - " + fromName);
 
-            String htmlBody = buildPasswordResetHtml(safeName, resetUrl);
-            helper.setText(htmlBody, true);
+            String htmlBody = buildPasswordResetHtml(safeName, resetToken);
+            String plainText = buildPasswordResetPlainText(safeName, resetToken);
+            helper.setText(plainText, htmlBody);
 
             mailSender.send(message);
-            log.info("[EmailService] Password reset email successfully dispatched to {}", recipientEmail);
+            log.info("[EmailService] Password reset OTP email successfully dispatched to {}", recipientEmail);
         } catch (MessagingException | RuntimeException ex) {
             log.error("[EmailService] Failed to send password reset email: {}", ex.getMessage());
         }
     }
 
-    public String buildPasswordResetHtml(String recipientName, String resetUrl) {
+    public String buildPasswordResetPlainText(String recipientName, String otpCode) {
+        return "Xin chào " + recipientName + ",\n\n"
+                + "Chúng tôi nhận được yêu cầu đổi mật khẩu cho tài khoản của bạn.\n\n"
+                + "Mã OTP xác nhận của bạn là:\n\n"
+                + "**" + otpCode + "**\n\n"
+                + "Mã OTP có hiệu lực trong 5 phút và chỉ được sử dụng một lần.\n\n"
+                + "Vui lòng không chia sẻ mã OTP này với bất kỳ ai để đảm bảo an toàn cho tài khoản.\n\n"
+                + "Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email.\n\n"
+                + "Trân trọng,\n"
+                + "Đội ngũ hỗ trợ " + fromName;
+    }
+
+    public String buildPasswordResetHtml(String recipientName, String otpCode) {
         return "<!DOCTYPE html>"
                 + "<html lang=\"vi\">"
                 + "<head>"
                 + "  <meta charset=\"UTF-8\">"
                 + "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
-                + "  <title>Đặt lại mật khẩu TalentAI</title>"
+                + "  <title>Mã OTP đổi mật khẩu</title>"
                 + "  <style>"
                 + "    body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f4f6f9; color: #1e293b; }"
                 + "    .container { max-width: 600px; margin: 30px auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03); border: 1px solid #e2e8f0; }"
-                + "    .header { background: linear-gradient(135deg, #2563eb, #1d4ed8); padding: 32px 24px; text-align: center; color: #ffffff; }"
-                + "    .brand-title { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }"
-                + "    .brand-sub { margin-top: 6px; font-size: 14px; opacity: 0.9; }"
+                + "    .header { background: linear-gradient(135deg, #9261dfff, #1d4ed8); padding: 28px 24px; text-align: center; color: #ffffff; }"
+                + "    .brand-title { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }"
                 + "    .content { padding: 32px 28px; line-height: 1.6; font-size: 15px; }"
-                + "    .greeting { font-size: 17px; font-weight: 600; margin-bottom: 16px; color: #0f172a; }"
-                + "    .btn-container { text-align: center; margin: 32px 0; }"
-                + "    .btn { display: inline-block; background-color: #2563eb; color: #ffffff !important; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-size: 15px; font-weight: 600; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25); transition: background-color 0.2s; }"
-                + "    .warning-box { background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 14px 16px; border-radius: 6px; margin: 24px 0; font-size: 14px; color: #92400e; }"
-                + "    .fallback-link { word-break: break-all; color: #2563eb; font-size: 13px; background-color: #f8fafc; padding: 10px 14px; border-radius: 6px; border: 1px solid #e2e8f0; display: block; margin-top: 8px; }"
-                + "    .footer { background-color: #f8fafc; padding: 20px 24px; text-align: center; font-size: 13px; color: #64748b; border-top: 1px solid #e2e8f0; }"
+                + "    .greeting { font-size: 16px; margin-bottom: 16px; color: #0f172a; }"
+                + "    .otp-container { text-align: center; margin: 28px 0; }"
+                + "    .otp-code { display: inline-block; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #2563eb; background-color: #eff6ff; border: 2px dashed #3b82f6; border-radius: 8px; padding: 14px 28px; }"
+                + "    .notice { margin: 20px 0 12px 0; color: #334155; }"
+                + "    .warning { color: #dc2626; font-weight: 500; margin-bottom: 16px; }"
+                + "    .footer { background-color: #f8fafc; padding: 20px 24px; font-size: 14px; color: #334155; border-top: 1px solid #e2e8f0; }"
                 + "  </style>"
                 + "</head>"
                 + "<body>"
                 + "  <div class=\"container\">"
                 + "    <div class=\"header\">"
-                + "      <div class=\"brand-title\">TalentAI Platform</div>"
-                + "      <div class=\"brand-sub\">Nền tảng tuyển dụng & kết nối việc làm thông minh</div>"
+                + "      <div class=\"brand-title\">" + escapeHtml(fromName) + "</div>"
                 + "    </div>"
                 + "    <div class=\"content\">"
-                + "      <div class=\"greeting\">Xin chào " + escapeHtml(recipientName) + ",</div>"
-                + "      <p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn trên nền tảng <strong>TalentAI</strong>.</p>"
-                + "      <p>Để hoàn tất việc đặt lại mật khẩu, vui lòng nhấn vào nút bên dưới:</p>"
-                + "      <div class=\"btn-container\">"
-                + "        <a href=\"" + resetUrl + "\" class=\"btn\" target=\"_blank\">Đặt lại mật khẩu</a>"
+                + "      <div class=\"greeting\">Xin chào <strong>" + escapeHtml(recipientName) + "</strong>,</div>"
+                + "      <p>Chúng tôi nhận được yêu cầu đổi mật khẩu cho tài khoản của bạn.</p>"
+                + "      <p>Mã OTP xác nhận của bạn là:</p>"
+                + "      <div class=\"otp-container\">"
+                + "        <span class=\"otp-code\">" + escapeHtml(otpCode) + "</span>"
                 + "      </div>"
-                + "      <div class=\"warning-box\">"
-                + "        <strong>Lưu ý bảo mật:</strong>"
-                + "        <ul style=\"margin: 6px 0 0 0; padding-left: 18px;\">"
-                + "          <li>Liên kết này chỉ có hiệu lực trong <strong>15 phút</strong> kể từ khi yêu cầu được gửi.</li>"
-                + "          <li>Nếu bạn không yêu cầu đặt lại mật khẩu, bạn hoàn toàn có thể bỏ qua email này. Tài khoản của bạn vẫn an toàn.</li>"
-                + "        </ul>"
-                + "      </div>"
-                + "      <p style=\"font-size: 13px; color: #64748b;\">Nếu nút trên không mở được, bạn có thể sao chép và dán liên kết sau vào trình duyệt:</p>"
-                + "      <a href=\"" + resetUrl + "\" class=\"fallback-link\">" + resetUrl + "</a>"
+                + "      <p class=\"notice\">Mã OTP có hiệu lực trong <strong>5 phút</strong> và chỉ được sử dụng một lần.</p>"
+                + "      <p class=\"warning\">Vui lòng không chia sẻ mã OTP này với bất kỳ ai để đảm bảo an toàn cho tài khoản.</p>"
+                + "      <p>Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email.</p>"
                 + "    </div>"
                 + "    <div class=\"footer\">"
-                + "      <p style=\"margin: 0;\">© " + java.time.Year.now().getValue() + " TalentAI Platform. Mọi quyền được bảo lưu.</p>"
-                + "      <p style=\"margin: 4px 0 0 0;\">Email tự động, vui lòng không phản hồi trực tiếp vào địa chỉ này.</p>"
+                + "      <p style=\"margin: 0;\">Trân trọng,<br><strong>Đội ngũ hỗ trợ " + escapeHtml(fromName) + "</strong></p>"
                 + "    </div>"
                 + "  </div>"
                 + "</body>"

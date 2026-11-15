@@ -23,7 +23,7 @@ class EmailServiceTest {
     private final Session session = Session.getInstance(new Properties());
 
     @Test
-    @DisplayName("should build HTML template containing recipient name, CTA button, security warning and fallback link")
+    @DisplayName("should build HTML and plain text template containing recipient name, OTP code, security warning and 5 min expiry")
     void should_build_html_template_with_required_elements() {
         EmailServiceImpl emailService = new EmailServiceImpl(
                 new StaticObjectProvider<>(null),
@@ -32,17 +32,23 @@ class EmailServiceTest {
                 "TalentAI Platform"
         );
 
-        String rawToken = "d5c4b8e1f2a3456789abcdef0123456789abcdef0123456789abcdef01234567";
-        String resetUrl = "http://localhost:3000/reset-password?token=" + rawToken;
-        String html = emailService.buildPasswordResetHtml("Nguyễn Văn A", resetUrl);
+        String otpCode = "582914";
+        String html = emailService.buildPasswordResetHtml("Nguyễn Văn A", otpCode);
+        String plainText = emailService.buildPasswordResetPlainText("Nguyễn Văn A", otpCode);
 
         assertThat(html)
                 .contains("TalentAI Platform")
+                .contains("Xin chào <strong>Nguyễn Văn A</strong>")
+                .contains("Mã OTP xác nhận của bạn là:")
+                .contains(otpCode)
+                .contains("5 phút")
+                .contains("Vui lòng không chia sẻ mã OTP này");
+
+        assertThat(plainText)
                 .contains("Xin chào Nguyễn Văn A")
-                .contains("Đặt lại mật khẩu")
-                .contains(resetUrl)
-                .contains("15 phút")
-                .contains("Lưu ý bảo mật");
+                .contains("**" + otpCode + "**")
+                .contains("5 phút")
+                .contains("Đội ngũ hỗ trợ TalentAI Platform");
     }
 
     @Test
@@ -81,7 +87,7 @@ class EmailServiceTest {
         assertThat(sendCalled.get()).isTrue();
         MimeMessage message = sentMessage.get();
         assertThat(message).isNotNull();
-        assertThat(message.getSubject()).contains("Yêu cầu đặt lại mật khẩu");
+        assertThat(message.getSubject()).contains("Mã OTP xác nhận đổi mật khẩu");
 
         Address[] recipients = message.getRecipients(Message.RecipientType.TO);
         assertThat(recipients).isNotNull().hasSize(1);

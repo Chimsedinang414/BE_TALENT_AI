@@ -35,7 +35,7 @@ public class OpenApiConfig {
                         .title("TalentAI — Payment Service API")
                         .description(
                                 "Microservice xử lý thanh toán (Payment Service) cho nền tảng tuyển dụng TalentAI. "
-                                + "Bao gồm: Tạo đơn hàng và thanh toán VietQR qua cổng PayOS, tra cứu trạng thái đơn, "
+                                + "Bao gồm: Tạo đơn hàng và thanh toán chuẩn VietQR, tra cứu trạng thái đơn, "
                                 + "tiếp nhận webhook callback có xác thực chữ ký HMAC-SHA256, và cơ chế Transactional Outbox."
                         )
                         .version("1.0.0")

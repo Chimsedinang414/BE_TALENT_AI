@@ -104,12 +104,35 @@ export function logTestSummary(data, opts = {}) {
   const totalReqs = getMetric(data, 'http_reqs', 'count');
 
   // ── SLA Verdict ────────────────────────────────────────────────────────────
-  const slaP95Pass    = p95   !== undefined && p95   < slaP95Limit;
-  const slaP99Pass    = p99   !== undefined ? p99   < slaP99Limit : true;
-  const slaErrorPass  = errorRate !== undefined && errorRate <= slaErrorLimit;
-  const slaOverall    = slaP95Pass && slaP99Pass && slaErrorPass;
+  const minRequiredReqs = (opts && opts.minReqs) || (scenarioName.toLowerCase().includes('smoke') ? 2 : 10);
+  const hasExecutedRequests = typeof totalReqs === 'number' && totalReqs >= minRequiredReqs;
+  const slaP95Pass    = hasExecutedRequests && p95   !== undefined && p95   < slaP95Limit;
+  const slaP99Pass    = hasExecutedRequests && (p99   !== undefined ? p99   < slaP99Limit : true);
+  const slaErrorPass  = hasExecutedRequests && errorRate !== undefined && errorRate <= slaErrorLimit;
+  const slaCheckPass  = hasExecutedRequests && checkRate !== undefined && checkRate >= 0.90;
+  const slaOverall    = hasExecutedRequests && slaP95Pass && slaP99Pass && slaErrorPass && slaCheckPass;
 
-  const verdict = slaOverall ? '✅  PASS — All SLAs met' : '❌  FAIL — One or more SLAs violated';
+  let verdict = '❌  FAIL — One or more SLAs violated';
+  if (!hasExecutedRequests) {
+    verdict = `❌  FAIL — Insufficient HTTP requests executed (${totalReqs || 0} < ${minRequiredReqs} expected)`;
+  } else if (!slaCheckPass) {
+    verdict = `❌  FAIL — Check verification rate failed (${fmtRate(checkRate)} < 90.000%)`;
+  } else if (slaOverall) {
+    verdict = '✅  PASS — All SLAs met';
+  }
+
+  // Quét toàn bộ thresholds k6 (bao gồm custom thresholds như deadlock_count==0, 5xx==0)
+  const failedThresholds = [];
+  if (data && data.metrics) {
+    for (const [name, m] of Object.entries(data.metrics)) {
+      for (const [expr, t] of Object.entries(m.thresholds || {})) {
+        if (!t.ok) failedThresholds.push(`${name}: ${expr}`);
+      }
+    }
+  }
+  if (failedThresholds.length > 0) {
+    verdict = `❌  FAIL — thresholds crossed:\n    ${failedThresholds.join('\n    ')}`;
+  }
 
   // ── Custom Trend Metrics (optional — e.g. cache tests) ────────────────────
   const coldP95 = getMetric(data, 'cold_cache_duration', 'p(95)');
@@ -139,7 +162,7 @@ export function logTestSummary(data, opts = {}) {
   output += `${thinLine}\n`;
   output += `  Metric        Value           SLA Limit    Status\n`;
   output += `  ${'-'.repeat(60)}\n`;
-  output += `  Error Rate    ${String(fmtRate(errorRate)).padEnd(16)}  < 0.500%     ${slaErrorPass ? '✅ PASS' : '❌ FAIL'}\n`;
+  output += `  Error Rate    ${String(fmtRate(errorRate)).padEnd(16)}  < ${String(fmtRate(slaErrorLimit)).padEnd(10)} ${slaErrorPass ? '✅ PASS' : '❌ FAIL'}\n`;
   output += `  Check Rate    ${String(fmtRate(checkRate)).padEnd(16)}  —            —\n\n`;
 
   output += `${thinLine}\n`;

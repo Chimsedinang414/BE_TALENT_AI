@@ -34,7 +34,7 @@ import java.util.UUID;
 public class PasswordService {
 
     private static final Logger log = LoggerFactory.getLogger(PasswordService.class);
-    private static final Duration RESET_TOKEN_VALIDITY = Duration.ofMinutes(15);
+    private static final Duration RESET_TOKEN_VALIDITY = Duration.ofMinutes(5);
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
@@ -116,10 +116,9 @@ public class PasswordService {
         // Delete any prior active tokens for this user
         passwordResetTokenRepository.deleteAllByUserId(user.getId());
 
-        // Generate cryptographically secure random token (32 bytes = 64 hex chars)
-        byte[] randomBytes = new byte[32];
-        SECURE_RANDOM.nextBytes(randomBytes);
-        String rawToken = HexFormat.of().formatHex(randomBytes);
+        // Generate cryptographically secure 6-digit OTP code (100000 - 999999)
+        int otpNumber = 100000 + SECURE_RANDOM.nextInt(900000);
+        String rawToken = String.valueOf(otpNumber);
         String tokenHash = JwtTokenProvider.hashToken(rawToken);
 
         PasswordResetToken resetToken = PasswordResetToken.builder()
