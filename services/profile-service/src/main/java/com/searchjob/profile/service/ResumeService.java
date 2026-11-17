@@ -231,9 +231,21 @@ public class ResumeService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PDF and DOCX files are supported");
         }
         try {
-            byte[] signature = file.getInputStream().readNBytes(4);
-            boolean pdf = name.endsWith(".pdf") && signature.length == 4 && signature[0] == '%' && signature[1] == 'P' && signature[2] == 'D' && signature[3] == 'F';
-            boolean docx = name.endsWith(".docx") && signature.length >= 2 && signature[0] == 'P' && signature[1] == 'K';
+            // Use file.getBytes() instead of file.getInputStream().readNBytes(4)
+            // to avoid consuming the InputStream. On production runtime,
+            // StandardMultipartFile.getInputStream() may return a single-use stream;
+            // reading from it here would cause the subsequent Cloudinary upload
+            // to receive a truncated/corrupt file (missing the first 4 bytes).
+            byte[] allBytes = file.getBytes();
+            if (allBytes.length < 4) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File content is too small to be a valid document");
+            }
+            boolean pdf = name.endsWith(".pdf")
+                    && allBytes[0] == '%' && allBytes[1] == 'P'
+                    && allBytes[2] == 'D' && allBytes[3] == 'F';
+            boolean docx = name.endsWith(".docx")
+                    && allBytes.length >= 2
+                    && allBytes[0] == 'P' && allBytes[1] == 'K';
             if (!pdf && !docx) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File content does not match PDF or DOCX format");
             }

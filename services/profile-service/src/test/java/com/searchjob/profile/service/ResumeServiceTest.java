@@ -97,6 +97,7 @@ class ResumeServiceTest {
         assertThat(result.isDefault).isTrue();
 
         assertThat(cloudinaryService.uploadCount.get()).isEqualTo(1);
+        assertThat(cloudinaryService.lastUploadedBytes).isEqualTo(pdf);
     }
 
     @Test
@@ -215,12 +216,19 @@ class ResumeServiceTest {
         public CloudinaryUploadResult stubResult;
         public RuntimeException throwException;
         public String deletedPublicId;
+        /** Captures the raw bytes received by Cloudinary for integrity verification. */
+        public byte[] lastUploadedBytes;
 
         @Override
         public CloudinaryUploadResult uploadRaw(MultipartFile file, String subFolder) {
             uploadCount.incrementAndGet();
             if (throwException != null) {
                 throw throwException;
+            }
+            try {
+                lastUploadedBytes = file.getBytes();
+            } catch (java.io.IOException ignored) {
+                lastUploadedBytes = null;
             }
             return stubResult;
         }
