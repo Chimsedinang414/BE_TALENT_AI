@@ -17,6 +17,10 @@ public class UserResponse {
     private String displayName;
     @Schema(description = "URL ảnh đại diện, có thể null.", example = "https://example.com/avatar.png")
     private String avatarUrl;
+    @Schema(description = "Số điện thoại liên hệ.")
+    private String phone;
+    @Schema(description = "Địa chỉ liên hệ.")
+    private String address;
     @Schema(description = "Trạng thái tài khoản.", example = "ACTIVE")
     private UserStatus status;
     @Schema(description = "Email đã được xác minh hay chưa.", example = "false")
@@ -32,10 +36,18 @@ public class UserResponse {
 
     public UserResponse(UUID id, String email, String displayName, String avatarUrl, UserStatus status,
                         boolean emailVerified, Set<String> roles, Set<String> permissions, Instant createdAt) {
+        this(id, email, displayName, avatarUrl, null, null, status, emailVerified, roles, permissions, createdAt);
+    }
+
+    public UserResponse(UUID id, String email, String displayName, String avatarUrl, String phone, String address,
+                        UserStatus status, boolean emailVerified, Set<String> roles, Set<String> permissions,
+                        Instant createdAt) {
         this.id = id;
         this.email = email;
         this.displayName = displayName;
         this.avatarUrl = avatarUrl;
+        this.phone = phone;
+        this.address = address;
         this.status = status;
         this.emailVerified = emailVerified;
         this.roles = roles;
@@ -52,6 +64,8 @@ public class UserResponse {
         private String email;
         private String displayName;
         private String avatarUrl;
+        private String phone;
+        private String address;
         private UserStatus status;
         private boolean emailVerified;
         private Set<String> roles;
@@ -62,6 +76,8 @@ public class UserResponse {
         public Builder email(String email) { this.email = email; return this; }
         public Builder displayName(String displayName) { this.displayName = displayName; return this; }
         public Builder avatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; return this; }
+        public Builder phone(String phone) { this.phone = phone; return this; }
+        public Builder address(String address) { this.address = address; return this; }
         public Builder status(UserStatus status) { this.status = status; return this; }
         public Builder emailVerified(boolean emailVerified) { this.emailVerified = emailVerified; return this; }
         public Builder roles(Set<String> roles) { this.roles = roles; return this; }
@@ -69,7 +85,7 @@ public class UserResponse {
         public Builder createdAt(Instant createdAt) { this.createdAt = createdAt; return this; }
 
         public UserResponse build() {
-            return new UserResponse(id, email, displayName, avatarUrl, status, emailVerified, roles, permissions, createdAt);
+            return new UserResponse(id, email, displayName, avatarUrl, phone, address, status, emailVerified, roles, permissions, createdAt);
         }
     }
 
@@ -84,6 +100,12 @@ public class UserResponse {
 
     public String getAvatarUrl() { return avatarUrl; }
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+
+    public String getAddress() { return address; }
+    public void setAddress(String address) { this.address = address; }
 
     public UserStatus getStatus() { return status; }
     public void setStatus(UserStatus status) { this.status = status; }

@@ -3,6 +3,7 @@ package com.searchjob.auth.service;
 import com.searchjob.auth.dto.request.LoginRequest;
 import com.searchjob.auth.dto.request.RefreshTokenRequest;
 import com.searchjob.auth.dto.request.RegisterRequest;
+import com.searchjob.auth.dto.request.UpdateMeRequest;
 import com.searchjob.auth.dto.response.AuthResponse;
 import com.searchjob.auth.dto.response.TokenResponse;
 import com.searchjob.auth.dto.response.UserResponse;
@@ -169,6 +170,26 @@ public class AuthService {
         return mapToUserResponse(user);
     }
 
+    @Transactional
+    public UserResponse updateProfile(UUID userId, UpdateMeRequest request) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+
+        if (request.fullName() != null) {
+            user.setDisplayName(request.fullName().strip());
+        }
+        if (request.phone() != null) {
+            String phone = request.phone().strip();
+            user.setPhone(phone.isEmpty() ? null : phone);
+        }
+        if (request.address() != null) {
+            String address = request.address().strip();
+            user.setAddress(address.isEmpty() ? null : address);
+        }
+
+        return mapToUserResponse(user);
+    }
+
     private TokenResponse issueAndStoreTokens(User user) {
         Set<String> roles = rbacService.getUserRoles(user);
         Set<String> permissions = rbacService.getUserPermissions(user);
@@ -212,6 +233,8 @@ public class AuthService {
             .email(user.getEmail())
             .displayName(user.getDisplayName())
             .avatarUrl(user.getAvatarUrl())
+            .phone(user.getPhone())
+            .address(user.getAddress())
             .status(user.getStatus())
             .emailVerified(user.isEmailVerified())
             .roles(rbacService.getUserRoles(user))

@@ -3,6 +3,7 @@ package com.searchjob.auth.service;
 import com.searchjob.auth.dto.request.ChangePasswordRequest;
 import com.searchjob.auth.dto.request.ForgotPasswordRequest;
 import com.searchjob.auth.dto.request.ResetPasswordRequest;
+import com.searchjob.auth.dto.request.VerifyOtpRequest;
 import com.searchjob.auth.entity.PasswordResetToken;
 import com.searchjob.auth.entity.User;
 import com.searchjob.auth.entity.UserStatus;
@@ -263,6 +264,26 @@ class PasswordServiceTest {
         assertThat(resetToken.isUsed()).isTrue();
         assertThat(sampleUser.getPasswordHash()).isEqualTo("encoded_NewSecret99");
         assertThat(revokedRefreshUserIds).contains(sampleUser.getId());
+    }
+
+    @Test
+    @DisplayName("should verify a valid OTP without changing the password")
+    void should_verify_valid_otp_without_resetting_password() {
+        String rawToken = "123456";
+        PasswordResetToken resetToken = PasswordResetToken.builder()
+                .id(UUID.randomUUID())
+                .user(sampleUser)
+                .tokenHash(JwtTokenProvider.hashToken(rawToken))
+                .expiresAt(Instant.now().plus(5, ChronoUnit.MINUTES))
+                .usedAt(null)
+                .build();
+        tokenHashDb.put(resetToken.getTokenHash(), resetToken);
+
+        passwordService.verifyOtp(new VerifyOtpRequest(rawToken));
+
+        assertThat(resetToken.isUsed()).isFalse();
+        assertThat(sampleUser.getPasswordHash()).isEqualTo("old_hashed_password");
+        assertThat(revokedRefreshUserIds).isEmpty();
     }
 
     @Test
