@@ -87,3 +87,8 @@ docs/reports/
 .neon
 # Deployment documentation & credentials
 docs/deployment/
+
+# Local demo datasets and generated company assets
+/shared/img/
+/infrastructure/scripts/demo-data/
+/infrastructure/scripts/seed-demo-jobs.sql
