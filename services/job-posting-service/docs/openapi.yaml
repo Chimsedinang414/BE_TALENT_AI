@@ -1,0 +1,1745 @@
+"openapi": "3.0.3"
+"info":
+  "title": "Job Posting REST API"
+  "version": "0.3.0"
+  "description": "REST contract for recruiter CRUD, lifecycle, public search, saved jobs and catalogs. Payment/quota is deferred. gRPC and Kafka/outbox are not implemented by this REST release. All time values are ISO-8601 UTC. An Authorization header, if supplied on public routes, must still contain a valid access token."
+"paths":
+  "/api/v1/recruiter/jobs":
+    "post":
+      "operationId": "createJobDraft"
+      "summary": "Create a draft"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "201":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 201
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/JobPostResponse"
+          "headers":
+            "Location":
+              "description": "Recruiter detail URI of the created draft"
+              "schema":
+                "type": "string"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "403":
+          "$ref": "#/components/responses/403"
+        "404":
+          "$ref": "#/components/responses/404"
+        "409":
+          "$ref": "#/components/responses/409"
+        "503":
+          "$ref": "#/components/responses/503"
+      "description": "Requires RECRUITER and job_post:create or job_post:*. Resolves company through Company Service using the caller token. Draft does not require VERIFIED. No payment or quota check."
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/JobPostCreationRequest"
+    "get":
+      "operationId": "listRecruiterJobs"
+      "summary": "List jobs owned by the recruiter's company"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/JobPostResponsePage"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "403":
+          "$ref": "#/components/responses/403"
+        "404":
+          "$ref": "#/components/responses/404"
+        "503":
+          "$ref": "#/components/responses/503"
+      "description": "Requires RECRUITER and job_post:read or job_post:*. Deleted jobs are excluded. companyId can narrow the result but never changes ownership."
+      "parameters":
+        -
+          "$ref": "#/components/parameters/Page"
+        -
+          "$ref": "#/components/parameters/Size"
+        -
+          "$ref": "#/components/parameters/Sort"
+        -
+          "$ref": "#/components/parameters/keyword"
+        -
+          "$ref": "#/components/parameters/categoryId"
+        -
+          "$ref": "#/components/parameters/location"
+        -
+          "$ref": "#/components/parameters/provinceId"
+        -
+          "$ref": "#/components/parameters/wardId"
+        -
+          "$ref": "#/components/parameters/salaryMin"
+        -
+          "$ref": "#/components/parameters/salaryMax"
+        -
+          "$ref": "#/components/parameters/salaryCurrency"
+        -
+          "$ref": "#/components/parameters/isSalaryNegotiable"
+        -
+          "$ref": "#/components/parameters/experienceLevel"
+        -
+          "$ref": "#/components/parameters/jobType"
+        -
+          "$ref": "#/components/parameters/workMode"
+        -
+          "$ref": "#/components/parameters/companyId"
+        -
+          "$ref": "#/components/parameters/Status"
+  "/api/v1/recruiter/jobs/{id}":
+    "get":
+      "operationId": "getRecruiterJob"
+      "summary": "Read an owned job"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/JobPostResponse"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "403":
+          "$ref": "#/components/responses/403"
+        "404":
+          "$ref": "#/components/responses/404"
+        "503":
+          "$ref": "#/components/responses/503"
+      "parameters":
+        -
+          "$ref": "#/components/parameters/Id"
+    "put":
+      "operationId": "replaceRecruiterJob"
+      "summary": "Replace content and skill selection"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/JobPostResponse"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "403":
+          "$ref": "#/components/responses/403"
+        "404":
+          "$ref": "#/components/responses/404"
+        "409":
+          "$ref": "#/components/responses/409"
+        "503":
+          "$ref": "#/components/responses/503"
+      "description": "Requires RECRUITER and job_post:update or job_post:*. DRAFT/ACTIVE/PAUSED only. ACTIVE updates also require current verified company and full publish validation. Content is replaced except omitted/null structured locations are preserved; client cannot set status or audit fields."
+      "parameters":
+        -
+          "$ref": "#/components/parameters/Id"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/JobPostUpdateRequest"
+    "delete":
+      "operationId": "deleteRecruiterJob"
+      "summary": "Soft delete an owned job"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "204":
+          "description": "No content"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "403":
+          "$ref": "#/components/responses/403"
+        "404":
+          "$ref": "#/components/responses/404"
+        "409":
+          "$ref": "#/components/responses/409"
+        "503":
+          "$ref": "#/components/responses/503"
+      "description": "Requires RECRUITER and job_post:delete or job_post:*. Immediately hidden from all read APIs. Repeat delete of an owned deleted row is 204; never-owned or missing ID is 404."
+      "parameters":
+        -
+          "$ref": "#/components/parameters/Id"
+        -
+          "$ref": "#/components/parameters/Version"
+  "/api/v1/jobs":
+    "get":
+      "operationId": "searchJobs"
+      "summary": "Search visible active jobs"
+      "security": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/JobSummaryPage"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+      "description": "Only ACTIVE, future deadline, not deleted, and last known company eligibility is true. Company verification has no time limit; name or tax-code changes require verification again. Background synchronization preserves the last known state during Company outages. No REST call or write occurs in GET. Keyword matches literal case-insensitive substring of title or description; location is literal substring. Location ID filters match the same address without duplicate jobs. Legacy jobs need mapped IDs to match these filters. Numeric salary filters use inclusive range overlap, require salaryCurrency and exclude negotiable jobs. No currency conversion. Pagination uses zero-based offset and stable ID tie-breaker; concurrent mutations may shift pages."
+      "parameters":
+        -
+          "$ref": "#/components/parameters/Page"
+        -
+          "$ref": "#/components/parameters/Size"
+        -
+          "$ref": "#/components/parameters/Sort"
+        -
+          "$ref": "#/components/parameters/keyword"
+        -
+          "$ref": "#/components/parameters/categoryId"
+        -
+          "$ref": "#/components/parameters/location"
+        -
+          "$ref": "#/components/parameters/provinceId"
+        -
+          "$ref": "#/components/parameters/wardId"
+        -
+          "$ref": "#/components/parameters/salaryMin"
+        -
+          "$ref": "#/components/parameters/salaryMax"
+        -
+          "$ref": "#/components/parameters/salaryCurrency"
+        -
+          "$ref": "#/components/parameters/isSalaryNegotiable"
+        -
+          "$ref": "#/components/parameters/experienceLevel"
+        -
+          "$ref": "#/components/parameters/jobType"
+        -
+          "$ref": "#/components/parameters/workMode"
+        -
+          "$ref": "#/components/parameters/companyId"
+  "/api/v1/jobs/{id}":
+    "get":
+      "operationId": "getPublicJob"
+      "summary": "Read a visible job"
+      "security": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/PublicJobDetail"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "404":
+          "$ref": "#/components/responses/404"
+      "description": "Same visibility predicate as search and saved jobs. Hidden jobs return 404. GET never increases counters."
+      "parameters":
+        -
+          "$ref": "#/components/parameters/Id"
+  "/api/v1/saved-jobs":
+    "get":
+      "operationId": "listSavedJobs"
+      "summary": "List the candidate's currently visible saved jobs"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/SavedItemPage"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "403":
+          "$ref": "#/components/responses/403"
+      "description": "CANDIDATE role required. Sort savedAt DESC, saved row ID ASC. Hidden rows remain stored and reappear if a paused job becomes visible again."
+      "parameters":
+        -
+          "$ref": "#/components/parameters/Page"
+        -
+          "$ref": "#/components/parameters/Size"
+    "post":
+      "operationId": "saveJob"
+      "summary": "Save a visible job idempotently"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/SavedResult"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "403":
+          "$ref": "#/components/responses/403"
+        "404":
+          "$ref": "#/components/responses/404"
+      "description": "CANDIDATE role required. User ID comes only from JWT. INSERT ON CONFLICT ensures concurrent duplicates still return 200 with one row."
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/SavedJobRequest"
+    "delete":
+      "operationId": "unsaveJob"
+      "summary": "Remove a saved job idempotently"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "204":
+          "description": "No content"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "403":
+          "$ref": "#/components/responses/403"
+      "description": "CANDIDATE role required. Repeated removal returns 204 even if the job is hidden or missing."
+      "parameters":
+        -
+          "name": "jobPostId"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+            "format": "uuid"
+  "/api/v1/job-categories":
+    "get":
+      "operationId": "listJobCategories"
+      "summary": "List categories ordered by name and ID"
+      "security": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "type": "array"
+                    "items":
+                      "$ref": "#/components/schemas/Category"
+        "401":
+          "$ref": "#/components/responses/401"
+  "/api/v1/skills":
+    "get":
+      "operationId": "listSkills"
+      "summary": "Search and page skills ordered by name and ID"
+      "security": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/SkillPage"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+      "parameters":
+        -
+          "name": "q"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "string"
+            "maxLength": 100
+            "default": ""
+        -
+          "$ref": "#/components/parameters/Page"
+        -
+          "$ref": "#/components/parameters/Size"
+  "/api/v1/recruiter/jobs/{id}/publish":
+    "post":
+      "operationId": "publishJob"
+      "summary": "DRAFT to ACTIVE"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/JobPostResponse"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "403":
+          "$ref": "#/components/responses/403"
+        "404":
+          "$ref": "#/components/responses/404"
+        "409":
+          "$ref": "#/components/responses/409"
+        "503":
+          "$ref": "#/components/responses/503"
+      "description": "Requires RECRUITER and job_post:update or job_post:*. Expected version required. CLOSED and EXPIRED are terminal. Publish/resume require VERIFIED company and nonblank title, description, requirements, category, location, experienceLevel, jobType, workMode, positive headCount, future deadline, and a complete salary range unless negotiable. Skills and benefits may be empty. First publishedAt is retained on resume. No payment or quota checks."
+      "parameters":
+        -
+          "$ref": "#/components/parameters/Id"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/JobCommandRequest"
+  "/api/v1/recruiter/jobs/{id}/pause":
+    "post":
+      "operationId": "pauseJob"
+      "summary": "ACTIVE to PAUSED"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/JobPostResponse"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "403":
+          "$ref": "#/components/responses/403"
+        "404":
+          "$ref": "#/components/responses/404"
+        "409":
+          "$ref": "#/components/responses/409"
+        "503":
+          "$ref": "#/components/responses/503"
+      "description": "Requires RECRUITER and job_post:update or job_post:*. Expected version required. CLOSED and EXPIRED are terminal. Publish/resume require VERIFIED company and nonblank title, description, requirements, category, location, experienceLevel, jobType, workMode, positive headCount, future deadline, and a complete salary range unless negotiable. Skills and benefits may be empty. First publishedAt is retained on resume. No payment or quota checks."
+      "parameters":
+        -
+          "$ref": "#/components/parameters/Id"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/JobCommandRequest"
+  "/api/v1/recruiter/jobs/{id}/resume":
+    "post":
+      "operationId": "resumeJob"
+      "summary": "PAUSED to ACTIVE"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/JobPostResponse"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "403":
+          "$ref": "#/components/responses/403"
+        "404":
+          "$ref": "#/components/responses/404"
+        "409":
+          "$ref": "#/components/responses/409"
+        "503":
+          "$ref": "#/components/responses/503"
+      "description": "Requires RECRUITER and job_post:update or job_post:*. Expected version required. CLOSED and EXPIRED are terminal. Publish/resume require VERIFIED company and nonblank title, description, requirements, category, location, experienceLevel, jobType, workMode, positive headCount, future deadline, and a complete salary range unless negotiable. Skills and benefits may be empty. First publishedAt is retained on resume. No payment or quota checks."
+      "parameters":
+        -
+          "$ref": "#/components/parameters/Id"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/JobCommandRequest"
+  "/api/v1/recruiter/jobs/{id}/close":
+    "post":
+      "operationId": "closeJob"
+      "summary": "ACTIVE or PAUSED to CLOSED"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "$ref": "#/components/schemas/JobPostResponse"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+        "403":
+          "$ref": "#/components/responses/403"
+        "404":
+          "$ref": "#/components/responses/404"
+        "409":
+          "$ref": "#/components/responses/409"
+        "503":
+          "$ref": "#/components/responses/503"
+      "description": "Requires RECRUITER and job_post:update or job_post:*. Expected version required. CLOSED and EXPIRED are terminal. Publish/resume require VERIFIED company and nonblank title, description, requirements, category, location, experienceLevel, jobType, workMode, positive headCount, future deadline, and a complete salary range unless negotiable. Skills and benefits may be empty. First publishedAt is retained on resume. No payment or quota checks."
+      "parameters":
+        -
+          "$ref": "#/components/parameters/Id"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/JobCommandRequest"
+  "/health":
+    "get":
+      "operationId": "health"
+      "summary": "Process liveness"
+      "security": []
+      "description": "Liveness has no dependency check. Readiness checks SELECT 1 only; Company outages do not make the whole service unready."
+      "responses":
+        "200":
+          "description": "UP"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Health"
+  "/ready":
+    "get":
+      "operationId": "ready"
+      "summary": "Database readiness"
+      "security": []
+      "description": "Liveness has no dependency check. Readiness checks SELECT 1 only; Company outages do not make the whole service unready."
+      "responses":
+        "200":
+          "description": "UP"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Health"
+        "503":
+          "description": "Database unavailable"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Health"
+  "/api/v1/job-locations":
+    "get":
+      "operationId": "listJobLocations"
+      "summary": "List provinces/cities or direct children of parentId"
+      "security": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required":
+                  - "code"
+                  - "message"
+                  - "data"
+                "properties":
+                  "code":
+                    "type": "integer"
+                    "format": "int64"
+                    "enum":
+                      - 200
+                  "message":
+                    "type": "string"
+                  "data":
+                    "type": "array"
+                    "items":
+                      "$ref": "#/components/schemas/AdministrativeLocation"
+        "400":
+          "$ref": "#/components/responses/400"
+        "401":
+          "$ref": "#/components/responses/401"
+      "description": "Local snapshot; no runtime external API calls. Without parentId returns root provinces/cities. With parentId returns direct children; unknown parentId returns 400. IDs differ from Company Service locationId. The catalog has two levels: province/city to ward/commune. Wards belong directly to provinces."
+      "parameters":
+        -
+          "name": "parentId"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "integer"
+            "format": "int64"
+            "minimum": 1
+"components":
+  "securitySchemes":
+    "bearerAuth":
+      "type": "http"
+      "scheme": "bearer"
+      "bearerFormat": "JWT"
+  "schemas":
+    "JobLocationRequest":
+      "type": "object"
+      "required":
+        - "provinceId"
+      "properties":
+        "provinceId":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 1
+        "wardId":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "minimum": 1
+        "addressLine":
+          "type": "string"
+          "nullable": true
+          "maxLength": 500
+      "description": "IDs must exist, have the correct type and form a valid parent-child chain."
+    "JobLocation":
+      "type": "object"
+      "required":
+        - "provinceId"
+      "properties":
+        "provinceId":
+          "type": "integer"
+          "format": "int64"
+        "wardId":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+        "addressLine":
+          "type": "string"
+          "nullable": true
+      "description": "Structured job address. Legacy jobs have an empty locations array."
+    "AdministrativeLocation":
+      "type": "object"
+      "required":
+        - "id"
+        - "code"
+        - "name"
+        - "type"
+        - "parentId"
+      "properties":
+        "id":
+          "type": "integer"
+          "format": "int64"
+        "code":
+          "type": "string"
+        "name":
+          "type": "string"
+        "type":
+          "type": "string"
+          "enum":
+            - "PROVINCE"
+            - "WARD"
+        "parentId":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+    "JobPostCreationRequest":
+      "type": "object"
+      "properties":
+        "title":
+          "type": "string"
+          "nullable": true
+          "maxLength": 200
+        "description":
+          "type": "string"
+          "nullable": true
+          "maxLength": 50000
+        "requirements":
+          "type": "string"
+          "nullable": true
+          "maxLength": 50000
+        "benefits":
+          "type": "string"
+          "nullable": true
+          "maxLength": 50000
+        "categoryId":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "minimum": 1
+        "skillIds":
+          "type": "array"
+          "items":
+            "type": "integer"
+            "format": "int64"
+            "minimum": 1
+          "uniqueItems": true
+          "maxItems": 100
+          "default": []
+        "salaryMin":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "minimum": 0
+        "salaryMax":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "minimum": 0
+        "salaryCurrency":
+          "type": "string"
+          "pattern": "^[A-Z]{3}$"
+          "default": "VND"
+        "isSalaryNegotiable":
+          "type": "boolean"
+          "default": false
+        "location":
+          "type": "string"
+          "nullable": true
+          "maxLength": 500
+        "locations":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/JobLocationRequest"
+          "nullable": true
+          "maxItems": 20
+          "description": "Omitted/null preserves structured addresses on PUT; [] clears them. A nonempty list replaces them and generates legacy location display text, ignoring the supplied location. IDs belong to Job Service. provinceId includes cities at province level. Ward may belong directly to province."
+        "experienceLevel":
+          "type": "string"
+          "nullable": true
+          "enum":
+            - "INTERN"
+            - "FRESHER"
+            - "JUNIOR"
+            - "MIDDLE"
+            - "SENIOR"
+            - "EXPERT"
+        "jobType":
+          "type": "string"
+          "nullable": true
+          "enum":
+            - "FULL_TIME"
+            - "PART_TIME"
+            - "CONTRACT"
+            - "INTERNSHIP"
+            - "FREELANCE"
+        "workMode":
+          "type": "string"
+          "nullable": true
+          "enum":
+            - "ONSITE"
+            - "HYBRID"
+            - "REMOTE"
+        "headCount":
+          "type": "integer"
+          "format": "int32"
+          "nullable": true
+          "minimum": 1
+        "deadline":
+          "type": "string"
+          "nullable": true
+          "format": "date-time"
+      "description": "Draft content may be omitted. Explicit null is rejected for skillIds, salaryCurrency and isSalaryNegotiable. salaryMin must not exceed salaryMax. Category and skills must exist. Deadline, if provided, must be in the future. Unknown fields including companyId, status, counters and audit fields are ignored."
+    "JobPostUpdateRequest":
+      "allOf":
+        -
+          "$ref": "#/components/schemas/JobPostCreationRequest"
+        -
+          "type": "object"
+          "required":
+            - "version"
+          "properties":
+            "version":
+              "type": "integer"
+              "format": "int64"
+              "minimum": 0
+      "description": "PUT replaces content and skills. Omitted content resets to null/default, except omitted/null locations preserves existing structured addresses and their display text. Send locations: [] to clear them and use supplied legacy location. ACTIVE content must satisfy publish validation."
+    "JobCommandRequest":
+      "type": "object"
+      "required":
+        - "version"
+      "properties":
+        "version":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "reason":
+          "type": "string"
+          "nullable": true
+          "maxLength": 500
+      "description": "reason is used only by close; a blank or omitted reason becomes closed_by_recruiter."
+    "JobPostResponse":
+      "type": "object"
+      "required":
+        - "jobPostId"
+        - "companyId"
+        - "status"
+        - "skillIds"
+        - "version"
+        - "createdAt"
+        - "updatedAt"
+      "properties":
+        "title":
+          "type": "string"
+          "nullable": true
+          "maxLength": 200
+        "description":
+          "type": "string"
+          "nullable": true
+          "maxLength": 50000
+        "requirements":
+          "type": "string"
+          "nullable": true
+          "maxLength": 50000
+        "benefits":
+          "type": "string"
+          "nullable": true
+          "maxLength": 50000
+        "categoryId":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "minimum": 1
+        "skillIds":
+          "type": "array"
+          "items":
+            "type": "integer"
+            "format": "int64"
+            "minimum": 1
+          "uniqueItems": true
+          "maxItems": 100
+          "default": []
+        "salaryMin":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "minimum": 0
+        "salaryMax":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+          "minimum": 0
+        "salaryCurrency":
+          "type": "string"
+          "pattern": "^[A-Z]{3}$"
+          "default": "VND"
+        "isSalaryNegotiable":
+          "type": "boolean"
+          "default": false
+        "location":
+          "type": "string"
+          "nullable": true
+        "locations":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/JobLocation"
+        "experienceLevel":
+          "type": "string"
+          "nullable": true
+          "enum":
+            - "INTERN"
+            - "FRESHER"
+            - "JUNIOR"
+            - "MIDDLE"
+            - "SENIOR"
+            - "EXPERT"
+        "jobType":
+          "type": "string"
+          "nullable": true
+          "enum":
+            - "FULL_TIME"
+            - "PART_TIME"
+            - "CONTRACT"
+            - "INTERNSHIP"
+            - "FREELANCE"
+        "workMode":
+          "type": "string"
+          "nullable": true
+          "enum":
+            - "ONSITE"
+            - "HYBRID"
+            - "REMOTE"
+        "headCount":
+          "type": "integer"
+          "format": "int32"
+          "nullable": true
+          "minimum": 1
+        "deadline":
+          "type": "string"
+          "nullable": true
+          "format": "date-time"
+        "jobPostId":
+          "type": "string"
+          "format": "uuid"
+        "companyId":
+          "type": "string"
+          "format": "uuid"
+        "status":
+          "type": "string"
+          "enum":
+            - "DRAFT"
+            - "ACTIVE"
+            - "PAUSED"
+            - "CLOSED"
+            - "EXPIRED"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+        "updatedAt":
+          "type": "string"
+          "format": "date-time"
+        "version":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "publishedAt":
+          "type": "string"
+          "format": "date-time"
+          "nullable": true
+        "closedAt":
+          "type": "string"
+          "format": "date-time"
+          "nullable": true
+        "closeReason":
+          "type": "string"
+          "nullable": true
+          "maxLength": 500
+      "description": "Recruiter response. Status is effective EXPIRED at deadline even if the expiration worker has not run yet."
+    "JobSummary":
+      "type": "object"
+      "required":
+        - "jobPostId"
+        - "companyId"
+        - "categoryId"
+        - "title"
+        - "location"
+        - "locations"
+        - "salaryMin"
+        - "salaryMax"
+        - "salaryCurrency"
+        - "isSalaryNegotiable"
+        - "experienceLevel"
+        - "jobType"
+        - "workMode"
+        - "deadline"
+        - "publishedAt"
+      "properties":
+        "jobPostId":
+          "type": "string"
+          "format": "uuid"
+        "companyId":
+          "type": "string"
+          "format": "uuid"
+        "categoryId":
+          "type": "integer"
+          "format": "int64"
+        "title":
+          "type": "string"
+        "location":
+          "type": "string"
+        "locations":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/JobLocation"
+        "salaryMin":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+        "salaryMax":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+        "salaryCurrency":
+          "type": "string"
+        "isSalaryNegotiable":
+          "type": "boolean"
+        "experienceLevel":
+          "type": "string"
+          "enum":
+            - "INTERN"
+            - "FRESHER"
+            - "JUNIOR"
+            - "MIDDLE"
+            - "SENIOR"
+            - "EXPERT"
+        "jobType":
+          "type": "string"
+          "enum":
+            - "FULL_TIME"
+            - "PART_TIME"
+            - "CONTRACT"
+            - "INTERNSHIP"
+            - "FREELANCE"
+        "workMode":
+          "type": "string"
+          "enum":
+            - "ONSITE"
+            - "HYBRID"
+            - "REMOTE"
+        "deadline":
+          "type": "string"
+          "format": "date-time"
+        "publishedAt":
+          "type": "string"
+          "format": "date-time"
+    "PublicJobDetail":
+      "type": "object"
+      "required":
+        - "jobPostId"
+        - "companyId"
+        - "categoryId"
+        - "title"
+        - "location"
+        - "locations"
+        - "salaryMin"
+        - "salaryMax"
+        - "salaryCurrency"
+        - "isSalaryNegotiable"
+        - "experienceLevel"
+        - "jobType"
+        - "workMode"
+        - "deadline"
+        - "publishedAt"
+        - "description"
+        - "requirements"
+        - "benefits"
+        - "skills"
+        - "headCount"
+      "properties":
+        "jobPostId":
+          "type": "string"
+          "format": "uuid"
+        "companyId":
+          "type": "string"
+          "format": "uuid"
+        "categoryId":
+          "type": "integer"
+          "format": "int64"
+        "title":
+          "type": "string"
+        "location":
+          "type": "string"
+        "locations":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/JobLocation"
+        "salaryMin":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+        "salaryMax":
+          "type": "integer"
+          "format": "int64"
+          "nullable": true
+        "salaryCurrency":
+          "type": "string"
+        "isSalaryNegotiable":
+          "type": "boolean"
+        "experienceLevel":
+          "type": "string"
+          "enum":
+            - "INTERN"
+            - "FRESHER"
+            - "JUNIOR"
+            - "MIDDLE"
+            - "SENIOR"
+            - "EXPERT"
+        "jobType":
+          "type": "string"
+          "enum":
+            - "FULL_TIME"
+            - "PART_TIME"
+            - "CONTRACT"
+            - "INTERNSHIP"
+            - "FREELANCE"
+        "workMode":
+          "type": "string"
+          "enum":
+            - "ONSITE"
+            - "HYBRID"
+            - "REMOTE"
+        "deadline":
+          "type": "string"
+          "format": "date-time"
+        "publishedAt":
+          "type": "string"
+          "format": "date-time"
+        "description":
+          "type": "string"
+        "requirements":
+          "type": "string"
+        "benefits":
+          "type": "string"
+          "nullable": true
+        "skills":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/Skill"
+        "headCount":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 1
+    "Skill":
+      "type": "object"
+      "required":
+        - "skillId"
+        - "skillName"
+      "properties":
+        "skillId":
+          "type": "integer"
+          "format": "int64"
+        "skillName":
+          "type": "string"
+    "Category":
+      "type": "object"
+      "required":
+        - "categoryId"
+        - "categoryName"
+      "properties":
+        "categoryId":
+          "type": "integer"
+          "format": "int64"
+        "categoryName":
+          "type": "string"
+        "description":
+          "type": "string"
+          "nullable": true
+    "SavedJobRequest":
+      "type": "object"
+      "required":
+        - "jobPostId"
+      "properties":
+        "jobPostId":
+          "type": "string"
+          "format": "uuid"
+    "SavedResult":
+      "type": "object"
+      "required":
+        - "jobPostId"
+        - "saved"
+      "properties":
+        "jobPostId":
+          "type": "string"
+          "format": "uuid"
+        "saved":
+          "type": "boolean"
+          "enum":
+            - true
+    "SavedItem":
+      "type": "object"
+      "required":
+        - "job"
+        - "savedAt"
+      "properties":
+        "job":
+          "$ref": "#/components/schemas/JobSummary"
+        "savedAt":
+          "type": "string"
+          "format": "date-time"
+    "ErrorResponse":
+      "type": "object"
+      "required":
+        - "error"
+      "properties":
+        "error":
+          "type": "object"
+          "required":
+            - "code"
+            - "message"
+            - "timestamp"
+            - "fieldErrors"
+          "properties":
+            "code":
+              "type": "string"
+              "enum":
+                - "VALIDATION_FAILED"
+                - "UNAUTHORIZED"
+                - "INVALID_TOKEN"
+                - "FORBIDDEN"
+                - "COMPANY_NOT_FOUND"
+                - "COMPANY_UNAVAILABLE"
+                - "COMPANY_NOT_VERIFIED"
+                - "JOB_NOT_FOUND"
+                - "STALE_VERSION"
+                - "INVALID_JOB_TRANSITION"
+                - "CONFLICT"
+            "message":
+              "type": "string"
+            "timestamp":
+              "type": "string"
+              "format": "date-time"
+            "fieldErrors":
+              "type": "array"
+              "items":
+                "type": "object"
+                "required":
+                  - "field"
+                  - "code"
+                  - "message"
+                "properties":
+                  "field":
+                    "type": "string"
+                  "code":
+                    "type": "string"
+                  "message":
+                    "type": "string"
+    "Health":
+      "type": "object"
+      "required":
+        - "status"
+      "properties":
+        "status":
+          "type": "string"
+          "enum":
+            - "UP"
+            - "DOWN"
+    "JobPostResponsePage":
+      "type": "object"
+      "required":
+        - "items"
+        - "page"
+        - "size"
+        - "totalElements"
+        - "totalPages"
+      "properties":
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/JobPostResponse"
+        "page":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "size":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 1
+          "maximum": 100
+        "totalElements":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "totalPages":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+    "JobSummaryPage":
+      "type": "object"
+      "required":
+        - "items"
+        - "page"
+        - "size"
+        - "totalElements"
+        - "totalPages"
+      "properties":
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/JobSummary"
+        "page":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "size":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 1
+          "maximum": 100
+        "totalElements":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "totalPages":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+    "SkillPage":
+      "type": "object"
+      "required":
+        - "items"
+        - "page"
+        - "size"
+        - "totalElements"
+        - "totalPages"
+      "properties":
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/Skill"
+        "page":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "size":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 1
+          "maximum": 100
+        "totalElements":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "totalPages":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+    "SavedItemPage":
+      "type": "object"
+      "required":
+        - "items"
+        - "page"
+        - "size"
+        - "totalElements"
+        - "totalPages"
+      "properties":
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/SavedItem"
+        "page":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "size":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 1
+          "maximum": 100
+        "totalElements":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "totalPages":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+  "parameters":
+    "Id":
+      "name": "id"
+      "in": "path"
+      "required": true
+      "schema":
+        "type": "string"
+        "format": "uuid"
+    "Page":
+      "name": "page"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "integer"
+        "format": "int64"
+        "minimum": 0
+        "maximum": 10000
+        "default": 0
+    "Size":
+      "name": "size"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "integer"
+        "format": "int64"
+        "minimum": 1
+        "maximum": 100
+        "default": 20
+    "Sort":
+      "name": "sort"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "string"
+        "pattern": "^(createdAt|publishedAt|salaryMin|salaryMax|deadline),(asc|desc)$"
+        "default": "publishedAt,desc"
+      "description": "Single sort field; jobPostId ASC is always appended to break ties. PostgreSQL default null ordering applies."
+    "Version":
+      "name": "version"
+      "in": "query"
+      "required": true
+      "schema":
+        "type": "integer"
+        "format": "int64"
+        "minimum": 0
+      "description": "Expected version from recruiter GET; repeated delete of an already deleted owned job returns 204."
+    "Status":
+      "name": "status"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "string"
+        "enum":
+          - "DRAFT"
+          - "ACTIVE"
+          - "PAUSED"
+          - "CLOSED"
+          - "EXPIRED"
+      "description": "Effective status filter; deadline <= now is EXPIRED for ACTIVE/PAUSED rows."
+    "keyword":
+      "name": "keyword"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "string"
+        "maxLength": 200
+    "categoryId":
+      "name": "categoryId"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "integer"
+        "format": "int64"
+        "minimum": 1
+    "location":
+      "name": "location"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "string"
+        "maxLength": 500
+    "provinceId":
+      "name": "provinceId"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "integer"
+        "format": "int64"
+        "minimum": 1
+      "description": "Exact Job Service location ID; all provided IDs must match one address. Unknown or incompatible IDs return an empty page."
+    "wardId":
+      "name": "wardId"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "integer"
+        "format": "int64"
+        "minimum": 1
+      "description": "Exact Job Service location ID; all provided IDs must match one address. Unknown or incompatible IDs return an empty page."
+    "salaryMin":
+      "name": "salaryMin"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "integer"
+        "format": "int64"
+        "minimum": 0
+    "salaryMax":
+      "name": "salaryMax"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "integer"
+        "format": "int64"
+        "minimum": 0
+    "salaryCurrency":
+      "name": "salaryCurrency"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "string"
+        "pattern": "^[A-Z]{3}$"
+    "isSalaryNegotiable":
+      "name": "isSalaryNegotiable"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "boolean"
+    "experienceLevel":
+      "name": "experienceLevel"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "string"
+        "enum":
+          - "INTERN"
+          - "FRESHER"
+          - "JUNIOR"
+          - "MIDDLE"
+          - "SENIOR"
+          - "EXPERT"
+    "jobType":
+      "name": "jobType"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "string"
+        "enum":
+          - "FULL_TIME"
+          - "PART_TIME"
+          - "CONTRACT"
+          - "INTERNSHIP"
+          - "FREELANCE"
+    "workMode":
+      "name": "workMode"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "string"
+        "enum":
+          - "ONSITE"
+          - "HYBRID"
+          - "REMOTE"
+    "companyId":
+      "name": "companyId"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "string"
+        "format": "uuid"
+  "responses":
+    "400":
+      "description": "Invalid body, query or reference; inspect fieldErrors when available"
+      "content":
+        "application/json":
+          "schema":
+            "$ref": "#/components/schemas/ErrorResponse"
+    "401":
+      "description": "Missing, invalid or expired access token"
+      "content":
+        "application/json":
+          "schema":
+            "$ref": "#/components/schemas/ErrorResponse"
+    "403":
+      "description": "Missing role or permission, or company not verified"
+      "content":
+        "application/json":
+          "schema":
+            "$ref": "#/components/schemas/ErrorResponse"
+    "404":
+      "description": "Job or recruiter company not found; hidden and foreign-owned jobs also return 404"
+      "content":
+        "application/json":
+          "schema":
+            "$ref": "#/components/schemas/ErrorResponse"
+    "409":
+      "description": "Stale version, invalid state transition or database conflict"
+      "content":
+        "application/json":
+          "schema":
+            "$ref": "#/components/schemas/ErrorResponse"
+    "503":
+      "description": "Company Service unavailable or malformed response"
+      "content":
+        "application/json":
+          "schema":
+            "$ref": "#/components/schemas/ErrorResponse"

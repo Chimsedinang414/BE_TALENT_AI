@@ -3,7 +3,7 @@ package com.searchjob.payment.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.payment.dto.event.PaymentCompletedEvent;
-import com.searchjob.payment.dto.request.PayOSWebhookPayload;
+import com.searchjob.payment.dto.event.PaymentFailedEvent;
 import com.searchjob.payment.entity.Order;
 import com.searchjob.payment.entity.OrderStatus;
 import com.searchjob.payment.entity.OutboxEvent;
@@ -22,19 +22,21 @@ import com.searchjob.payment.repository.TransactionRepository;
 import com.searchjob.payment.repository.WebhookLogRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class PaymentWebhookService {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentWebhookService.class);
+    private static final Set<String> VIETQR_ALIASES = Set.of("VIETQR", "BANK", "BANK_QR", "PAYOS");
 
     private final OrderRepository orderRepository;
     private final TransactionRepository transactionRepository;
@@ -82,9 +84,8 @@ public class PaymentWebhookService {
     }
 
     @Transactional
-    public void processPayOSWebhook(PayOSWebhookPayload payload, String rawPayload,
-                                   String headersJson, String ipAddress) {
-        processWebhook("PAYOS", toJson(payload), headersJson, ipAddress);
+    public void processVietQrWebhook(String rawPayload, String headersJson, String ipAddress) {
+        processWebhook("VIETQR", rawPayload, headersJson, ipAddress);
     }
 
     @Transactional(noRollbackFor = {InvalidSignatureException.class, OrderNotFoundException.class, PaymentGatewayException.class})
@@ -121,7 +122,7 @@ public class PaymentWebhookService {
                 .orElseThrow(() -> new OrderNotFoundException(
                         "Không tìm thấy đơn hàng với orderCode: " + notification.orderCode()));
 
-        if (!provider.equalsIgnoreCase(order.getPaymentProvider())) {
+        if (!matchesProvider(provider, order.getPaymentProvider())) {
             throw new PaymentGatewayException("Webhook provider does not match the order payment provider");
         }
         if (notification.amount() != null && notification.amount().compareTo(order.getAmount()) != 0) {
@@ -146,6 +147,14 @@ public class PaymentWebhookService {
         } else {
             handleFailedPayment(order, provider, notification, providerTxnId, rawPayload);
         }
+    }
+
+    private boolean matchesProvider(String webhookProvider, String orderProvider) {
+        if (webhookProvider.equalsIgnoreCase(orderProvider)) {
+            return true;
+        }
+        return VIETQR_ALIASES.contains(webhookProvider.toUpperCase(java.util.Locale.ROOT))
+                && VIETQR_ALIASES.contains(orderProvider.toUpperCase(java.util.Locale.ROOT));
     }
 
     private void handleSuccessfulPayment(Order order, String provider, PaymentWebhookNotification notification,
@@ -213,6 +222,19 @@ public class PaymentWebhookService {
                 rawPayload
         );
         transactionRepository.save(transaction);
+
+        PaymentFailedEvent event = PaymentFailedEvent.of(
+                order.getId(),
+                order.getOrderCode(),
+                order.getUserId(),
+                order.getAmount(),
+                order.getCurrency(),
+                provider,
+                "PAYMENT_FAILED",
+                "Payment failed or rejected by provider"
+        );
+        saveOutboxEvent("Order", order.getId().toString(), "payment.failed", event);
+        log.info("PaymentFailedEvent saved to Outbox for order {}", order.getOrderCode());
     }
 
     private void saveOutboxEvent(String aggregateType, String aggregateId,
@@ -224,14 +246,6 @@ public class PaymentWebhookService {
         } catch (JsonProcessingException e) {
             log.error("Failed to serialize outbox event: {}", eventType, e);
             throw new IllegalStateException("Failed to serialize outbox event payload", e);
-        }
-    }
-
-    private String toJson(Object payload) {
-        try {
-            return objectMapper.writeValueAsString(payload);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Failed to serialize webhook payload", e);
         }
     }
 }

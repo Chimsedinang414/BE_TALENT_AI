@@ -3,8 +3,11 @@ package com.searchjob.auth.service.social;
 import com.searchjob.auth.dto.response.SocialUserProfile;
 import com.searchjob.auth.entity.AuthProvider;
 import com.searchjob.auth.exception.SocialAuthException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
@@ -22,9 +25,21 @@ public class GoogleTokenVerifier implements SocialTokenVerifier {
     private static final String GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo?id_token={token}";
 
     private final RestTemplate restTemplate;
+    private final String expectedClientId;
+
+    @Autowired
+    public GoogleTokenVerifier(
+            RestTemplate restTemplate,
+            @Value("${oauth.google.client-id:${GOOGLE_CLIENT_ID:}}") String expectedClientId
+    ) {
+        this.restTemplate = restTemplate;
+        this.expectedClientId = (expectedClientId != null && !expectedClientId.isBlank())
+                ? expectedClientId.trim()
+                : null;
+    }
 
     public GoogleTokenVerifier(RestTemplate restTemplate) {
-        this.restTemplate = restTemplate;
+        this(restTemplate, null);
     }
 
     @Override
@@ -51,6 +66,15 @@ public class GoogleTokenVerifier implements SocialTokenVerifier {
             Map<String, Object> body = response.getBody();
             if (body == null || !body.containsKey("sub")) {
                 throw new SocialAuthException("Invalid token response from Google");
+            }
+
+            // Verify audience ('aud') if GOOGLE_CLIENT_ID is configured
+            if (expectedClientId != null) {
+                String aud = (String) body.get("aud");
+                if (aud == null || !aud.equals(expectedClientId)) {
+                    log.warn("[GoogleOAuth] Token audience mismatch. Expected: {}, Actual: {}", expectedClientId, aud);
+                    throw new SocialAuthException("Google token was not issued for this application (audience mismatch)");
+                }
             }
 
             String providerUserId = (String) body.get("sub");
