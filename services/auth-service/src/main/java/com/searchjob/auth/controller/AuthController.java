@@ -248,6 +248,29 @@ public class AuthController {
         ));
     }
 
+    @Tag(name = "User Profile")
+    @Operation(
+        summary = "Cập nhật thông tin tài khoản hiện tại",
+        description = "Cập nhật họ tên, số điện thoại và địa chỉ của ứng viên, nhà tuyển dụng hoặc quản trị viên."
+    )
+    @SecurityRequirement(name = "Bearer Authentication")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Cập nhật thông tin thành công"),
+        @ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ"),
+        @ApiResponse(responseCode = "401", description = "Chưa đăng nhập hoặc token hết hạn")
+    })
+    @PatchMapping("/me")
+    public ResponseEntity<Map<String, Object>> updateProfile(
+        @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails userDetails,
+        @Valid @RequestBody UpdateMeRequest request
+    ) {
+        UserResponse profile = authService.updateProfile(userDetails.getId(), request);
+        return ResponseEntity.ok(Map.of(
+            "success", true,
+            "data", Map.of("profile", profile)
+        ));
+    }
+
     // =====================================================================
     // RBAC — Kiểm tra quyền và phân quyền truy cập
     // =====================================================================
