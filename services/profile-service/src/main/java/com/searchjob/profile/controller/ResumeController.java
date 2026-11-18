@@ -1,5 +1,6 @@
 package com.searchjob.profile.controller;
 
+import com.searchjob.profile.dto.UpdateCvRequest;
 import com.searchjob.profile.exception.ErrorResponse;
 import com.searchjob.profile.security.ProfilePrincipal;
 import com.searchjob.profile.service.ResumeService;
@@ -10,12 +11,15 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
@@ -23,6 +27,10 @@ import java.util.Map;
 @RequestMapping("/api/v1/cvs")
 @Tag(name = "Candidate Resumes (CVs)", description = "Quản lý tải lên CV, xem chi tiết, phân chia phiên bản và thiết lập CV mặc định")
 @SecurityRequirement(name = "Bearer Authentication")
+@io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "403",
+        description = "Yêu cầu quyền ROLE_CANDIDATE",
+        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 public class ResumeController {
 
     private final ResumeService service;
@@ -45,7 +53,7 @@ public class ResumeController {
 
     @Operation(
             summary = "Tải lên CV mới",
-            description = "Tải lên file CV định dạng PDF hoặc DOCX (tối đa 5 MB). File được lưu trữ an toàn trong kho lưu trữ đối tượng S3/MinIO và tạo bản ghi metadata CV version 1. Nếu chưa có CV nào, hệ thống sẽ tự động đặt CV này làm mặc định."
+            description = "Tải lên file CV định dạng PDF hoặc DOCX (tối đa 5 MB). File được lưu trên Cloudinary và tạo bản ghi metadata CV version 1. Nếu chưa có CV nào, hệ thống sẽ tự động đặt CV này làm mặc định."
     )
     @ApiResponse(responseCode = "201", description = "Tải lên CV thành công")
     @ApiResponse(responseCode = "400", description = "File không đúng định dạng (chỉ chấp nhận PDF/DOCX) hoặc vượt quá 5MB", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -59,23 +67,72 @@ public class ResumeController {
     }
 
     @Operation(
-            summary = "Lấy chi tiết một CV",
-            description = "Trả về thông tin chi tiết của một CV (tên file, định dạng, dung lượng, phiên bản, cờ mặc định, thời gian tạo) theo ID."
+            summary = "Lấy chi tiết một CV (Dành cho Ứng viên hoặc Nhà tuyển dụng)",
+            description = "Trả về thông tin chi tiết của một CV theo ID. Yêu cầu đăng nhập. Nếu là Ứng viên (ROLE_CANDIDATE) thì chỉ xem được CV của chính mình. Nếu là Nhà tuyển dụng (ROLE_RECRUITER) hoặc Quản trị viên (ROLE_ADMIN) thì có thể xem CV của ứng viên."
     )
     @ApiResponse(responseCode = "200", description = "Lấy chi tiết CV thành công")
-    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    @ApiResponse(responseCode = "404", description = "Không tìm thấy CV hoặc không thuộc quyền sở hữu", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực hoặc token không hợp lệ", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "403", description = "Không có quyền truy cập CV này", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy CV", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/{id}")
     public Map<String, Object> get(
-            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @Parameter(hidden = true) Authentication authentication,
             @Parameter(description = "Mã định danh (ID) của CV", example = "d4e5f6a7-b8c9-0d1e-2f3a-4b5c6d7e8f9a")
             @PathVariable String id) {
-        return data(service.get(principal.userId(), id));
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập để xem CV");
+        }
+        boolean isRecruiterOrAdmin = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER") || a.getAuthority().equals("ROLE_ADMIN"));
+        if (isRecruiterOrAdmin) {
+            return data(service.getForRecruiter(id));
+        }
+        if (authentication.getPrincipal() instanceof ProfilePrincipal principal) {
+            return data(service.get(principal.userId(), id));
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền truy cập tài nguyên này");
+    }
+
+    @Operation(
+            summary = "Chỉnh sửa thông tin CV (tiêu đề, trạng thái mặc định)",
+            description = "Cập nhật tiêu đề hiển thị (cvTitle) hoặc thay đổi trạng thái mặc định của CV."
+    )
+    @ApiResponse(responseCode = "200", description = "Cập nhật thông tin CV thành công")
+    @ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy CV", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @PutMapping("/{id}")
+    public Map<String, Object> update(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @Parameter(description = "Mã định danh (ID) của CV", example = "d4e5f6a7-b8c9-0d1e-2f3a-4b5c6d7e8f9a")
+            @PathVariable String id,
+            @Valid @RequestBody UpdateCvRequest request) {
+        return data(service.update(principal.userId(), id, request.title(), request.isDefault()));
+    }
+
+    @Operation(
+            summary = "Cập nhật / thay thế file CV mới",
+            description = "Tải lên file CV mới (PDF hoặc DOCX <= 5MB) để thay thế nội dung file của CV hiện tại trên Cloudinary, đồng thời có thể cập nhật lại tiêu đề."
+    )
+    @ApiResponse(responseCode = "200", description = "Thay thế file CV thành công")
+    @ApiResponse(responseCode = "400", description = "File không đúng định dạng hoặc vượt quá 5MB", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy CV", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @PutMapping(path = "/{id}/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> updateFile(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @Parameter(description = "Mã định danh (ID) của CV", example = "d4e5f6a7-b8c9-0d1e-2f3a-4b5c6d7e8f9a")
+            @PathVariable String id,
+            @Parameter(description = "File CV mới thay thế (PDF hoặc DOCX, dung lượng tối đa 5 MB)", required = true)
+            @RequestPart("file") MultipartFile file,
+            @Parameter(description = "Tiêu đề mới của CV (tùy chọn)")
+            @RequestParam(value = "title", required = false) String title) {
+        return data(service.updateFile(principal.userId(), id, file, title));
     }
 
     @Operation(
             summary = "Xóa CV",
-            description = "Xóa file CV khỏi kho lưu trữ S3/MinIO và xóa bản ghi metadata trong cơ sở dữ liệu. Nếu CV bị xóa đang là mặc định, hệ thống sẽ tự động gán mặc định cho CV còn lại gần nhất."
+            description = "Xóa file CV khỏi Cloudinary và xóa bản ghi metadata trong cơ sở dữ liệu. Nếu CV bị xóa đang là mặc định, hệ thống sẽ tự động gán mặc định cho CV còn lại gần nhất."
     )
     @ApiResponse(responseCode = "204", description = "Xóa CV thành công (không có nội dung phản hồi)")
     @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))

@@ -23,19 +23,18 @@ public record CreateOrderRequest(
         @Schema(description = "Mã định danh gói hoặc tin tuyển dụng", example = "4a7f01c8-8924-42b7-a38f-9a489d81d290")
         String itemId,
 
-        @NotNull(message = "amount is required")
         @Positive(message = "amount must be greater than 0")
         @Digits(integer = 13, fraction = 2, message = "amount exceeds the supported VND precision")
-        @Schema(description = "Số tiền thanh toán (VND)", example = "499000")
+        @Schema(description = "Số tiền thanh toán (VND). Nếu bỏ trống, hệ thống tự động xác định từ bảng giá server.", example = "499000")
         BigDecimal amount,
 
         @Size(max = 255, message = "description must not exceed 255 characters")
         @Schema(description = "Nội dung/mô tả đơn hàng", example = "Thanh toan goi Basic TalentAI")
         String description,
 
-        @Schema(description = "Cổng thanh toán: PAYOS, MOMO hoặc ZALOPAY (mặc định PAYOS)",
-                example = "MOMO", allowableValues = {"PAYOS", "MOMO", "ZALOPAY"})
-        @Pattern(regexp = "(?i)PAYOS|MOMO|ZALOPAY", message = "paymentMethod must be PAYOS, MOMO, or ZALOPAY")
+        @Schema(description = "Cổng thanh toán: VIETQR, BANK, MOMO hoặc ZALOPAY (mặc định VIETQR)",
+                example = "VIETQR", allowableValues = {"VIETQR", "BANK", "BANK_QR", "MOMO", "ZALOPAY", "PAYOS"})
+        @Pattern(regexp = "(?i)VIETQR|BANK|BANK_QR|MOMO|ZALOPAY|PAYOS", message = "paymentMethod must be VIETQR, BANK, MOMO, or ZALOPAY")
         String paymentMethod,
 
         @NotBlank(message = "returnUrl is required")

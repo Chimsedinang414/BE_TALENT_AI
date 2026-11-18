@@ -1,5 +1,7 @@
 package com.searchjob.auth.dto.response;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import com.searchjob.auth.entity.UserStatus;
 
 import java.time.Instant;
@@ -7,16 +9,27 @@ import java.util.Set;
 import java.util.UUID;
 
 public class UserResponse {
+    @Schema(description = "UUID tài khoản.", example = "123e4567-e89b-12d3-a456-426614174000")
     private UUID id;
+    @Schema(description = "Email tài khoản.", example = "candidate@example.com")
     private String email;
+    @Schema(description = "Tên hiển thị.", example = "Nguyen Van A")
     private String displayName;
+    @Schema(description = "URL ảnh đại diện, có thể null.", example = "https://example.com/avatar.png")
     private String avatarUrl;
+    @Schema(description = "Số điện thoại liên hệ.")
     private String phone;
+    @Schema(description = "Địa chỉ liên hệ.")
     private String address;
+    @Schema(description = "Trạng thái tài khoản.", example = "ACTIVE")
     private UserStatus status;
+    @Schema(description = "Email đã được xác minh hay chưa.", example = "false")
     private boolean emailVerified;
+    @Schema(description = "Các vai trò được gán cho tài khoản.", example = "[\"CANDIDATE\"]")
     private Set<String> roles;
+    @Schema(description = "Các quyền từ vai trò, dạng resource:action.", example = "[\"profile:read\"]")
     private Set<String> permissions;
+    @Schema(description = "Thời điểm tạo tài khoản theo ISO 8601 UTC.", example = "2026-11-02T03:00:00Z")
     private Instant createdAt;
 
     public UserResponse() {}

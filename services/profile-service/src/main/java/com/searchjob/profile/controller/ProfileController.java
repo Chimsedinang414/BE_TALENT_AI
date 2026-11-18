@@ -20,9 +20,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -30,6 +32,10 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/candidate")
 @SecurityRequirement(name = "Bearer Authentication")
+@io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "403",
+        description = "Yêu cầu quyền ROLE_CANDIDATE",
+        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 public class ProfileController {
 
     private final ProfileService service;
@@ -70,6 +76,35 @@ public class ProfileController {
         return data(service.updateProfile(principal.userId(), principal.claims(), request));
     }
 
+    @Tag(name = "Candidate Profile")
+    @Operation(
+            summary = "Tải lên ảnh đại diện ứng viên (Cloudinary)",
+            description = "Tải lên file ảnh (JPEG, PNG, WEBP, GIF tối đa 5MB) lưu trữ trực tiếp trên Cloudinary với định dạng và chất lượng tự động tối ưu hóa."
+    )
+    @ApiResponse(responseCode = "200", description = "Tải lên ảnh đại diện thành công")
+    @ApiResponse(responseCode = "400", description = "File không hợp lệ hoặc quá kích thước quy định", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực hoặc token không hợp lệ", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @PostMapping(path = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadAvatar(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @Parameter(description = "File ảnh đại diện (JPG, PNG, WEBP, GIF - tối đa 5MB)", required = true)
+            @RequestPart("file") MultipartFile file) {
+        return data(service.uploadAvatar(principal.userId(), principal.claims(), file));
+    }
+
+    @Tag(name = "Candidate Profile")
+    @Operation(
+            summary = "Xóa ảnh đại diện ứng viên",
+            description = "Xóa ảnh đại diện hiện tại khỏi Cloudinary và làm rỗng trường avatarUrl trong hồ sơ."
+    )
+    @ApiResponse(responseCode = "200", description = "Xóa ảnh đại diện thành công")
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @DeleteMapping("/avatar")
+    public Map<String, Object> deleteAvatar(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal) {
+        return data(service.deleteAvatar(principal.userId(), principal.claims()));
+    }
+
     // ==========================================
     // 2. Candidate Skills
     // ==========================================
@@ -84,7 +119,7 @@ public class ProfileController {
     @GetMapping("/skills")
     public Map<String, Object> getSkills(
             @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal) {
-        return data(Map.of("skills", service.getSkills(principal.userId(), principal.claims())));
+        return data(Map.of("skills", service.getOrCreate(principal.userId(), principal.claims()).skills));
     }
 
     @Tag(name = "Candidate Skills")
@@ -269,6 +304,33 @@ public class ProfileController {
             @Valid @RequestBody CertificateRequest request) {
         Certificate certificate = service.addCertificate(principal.userId(), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(data(certificate));
+    }
+
+    @Tag(name = "Candidate Certificates")
+    @Operation(summary = "Tải lên tệp chứng chỉ", description = "Tải ảnh hoặc PDF chứng chỉ lên Cloudinary và gắn vào chứng chỉ hiện có. Hỗ trợ PDF, JPEG, PNG, WEBP, GIF tối đa 5 MB.")
+    @ApiResponse(responseCode = "200", description = "Tải tệp chứng chỉ thành công")
+    @ApiResponse(responseCode = "400", description = "Tệp không hợp lệ hoặc vượt quá 5 MB", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy chứng chỉ", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @PostMapping(path = "/certificates/{id}/attachment", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadCertificateAttachment(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @PathVariable String id,
+            @RequestPart("file") MultipartFile file) {
+        return data(service.uploadCertificateAttachment(principal.userId(), id, file));
+    }
+
+    @Tag(name = "Candidate Certificates")
+    @Operation(summary = "Xóa tệp chứng chỉ", description = "Gỡ tệp đính kèm khỏi chứng chỉ và xóa asset trên Cloudinary.")
+    @ApiResponse(responseCode = "204", description = "Tệp chứng chỉ đã bị xóa")
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy chứng chỉ", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @DeleteMapping("/certificates/{id}/attachment")
+    public ResponseEntity<Void> deleteCertificateAttachment(
+            @Parameter(hidden = true) @AuthenticationPrincipal ProfilePrincipal principal,
+            @PathVariable String id) {
+        service.deleteCertificateAttachment(principal.userId(), id);
+        return ResponseEntity.noContent().build();
     }
 
     @Tag(name = "Candidate Certificates")

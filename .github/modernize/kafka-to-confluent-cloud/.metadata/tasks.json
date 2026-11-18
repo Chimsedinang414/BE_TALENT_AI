@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Tasks for the selected TALENT_AI Kafka to Confluent Cloud migration.",
+  "tasks": [
+    {
+      "type": "transform",
+      "id": "001-transform-kafka-to-confluent-cloud",
+      "description": "Migrate TALENT_AI's Kafka integrations to Confluent Cloud Kafka. Addresses assessment issue azure-message-queue-config-kafka-01000: Kafka broker connection and authentication configuration in payment-service, notification-service, subscription-service, and payment-service test configuration.",
+      "reason": "The selected assessment finding is confirmed in the project's Kafka application and test configuration, and the user selected Confluent Cloud as the target.",
+      "requirements": "Replace the existing self-hosted Kafka connection configuration used by the payment, notification, and subscription services with Confluent Cloud Kafka configuration. Use the selected solution's passwordless Microsoft Entra ID authentication approach. Preserve existing producer and consumer behavior, event contracts, topics, consumer groups, retry/error-handling behavior, and local/test execution behavior. Do not add Confluent credentials, tokens, or connection strings to source control.",
+      "kbId": "confluent-cloud-kafka",
+      "skills": [
+        {
+          "name": "migration-confluent-cloud-kafka",
+          "location": "builtin"
+        }
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "security",
+      "id": "002-security-cve-remediation",
+      "description": "Scan project dependencies for known CVEs and remediate any identified vulnerabilities.",
+      "reason": "Dependency security validation is a required plan-wide quality task.",
+      "requirements": "Scan all project dependencies for known CVEs and upgrade vulnerable dependencies to the minimum patched versions. If remediation requires a major version upgrade, document the affected dependency, current and upgraded versions, and breaking-change risk. Verify the project builds and all tests pass after remediation.",
+      "dependencies": [
+        "001-transform-kafka-to-confluent-cloud"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    }
+  ],
+  "metadata": {
+    "planName": "kafka-to-confluent-cloud",
+    "projectName": "TALENT_AI",
+    "language": "java",
+    "createdAt": "2026-11-08T11:16:13+07:00",
+    "version": "1.0"
+  }
+}

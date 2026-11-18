@@ -17,6 +17,16 @@ Each developer runs isolated database containers and volumes locally. Database s
 
 To inspect service health, run `docker compose -f docker-compose.infra.yml ps`. Database volumes are persistent and local to each developer. Removing them with `docker compose -f docker-compose.infra.yml down -v` permanently deletes local database data.
 
+## Password reset email
+
+Auth-service sends password reset links through SMTP. Configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, and `FRONTEND_URL` in the repository-root `.env`. The forgot-password API always returns a generic response; the one-time 15-minute reset token is delivered only in the email link, never in the API response or application logs.
+
+## Shared cloud file storage
+
+The currently implemented file-upload endpoints are in profile-service: candidate avatars, CVs, and certificate attachments. All use the shared Cloudinary account and fail if Cloudinary is unavailable. Configure every developer's local `.env` with the same team's `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`.
+
+Cloudinary stores file contents, not profile-service records. To see the same profiles, avatar, CV, and certificate metadata across team members, their profile-service instances must also connect to the same secured `searchjob_profiles` MongoDB database. Keep both services private and credentials in `.env` or a secret manager, never in Git. CV and certificate files currently use ordinary Cloudinary delivery URLs; do not upload real personal documents until the team's access-control/privacy policy accounts for that.
+
 ## Payment provider sandbox setup
 
 The payment service supports PayOS, MoMo, and ZaloPay. Select the provider per order by sending `paymentMethod` as `PAYOS`, `MOMO`, or `ZALOPAY` to `POST /api/v1/orders`; omitted values default to PayOS. The selected provider is saved on the order and determines which signed webhook is accepted.

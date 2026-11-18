@@ -59,6 +59,12 @@ public class Company {
     @Column(name = "cover_image_url", length = 2048)
     private String coverImageUrl;
 
+    @Column(name = "logo_public_id", length = 512)
+    private String logoPublicId;
+
+    @Column(name = "cover_image_public_id", length = 512)
+    private String coverImagePublicId;
+
     @NotBlank
     @Column(nullable = false, columnDefinition = "text")
     private String description;

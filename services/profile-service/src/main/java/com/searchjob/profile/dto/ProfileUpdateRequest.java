@@ -2,8 +2,11 @@ package com.searchjob.profile.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.List;
 
 @Schema(description = "Dữ liệu yêu cầu cập nhật hồ sơ cá nhân của ứng viên")
 public record ProfileUpdateRequest(
@@ -65,8 +68,40 @@ public record ProfileUpdateRequest(
         Boolean showEmail,
 
         @Schema(description = "Hiển thị công khai số điện thoại với nhà tuyển dụng", example = "false")
-        Boolean showPhone
+        Boolean showPhone,
+
+        @Schema(description = "Ngành nghề ứng viên muốn làm, tối đa 3 lựa chọn", example = "[\"IT Phần mềm\", \"Ngân hàng\"]")
+        @Size(max = 3) List<@NotBlank @Size(max = 100) String> desiredIndustries,
+
+        @Schema(description = "Nhóm số năm kinh nghiệm theo lựa chọn của giao diện", example = "UNDER_1_YEAR")
+        @Size(max = 50) String experienceLevel,
+
+        @Schema(description = "Cho phép thương lượng mức lương", example = "true")
+        Boolean salaryNegotiable,
+
+        @Schema(description = "Danh sách địa điểm làm việc mong muốn, tối đa 5 lựa chọn", example = "[\"Đà Nẵng\", \"Hà Nội\"]")
+        @Size(max = 5) List<@NotBlank @Size(max = 200) String> desiredLocations,
+
+        @Schema(description = "Các cấp bậc hiện tại/mong muốn, tối đa 5 lựa chọn", example = "[\"Mới tốt nghiệp\"]")
+        @Size(max = 5) List<@NotBlank @Size(max = 100) String> currentSeniorityLevels,
+
+        @Schema(description = "Hình thức làm việc mong muốn, tối đa 5 lựa chọn", example = "[\"Freelance\", \"Full-time\"]")
+        @Size(max = 5) List<@NotBlank @Size(max = 100) String> employmentTypes,
+
+        @Schema(description = "Tùy chọn chế độ/phúc lợi mong muốn")
+        @Valid WorkPreferencesRequest workPreferences
 ) {
+    /** Constructor compatible with the previous complete profile request. */
+    public ProfileUpdateRequest(String fullName, String email, String phone, String headline, String summary,
+                                String location, String avatarUrl, Instant dob, String gender, String address,
+                                String desiredJobTitle, Long minDesiredSalary, Long maxDesiredSalary, String currency,
+                                String desiredLocation, Integer yearsOfExperience, String jobSearchStatus,
+                                Boolean searchable, Boolean showEmail, Boolean showPhone) {
+        this(fullName, email, phone, headline, summary, location, avatarUrl, dob, gender, address,
+                desiredJobTitle, minDesiredSalary, maxDesiredSalary, currency, desiredLocation, yearsOfExperience,
+                jobSearchStatus, searchable, showEmail, showPhone, null, null, null, null, null, null, null);
+    }
+
     /**
      * Constructor tương thích ngược cho các unit tests và code cũ.
      */
@@ -74,4 +109,11 @@ public record ProfileUpdateRequest(
                                 String location, String avatarUrl, Boolean searchable, Boolean showEmail, Boolean showPhone) {
         this(fullName, email, phone, headline, summary, location, avatarUrl, null, null, null, null, null, null, "VND", null, null, null, searchable, showEmail, showPhone);
     }
+
+    @Schema(description = "Các chế độ/phúc lợi mong muốn")
+    public record WorkPreferencesRequest(
+            @Schema(description = "Mong muốn làm việc Hybrid", example = "true") Boolean hybrid,
+            @Schema(description = "Mong muốn có thưởng tháng 13 trở lên", example = "true") Boolean thirteenthMonthSalary,
+            @Schema(description = "Mong muốn có bảo hiểm sức khỏe", example = "true") Boolean healthInsurance
+    ) {}
 }

@@ -3,16 +3,18 @@ package com.searchjob.payment.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.payment.dto.request.CreateOrderRequest;
 import com.searchjob.payment.dto.response.OrderResponse;
+import com.searchjob.payment.dto.response.OrderStatusResponse;
 import com.searchjob.payment.entity.IdempotencyKey;
 import com.searchjob.payment.entity.ItemType;
 import com.searchjob.payment.entity.Order;
 import com.searchjob.payment.entity.OrderStatus;
 import com.searchjob.payment.exception.InvalidOrderStateException;
 import com.searchjob.payment.exception.OrderNotFoundException;
+import com.searchjob.payment.exception.PaymentException;
 import com.searchjob.payment.gateway.PaymentGatewayPort;
+import com.searchjob.payment.gateway.PaymentGatewayRegistry;
 import com.searchjob.payment.gateway.PaymentLinkCommand;
 import com.searchjob.payment.gateway.PaymentLinkResult;
-import com.searchjob.payment.gateway.PaymentGatewayRegistry;
 import com.searchjob.payment.gateway.PaymentWebhookNotification;
 import com.searchjob.payment.repository.IdempotencyKeyRepository;
 import com.searchjob.payment.repository.OrderRepository;
@@ -21,6 +23,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.repository.query.FluentQuery;
@@ -44,6 +48,7 @@ class OrderServiceTest {
     private FakeOrderRepository orderRepository;
     private FakePaymentGateway paymentGateway;
     private FakeIdempotencyKeyRepository idempotencyKeyRepository;
+    private PricingService pricingService;
     private OrderService orderService;
 
     @BeforeEach
@@ -51,9 +56,11 @@ class OrderServiceTest {
         orderRepository = new FakeOrderRepository();
         paymentGateway = new FakePaymentGateway();
         idempotencyKeyRepository = new FakeIdempotencyKeyRepository();
+        pricingService = new PricingService();
         orderService = new OrderService(
                 orderRepository,
                 new PaymentGatewayRegistry(List.of(paymentGateway)),
+                pricingService,
                 idempotencyKeyRepository,
                 new ObjectMapper().findAndRegisterModules(),
                 15
@@ -66,10 +73,10 @@ class OrderServiceTest {
         UUID userId = UUID.randomUUID();
         CreateOrderRequest request = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION,
-                "plan-basic-uuid",
+                "plan-basic",
                 BigDecimal.valueOf(499000),
                 "Gói dịch vụ Basic",
-                "PAYOS",
+                "VIETQR",
                 "http://localhost:3000/success",
                 "http://localhost:3000/cancel"
         );
@@ -79,7 +86,8 @@ class OrderServiceTest {
         assertThat(response).isNotNull();
         assertThat(response.amount()).isEqualByComparingTo(BigDecimal.valueOf(499000));
         assertThat(response.status()).isEqualTo(OrderStatus.PENDING);
-        assertThat(response.paymentUrl()).contains("https://example.test/payos/");
+        assertThat(response.paymentProvider()).isEqualTo("VIETQR");
+        assertThat(response.paymentUrl()).contains("https://example.test/vietqr/");
         assertThat(orderRepository.orders).hasSize(1);
 
         Order saved = orderRepository.orders.get(response.orderId());
@@ -90,10 +98,10 @@ class OrderServiceTest {
     @Test
     @DisplayName("should route an order to the selected provider and persist it")
     void should_route_order_to_selected_provider() {
-        FakePaymentGateway payos = new FakePaymentGateway("PAYOS");
+        FakePaymentGateway vietqr = new FakePaymentGateway("VIETQR");
         FakePaymentGateway momo = new FakePaymentGateway("MOMO");
         orderService = new OrderService(orderRepository,
-                new PaymentGatewayRegistry(List.of(payos, momo)), 15);
+                new PaymentGatewayRegistry(List.of(vietqr, momo)), pricingService, 15);
         CreateOrderRequest request = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION,
                 "plan-basic",
@@ -113,13 +121,35 @@ class OrderServiceTest {
     }
 
     @Test
+    @DisplayName("should throw PRICE_MISMATCH when client attempts price tampering")
+    void should_throw_when_price_tampering_detected() {
+        UUID userId = UUID.randomUUID();
+        CreateOrderRequest tamperedRequest = new CreateOrderRequest(
+                ItemType.SUBSCRIPTION,
+                "plan-basic",
+                BigDecimal.valueOf(1000), // Tampered price instead of 499000
+                "Gói Basic giá rẻ bất thường",
+                "VIETQR",
+                "http://localhost:3000/success",
+                "http://localhost:3000/cancel"
+        );
+
+        assertThatThrownBy(() -> orderService.createOrder(userId, tamperedRequest))
+                .isInstanceOf(PaymentException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "PRICE_MISMATCH")
+                .hasMessageContaining("Price tampering detected");
+
+        assertThat(orderRepository.orders).isEmpty();
+    }
+
+    @Test
     @DisplayName("should return order by id when current user is the owner")
     void should_return_order_by_id_when_owner_requests() {
         UUID orderId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
         Order order = new Order(
-                orderId, 123456L, userId, ItemType.SUBSCRIPTION, "plan-1",
-                BigDecimal.valueOf(100000), "VND", "Test", OrderStatus.PENDING,
+                orderId, 123456L, userId, ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(499000), "VND", "Test", OrderStatus.PENDING,
                 "http://pay", "qr", Instant.now().plusSeconds(600)
         );
         orderRepository.save(order);
@@ -137,8 +167,8 @@ class OrderServiceTest {
         UUID ownerId = UUID.randomUUID();
         UUID callerId = UUID.randomUUID();
         Order order = new Order(
-                orderId, 123456L, ownerId, ItemType.SUBSCRIPTION, "plan-1",
-                BigDecimal.valueOf(100000), "VND", "Test", OrderStatus.PENDING,
+                orderId, 123456L, ownerId, ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(499000), "VND", "Test", OrderStatus.PENDING,
                 "http://pay", "qr", Instant.now().plusSeconds(600)
         );
         orderRepository.save(order);
@@ -166,10 +196,10 @@ class OrderServiceTest {
         String idempotencyKey = UUID.randomUUID().toString();
         CreateOrderRequest request = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION,
-                "plan-basic-uuid",
+                "plan-basic",
                 BigDecimal.valueOf(499000),
                 "Gói dịch vụ Basic",
-                "PAYOS",
+                "VIETQR",
                 "http://localhost:3000/success",
                 "http://localhost:3000/cancel"
         );
@@ -191,19 +221,19 @@ class OrderServiceTest {
         String idempotencyKey = UUID.randomUUID().toString();
         CreateOrderRequest request1 = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION,
-                "plan-basic-uuid",
+                "plan-basic",
                 BigDecimal.valueOf(499000),
                 "Gói dịch vụ Basic",
-                "PAYOS",
+                "VIETQR",
                 "http://localhost:3000/success",
                 "http://localhost:3000/cancel"
         );
         CreateOrderRequest request2 = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION,
-                "plan-different-uuid",
-                BigDecimal.valueOf(999000),
+                "plan-pro",
+                BigDecimal.valueOf(1499000),
                 "Gói khác",
-                "PAYOS",
+                "VIETQR",
                 "http://localhost:3000/success",
                 "http://localhost:3000/cancel"
         );
@@ -213,6 +243,165 @@ class OrderServiceTest {
         assertThatThrownBy(() -> orderService.createOrder(userId, request2, idempotencyKey))
                 .isInstanceOf(InvalidOrderStateException.class)
                 .hasMessageContaining("Idempotency key collision");
+    }
+
+    @Test
+    @DisplayName("getOrderStatus should return lightweight status for owner")
+    void should_return_order_status_for_owner() {
+        UUID orderId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        Order order = new Order(
+                orderId, 987654L, userId, ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(499000), "VND", "Test", OrderStatus.PENDING,
+                "http://pay.url", "http://qr.url", Instant.now().plusSeconds(600)
+        );
+        orderRepository.save(order);
+
+        OrderStatusResponse response = orderService.getOrderStatus(orderId, userId, false);
+
+        assertThat(response).isNotNull();
+        assertThat(response.orderId()).isEqualTo(orderId);
+        assertThat(response.orderCode()).isEqualTo(987654L);
+        assertThat(response.status()).isEqualTo(OrderStatus.PENDING);
+        assertThat(response.paymentUrl()).isEqualTo("http://pay.url");
+    }
+
+    @Test
+    @DisplayName("getOrderStatus should allow admin to view status of any order")
+    void should_allow_admin_to_get_order_status() {
+        UUID orderId = UUID.randomUUID();
+        UUID ownerId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        Order order = new Order(
+                orderId, 987654L, ownerId, ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(499000), "VND", "Test", OrderStatus.PENDING,
+                "http://pay.url", "http://qr.url", Instant.now().plusSeconds(600)
+        );
+        orderRepository.save(order);
+
+        OrderStatusResponse response = orderService.getOrderStatus(orderId, adminId, true);
+
+        assertThat(response).isNotNull();
+        assertThat(response.orderId()).isEqualTo(orderId);
+    }
+
+    @Test
+    @DisplayName("getOrderStatus should throw AccessDeniedException for non-owner non-admin")
+    void should_throw_when_non_owner_requests_status() {
+        UUID orderId = UUID.randomUUID();
+        UUID ownerId = UUID.randomUUID();
+        UUID strangerId = UUID.randomUUID();
+        Order order = new Order(
+                orderId, 987654L, ownerId, ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(499000), "VND", "Test", OrderStatus.PENDING,
+                "http://pay.url", "http://qr.url", Instant.now().plusSeconds(600)
+        );
+        orderRepository.save(order);
+
+        assertThatThrownBy(() -> orderService.getOrderStatus(orderId, strangerId, false))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("cancelOrder should successfully cancel a PENDING order and update status to CANCELLED")
+    void should_cancel_pending_order_successfully() {
+        UUID orderId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        Order order = new Order(
+                orderId, 987654L, userId, ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(499000), "VND", "Test", OrderStatus.PENDING,
+                "http://pay.url", "http://qr.url", Instant.now().plusSeconds(600)
+        );
+        order.setPaymentProvider("VIETQR");
+        orderRepository.save(order);
+
+        OrderResponse response = orderService.cancelOrder(orderId, userId, false, "Changed mind");
+
+        assertThat(response).isNotNull();
+        assertThat(response.status()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(paymentGateway.lastCancelledOrderCode).isEqualTo(987654L);
+        assertThat(orderRepository.orders.get(orderId).getStatus()).isEqualTo(OrderStatus.CANCELLED);
+    }
+
+    @Test
+    @DisplayName("cancelOrder should throw InvalidOrderStateException when order is already PAID")
+    void should_throw_when_cancelling_already_paid_order() {
+        UUID orderId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        Order order = new Order(
+                orderId, 987654L, userId, ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(499000), "VND", "Test", OrderStatus.PAID,
+                "http://pay.url", "http://qr.url", Instant.now().plusSeconds(600)
+        );
+        order.setPaymentProvider("VIETQR");
+        orderRepository.save(order);
+
+        assertThatThrownBy(() -> orderService.cancelOrder(orderId, userId, false, "Cancel"))
+                .isInstanceOf(InvalidOrderStateException.class)
+                .hasMessageContaining("Chỉ có thể hủy đơn hàng ở trạng thái PENDING");
+    }
+
+    @Test
+    @DisplayName("cancelOrder should throw AccessDeniedException when non-owner non-admin tries to cancel")
+    void should_throw_when_non_owner_tries_to_cancel() {
+        UUID orderId = UUID.randomUUID();
+        UUID ownerId = UUID.randomUUID();
+        UUID strangerId = UUID.randomUUID();
+        Order order = new Order(
+                orderId, 987654L, ownerId, ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(499000), "VND", "Test", OrderStatus.PENDING,
+                "http://pay.url", "http://qr.url", Instant.now().plusSeconds(600)
+        );
+        order.setPaymentProvider("VIETQR");
+        orderRepository.save(order);
+
+        assertThatThrownBy(() -> orderService.cancelOrder(orderId, strangerId, false, "Cancel"))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("getMyOrders should return paginated list filtered by status")
+    void should_get_my_orders_with_status_filter() {
+        UUID userId = UUID.randomUUID();
+        Order pendingOrder = new Order(
+                UUID.randomUUID(), 1001L, userId, ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(499000), "VND", "Pending", OrderStatus.PENDING,
+                "http://pay", "qr", Instant.now().plusSeconds(600)
+        );
+        Order paidOrder = new Order(
+                UUID.randomUUID(), 1002L, userId, ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(499000), "VND", "Paid", OrderStatus.PAID,
+                "http://pay", "qr", Instant.now().plusSeconds(600)
+        );
+        orderRepository.save(pendingOrder);
+        orderRepository.save(paidOrder);
+
+        Page<OrderResponse> page = orderService.getMyOrders(userId, OrderStatus.PENDING, PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).status()).isEqualTo(OrderStatus.PENDING);
+    }
+
+    @Test
+    @DisplayName("getMyOrders should return all user orders when status is not specified")
+    void should_get_my_orders_without_status_filter() {
+        UUID userId = UUID.randomUUID();
+        Order pendingOrder = new Order(
+                UUID.randomUUID(), 1001L, userId, ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(499000), "VND", "Pending", OrderStatus.PENDING,
+                "http://pay", "qr", Instant.now().plusSeconds(600)
+        );
+        Order paidOrder = new Order(
+                UUID.randomUUID(), 1002L, userId, ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(499000), "VND", "Paid", OrderStatus.PAID,
+                "http://pay", "qr", Instant.now().plusSeconds(600)
+        );
+        orderRepository.save(pendingOrder);
+        orderRepository.save(paidOrder);
+
+        Page<OrderResponse> page = orderService.getMyOrders(userId, null, PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(2);
     }
 
     // --- Fake implementations for fast and deterministic testing ---
@@ -251,6 +440,22 @@ class OrderServiceTest {
         @Override
         public List<Order> findByUserIdOrderByCreatedAtDesc(UUID userId) {
             return orders.values().stream().filter(o -> o.getUserId().equals(userId)).toList();
+        }
+
+        @Override
+        public Page<Order> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable) {
+            List<Order> list = orders.values().stream()
+                    .filter(o -> o.getUserId().equals(userId))
+                    .toList();
+            return new PageImpl<>(list, pageable, list.size());
+        }
+
+        @Override
+        public Page<Order> findByUserIdAndStatusOrderByCreatedAtDesc(UUID userId, OrderStatus status, Pageable pageable) {
+            List<Order> list = orders.values().stream()
+                    .filter(o -> o.getUserId().equals(userId) && o.getStatus() == status)
+                    .toList();
+            return new PageImpl<>(list, pageable, list.size());
         }
 
         @Override
@@ -293,9 +498,10 @@ class OrderServiceTest {
 
     private static class FakePaymentGateway implements PaymentGatewayPort {
         private final String providerName;
+        Long lastCancelledOrderCode = null;
 
         FakePaymentGateway() {
-            this("PAYOS");
+            this("VIETQR");
         }
 
         FakePaymentGateway(String providerName) {
@@ -325,6 +531,7 @@ class OrderServiceTest {
 
         @Override
         public boolean cancelPaymentLink(Long orderCode, String cancellationReason) {
+            this.lastCancelledOrderCode = orderCode;
             return true;
         }
 

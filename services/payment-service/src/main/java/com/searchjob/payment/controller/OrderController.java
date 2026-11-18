@@ -3,8 +3,11 @@ package com.searchjob.payment.controller;
 import com.searchjob.payment.dto.request.CreateOrderRequest;
 import com.searchjob.payment.dto.response.ErrorResponse;
 import com.searchjob.payment.dto.response.OrderResponse;
+import com.searchjob.payment.dto.response.OrderStatusResponse;
+import com.searchjob.payment.entity.OrderStatus;
 import com.searchjob.payment.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -12,7 +15,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -22,14 +26,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/orders")
-@Tag(name = "Order & Payment", description = "Endpoints quản lý đơn hàng, hỗ trợ PayOS, MoMo và ZaloPay")
+@RequestMapping({"/api/v1/orders", "/api/v1/payments"})
+@Tag(name = "Order & Payment", description = "Endpoints quản lý đơn hàng, hỗ trợ VietQR, MoMo và ZaloPay")
 @SecurityRequirement(name = "Bearer Authentication")
 public class OrderController {
 
@@ -83,17 +87,65 @@ public class OrderController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/{id}/status")
+    @Operation(summary = "Lấy trạng thái đơn hàng rút gọn phục vụ polling")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Trạng thái đơn hàng",
+                    content = @Content(schema = @Schema(implementation = OrderStatusResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Chưa đăng nhập",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Không có quyền xem đơn hàng của người khác",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy đơn hàng",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<OrderStatusResponse> getOrderStatus(@PathVariable("id") UUID id,
+                                                              Authentication authentication) {
+        UUID currentUserId = (UUID) authentication.getPrincipal();
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        OrderStatusResponse response = orderService.getOrderStatus(id, currentUserId, isAdmin);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{id}/cancel")
+    @Operation(summary = "Hủy đơn hàng đang chờ thanh toán")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Đơn hàng đã được hủy",
+                    content = @Content(schema = @Schema(implementation = OrderResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Đơn hàng không ở trạng thái PENDING để hủy",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Chưa đăng nhập",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Không có quyền hủy đơn hàng của người khác",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy đơn hàng",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<OrderResponse> cancelOrder(@PathVariable("id") UUID id,
+                                                     Authentication authentication) {
+        UUID currentUserId = (UUID) authentication.getPrincipal();
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        OrderResponse response = orderService.cancelOrder(id, currentUserId, isAdmin, "User requested cancellation");
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/my")
-    @Operation(summary = "Lấy danh sách các đơn hàng của nhà tuyển dụng hiện tại")
+    @Operation(summary = "Lấy danh sách các đơn hàng của nhà tuyển dụng hiện tại",
+            description = "Hỗ trợ phân trang và lọc theo trạng thái đơn hàng (PENDING, PAID, CANCELLED, ...)")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Danh sách đơn hàng của người dùng",
-                    content = @Content(schema = @Schema(implementation = OrderResponse.class))),
+                    content = @Content(schema = @Schema(implementation = Page.class))),
             @ApiResponse(responseCode = "401", description = "Chưa đăng nhập",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    public ResponseEntity<List<OrderResponse>> getMyOrders(Authentication authentication) {
+    public ResponseEntity<Page<OrderResponse>> getMyOrders(
+            @RequestParam(value = "status", required = false) OrderStatus status,
+            Pageable pageable,
+            Authentication authentication) {
         UUID userId = (UUID) authentication.getPrincipal();
-        List<OrderResponse> responses = orderService.getMyOrders(userId);
+        Page<OrderResponse> responses = orderService.getMyOrders(userId, status, pageable);
         return ResponseEntity.ok(responses);
     }
 }
