@@ -204,6 +204,24 @@ public class AuthController {
 
     @Tag(name = "Password Management")
     @Operation(
+        summary = "Xác thực OTP đặt lại mật khẩu",
+        description = "Kiểm tra OTP trước khi hiển thị form nhập mật khẩu mới. OTP vẫn được kiểm tra lại khi reset."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "OTP hợp lệ"),
+        @ApiResponse(responseCode = "400", description = "OTP không hợp lệ, đã hết hạn hoặc đã sử dụng")
+    })
+    @PostMapping("/verify-otp")
+    public ResponseEntity<Map<String, Object>> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
+        passwordService.verifyOtp(request);
+        return ResponseEntity.ok(Map.of(
+            "success", true,
+            "message", "OTP verified successfully."
+        ));
+    }
+
+    @Tag(name = "Password Management")
+    @Operation(
         summary = "Đặt lại mật khẩu bằng reset token",
         description = "Dùng reset token nhận được qua email để đặt mật khẩu mới. "
             + "Token chỉ sử dụng được một lần và có hiệu lực 15 phút."

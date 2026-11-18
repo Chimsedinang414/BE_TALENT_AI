@@ -15,6 +15,44 @@ Each developer runs isolated database containers and volumes locally. Database s
 
    MongoDB initialization scripts run automatically for new volumes; the command above applies unapplied, ledger-tracked scripts to an existing local volume.
 
+## Demo company and logo seeding
+
+Company records must belong to a recruiter account. Do not insert demo companies directly into `company.companies` and then post jobs, because the job service also requires the company to be verified.
+
+Use the repository seed runner after the API gateway and services are running:
+
+```sh
+python scripts/seed_demo_companies.py \
+  --base-url http://localhost:8000 \
+  --password 'DemoPass123' \
+  --admin-email admin@example.com \
+  --admin-password 'AdminPass123'
+```
+
+The runner:
+
+1. registers or logs in one demo `RECRUITER` per company;
+2. creates/updates the company through `PUT /api/v1/recruiter/company`;
+3. uploads each WebP logo to Cloudinary;
+4. uses the existing admin verification API to set `VERIFIED` when admin credentials are supplied;
+5. optionally seeds `company.company_assets` metadata through `psql`.
+
+Set `COMPANY_PG_DSN` to a PostgreSQL/Neon connection URL to apply [company-assets.seed.sql](shared/img/company-assets.seed.sql). The seed SQL resolves `company_id` by company name. SVG files remain source assets because the current upload validator intentionally accepts raster uploads only.
+
+Demo tax codes use the `DEMO-*` prefix and must never be used as real legal tax codes. The JSON sample is a data source: unverified or list-only vacancies are not automatically fabricated into job postings.
+
+## Neon recruitment JSON seed
+
+To seed the 15 companies and verifiable postings from `shared/img/company-data.json` into the shared Neon database:
+
+```sh
+python infrastructure/scripts/seed_json_recruitment_data.py --execute
+```
+
+The script is idempotent. It creates deterministic demo recruiter accounts, verified company profiles, Cloudinary logos, `company_assets` metadata, and public `ACTIVE` jobs. It seeds `jobPostings` and `listOnlyPostings`, but excludes `relatedParentCompanyPostings` because those postings are not established as jobs owned by MobiFone MDP.
+
+Use `python infrastructure/scripts/seed_json_recruitment_data.py` first to preview the totals. The demo password is `DemoPass123!`; these accounts are development-only and must not be used in production.
+
 To inspect service health, run `docker compose -f docker-compose.infra.yml ps`. Database volumes are persistent and local to each developer. Removing them with `docker compose -f docker-compose.infra.yml down -v` permanently deletes local database data.
 
 ## Password reset email
