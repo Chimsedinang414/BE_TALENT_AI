@@ -4,6 +4,7 @@ import com.searchjob.jobpostingservice.entity.*;
 import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -13,6 +14,8 @@ public class JobSearchRequest {
     @Positive private Long categoryId;
     @Size(max = 500) private String location;
     @Positive private Long provinceId;
+    // Combined with legacy provinceId using OR; omitted/empty means no additional province filter.
+    private List<@NotNull @Positive Long> provinceIds;
     @Positive private Long districtId;
     @Positive private Long wardId;
     @PositiveOrZero private Long salaryMin;
