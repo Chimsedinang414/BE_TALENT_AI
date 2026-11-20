@@ -11,6 +11,7 @@ const rateLimit = require('express-rate-limit');
 const correlationId = require('./middleware/correlationId');
 const errorHandler = require('./middleware/errorHandler');
 const apiRoutes = require('./routes/index');
+const documentationRoutes = require('./routes/documentation');
 
 // ============================================================
 // App Setup
@@ -63,6 +64,7 @@ app.get('/health', (_req, res) => {
 // ============================================================
 // Proxy Routes
 // ============================================================
+app.use(documentationRoutes);
 app.use(apiRoutes);
 
 // ============================================================
@@ -73,21 +75,23 @@ app.use(errorHandler);
 // ============================================================
 // Start Server
 // ============================================================
-app.listen(PORT, () => {
-  console.log(JSON.stringify({
-    level: 'info',
-    message: `API Gateway listening on port ${PORT}`,
-    port: PORT,
-    env: process.env.NODE_ENV || 'development',
-    timestamp: new Date().toISOString(),
-  }));
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(JSON.stringify({
+      level: 'info',
+      message: `API Gateway listening on port ${PORT}`,
+      port: PORT,
+      env: process.env.NODE_ENV || 'development',
+      timestamp: new Date().toISOString(),
+    }));
+  });
 
-// Graceful shutdown
-process.on('SIGTERM', () => {
-  console.log(JSON.stringify({ level: 'info', message: 'SIGTERM received — shutting down gracefully' }));
-  process.exit(0);
-});
+  // Graceful shutdown
+  process.on('SIGTERM', () => {
+    console.log(JSON.stringify({ level: 'info', message: 'SIGTERM received — shutting down gracefully' }));
+    process.exit(0);
+  });
+}
 
 module.exports = app;
 
