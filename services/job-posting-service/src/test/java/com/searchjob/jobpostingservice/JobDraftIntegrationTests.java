@@ -24,7 +24,7 @@ import java.time.Instant;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "jobs.grpc.enabled=false")
 class JobDraftIntegrationTests {
     static final String SECRET = "integration-test-key-with-at-least-32-bytes!";
     static final UUID COMPANY = UUID.fromString("90000000-0000-0000-0000-000000000001");

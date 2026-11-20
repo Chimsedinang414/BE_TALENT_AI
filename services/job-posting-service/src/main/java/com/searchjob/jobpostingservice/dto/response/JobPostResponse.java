@@ -1,6 +1,7 @@
 package com.searchjob.jobpostingservice.dto.response;
 
 import com.searchjob.jobpostingservice.entity.*;
+import com.searchjob.jobpostingservice.service.JobEligibilityPolicy;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -15,9 +16,7 @@ public record JobPostResponse(UUID jobPostId, UUID companyId, Long categoryId, S
         return from(job, Instant.now());
     }
     public static JobPostResponse from(JobPost job, Instant now) {
-        PostStatus status = job.getStatus();
-        if ((status == PostStatus.ACTIVE || status == PostStatus.PAUSED) && job.getDeadline() != null
-                && !job.getDeadline().isAfter(now)) status = PostStatus.EXPIRED;
+        PostStatus status = JobEligibilityPolicy.effectiveStatus(job, now);
         return new JobPostResponse(job.getJobPostId(), job.getCompanyId(),
                 job.getCategory() == null ? null : job.getCategory().getCategoryId(), job.getTitle(),
                 job.getDescription(), job.getRequirements(), job.getBenefits(),

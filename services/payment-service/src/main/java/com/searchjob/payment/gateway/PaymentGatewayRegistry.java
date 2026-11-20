@@ -3,11 +3,11 @@ package com.searchjob.payment.gateway;
 import com.searchjob.payment.exception.PaymentGatewayException;
 import org.springframework.stereotype.Component;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Component
 public class PaymentGatewayRegistry {
@@ -15,10 +15,17 @@ public class PaymentGatewayRegistry {
     private final Map<String, PaymentGatewayPort> gateways;
 
     public PaymentGatewayRegistry(List<PaymentGatewayPort> gateways) {
-        this.gateways = gateways.stream().collect(Collectors.toUnmodifiableMap(
-                gateway -> normalize(gateway.getProviderName()),
-                Function.identity()
-        ));
+        Map<String, PaymentGatewayPort> map = new HashMap<>();
+        for (PaymentGatewayPort gateway : gateways) {
+            String name = normalize(gateway.getProviderName());
+            map.put(name, gateway);
+            if ("VIETQR".equals(name)) {
+                map.put("BANK", gateway);
+                map.put("BANK_QR", gateway);
+                map.put("PAYOS", gateway);
+            }
+        }
+        this.gateways = Collections.unmodifiableMap(map);
     }
 
     public PaymentGatewayPort get(String provider) {

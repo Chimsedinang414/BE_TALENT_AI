@@ -22,12 +22,18 @@ PUT thông tin công ty giữ nguyên ảnh hiện tại.
 
 Base URL khi chạy trực tiếp: http://localhost:3003.
 
+Upload logo/ảnh bìa nhận `multipart/form-data`, trường `file`, với JWT recruiter
+và hồ sơ công ty đã được tạo. Hỗ trợ PNG, JPEG và WebP; tối đa 5 MB và
+25 triệu pixel. Backend giải mã ảnh để kiểm tra nội dung trước khi gửi Cloudinary.
+
 ## Danh sách endpoint
 
 | Method | Endpoint | Quyền | Mục đích |
 | --- | --- | --- | --- |
 | GET | /api/v1/recruiter/company | RECRUITER | Hồ sơ của user trong JWT |
 | PUT | /api/v1/recruiter/company | RECRUITER | Tạo hoặc thay thế hồ sơ của chính mình |
+| POST | /api/v1/recruiter/company/logo | RECRUITER | Upload logo lên Cloudinary |
+| POST | /api/v1/recruiter/company/cover | RECRUITER | Upload ảnh bìa lên Cloudinary |
 | GET | /api/v1/companies/{id} | Công khai | Thông tin công ty theo UUID |
 | GET | /api/v1/industries | Công khai | Danh mục ngành nghề |
 | GET | /api/v1/locations | Công khai | Danh mục địa điểm |

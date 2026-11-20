@@ -8,7 +8,7 @@ spring:
     name: subscription-service
 
   datasource:
-    url: jdbc:postgresql://${SUB_DB_HOST:localhost}:${SUB_DB_PORT:15432}/${SUB_DB_NAME:searchjob_subscriptions}?currentSchema=${SUB_DB_SCHEMA:subscription}
+    url: ${SUB_DB_URL:jdbc:postgresql://${SUB_DB_HOST:localhost}:${SUB_DB_PORT:15432}/${SUB_DB_NAME:searchjob_subscriptions}?currentSchema=${SUB_DB_SCHEMA:subscription}&sslmode=${SUB_DB_SSLMODE:prefer}}
     username: ${SUB_DB_USER:svc_subscription}
     password: ${SUB_DB_PASSWORD:dev_sub_password}
     driver-class-name: org.postgresql.Driver

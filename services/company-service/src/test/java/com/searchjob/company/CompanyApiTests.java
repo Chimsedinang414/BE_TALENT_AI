@@ -39,6 +39,18 @@ class CompanyApiTests {
     @Autowired private LocationRepository locations;
 
     @Test
+    void allowsAnonymousCompanySearchWithFilters() throws Exception {
+        mvc.perform(get("/api/v1/companies")
+                        .param("name", "Example")
+                        .param("industryId", "1")
+                        .param("locationId", "1")
+                        .param("page", "0")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+    }
+
+    @Test
     void publicEndpointsAllowAnonymousFrontendRequests() throws Exception {
         for (String path : List.of("/api/v1/companies", "/api/v1/industries",
                 "/api/v1/locations", "/health", "/ready")) {

@@ -1,6 +1,6 @@
 # Job Posting Service
 
-Spring Boot, Java 21, PostgreSQL. REST API quản lý vòng đời tin tuyển dụng, public search, saved jobs và danh mục. Payment/quota đang tạm bỏ theo yêu cầu; gRPC và Kafka/outbox chưa triển khai trong bản REST này.
+Spring Boot, Java 21, PostgreSQL. REST API quản lý vòng đời tin tuyển dụng, public search, saved jobs và danh mục. gRPC nội bộ hỗ trợ `GetJobStatus` và `GetJobSnapshot` cho Application Service, dùng TLS và `JOBS_GRPC_SERVICE_TOKEN`. Payment/quota và Kafka/outbox chưa triển khai.
 
 1. Chuẩn bị database có schema `jobs`; cấu hình DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET. Tài khoản migration dùng MIGRATION_DB_USERNAME/MIGRATION_DB_PASSWORD khi runtime user không có quyền CREATE.
 2. Dùng JDK 21 và chạy `.\mvnw.cmd spring-boot:run`. Mặc định HTTP 3004, Company Service ở http://localhost:3003.

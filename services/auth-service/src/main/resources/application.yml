@@ -10,10 +10,9 @@ spring:
   application:
     name: auth-service
   datasource:
-    url: jdbc:postgresql://${AUTH_DB_HOST:localhost}:${AUTH_DB_PORT:5432}/${AUTH_DB_NAME:searchjob_auth}?currentSchema=${AUTH_DB_SCHEMA:auth}
+    url: ${AUTH_DB_URL:jdbc:postgresql://${AUTH_DB_HOST:localhost}:${AUTH_DB_PORT:5432}/${AUTH_DB_NAME:searchjob_auth}?currentSchema=${AUTH_DB_SCHEMA:auth}&sslmode=${AUTH_DB_SSLMODE:prefer}}
     username: ${AUTH_DB_USER:svc_auth}
     password: ${AUTH_DB_PASSWORD}
-
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 15

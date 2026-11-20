@@ -1,15 +1,14 @@
 spring:
+  application:
+    name: company-service
   config:
-    import: "optional:file:./.env[.properties]"
+    import: "optional:file:../../.env[.properties]"
   servlet:
     multipart:
       max-file-size: 5MB
       max-request-size: 6MB
-  application:
-    name: company-service
-
   datasource:
-    url: jdbc:postgresql://${COMPANY_DB_HOST:localhost}:${COMPANY_DB_PORT:15432}/${COMPANY_DB_NAME:searchjob_company}?currentSchema=${COMPANY_DB_SCHEMA:company}
+    url: ${COMPANY_DB_URL:jdbc:postgresql://${COMPANY_DB_HOST:localhost}:${COMPANY_DB_PORT:15432}/${COMPANY_DB_NAME:searchjob_company}?currentSchema=${COMPANY_DB_SCHEMA:company}&sslmode=${COMPANY_DB_SSLMODE:prefer}}
     username: ${COMPANY_DB_USER:svc_company}
     password: ${COMPANY_DB_PASSWORD:<CHANGE_ME>}
     driver-class-name: org.postgresql.Driver
@@ -29,7 +28,6 @@ spring:
         format_sql: true
         default_schema: ${COMPANY_DB_SCHEMA:company}
 
-
 server:
   port: ${COMPANY_SERVICE_PORT:3003}
 
@@ -42,9 +40,9 @@ jwt:
   secret: ${JWT_SECRET:dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==}
 
 cloudinary:
-  cloud-name: ${CLOUDINARY_CLOUD_NAME}
-  api-key: ${CLOUDINARY_API_KEY}
-  api-secret: ${CLOUDINARY_API_SECRET}
+  cloud-name: ${CLOUDINARY_CLOUD_NAME:demo}
+  api-key: ${CLOUDINARY_API_KEY:}
+  api-secret: ${CLOUDINARY_API_SECRET:}
   folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}
 
 springdoc:
