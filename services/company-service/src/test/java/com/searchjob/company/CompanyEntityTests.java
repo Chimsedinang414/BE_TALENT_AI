@@ -1,6 +1,8 @@
 package com.searchjob.company;
 
 import com.searchjob.company.entity.Company;
+import com.searchjob.company.entity.CompanyAsset;
+import com.searchjob.company.entity.CompanyAssetKind;
 import com.searchjob.company.entity.Industry;
 import com.searchjob.company.entity.Location;
 import com.searchjob.company.entity.VerificationStatus;
@@ -27,6 +29,37 @@ class CompanyEntityTests {
 
     @Autowired
     private Validator validator;
+
+    @Test
+    void persistsNormalizedCompanyAssetMetadata() {
+        Company company = company("TAX-ASSET");
+        entityManager.persist(company);
+
+        CompanyAsset asset = new CompanyAsset();
+        asset.setCompany(company);
+        asset.setCompanyName(company.getName());
+        asset.setKind(CompanyAssetKind.LOGO);
+        asset.setSourceFormat("WEBP");
+        asset.setMimeType("image/webp");
+        asset.setOriginalFilename("logo.webp");
+        asset.setOriginalFilePath("shared/img/logo.webp");
+        asset.setNormalizedFilePath("shared/img/normalized/logo.png");
+        asset.setSha256("0123456789abcdef".repeat(4));
+        asset.setFileSizeBytes(3846);
+        asset.setOriginalWidth(170);
+        asset.setOriginalHeight(170);
+        asset.setNormalizedWidth(256);
+        asset.setNormalizedHeight(256);
+        entityManager.persist(asset);
+        entityManager.flush();
+
+        entityManager.clear();
+        CompanyAsset loaded = entityManager.find(CompanyAsset.class, asset.getId());
+        assertEquals("logo.webp", loaded.getOriginalFilename());
+        assertEquals(256, loaded.getNormalizedWidth());
+        assertEquals(256, loaded.getNormalizedHeight());
+        assertEquals("0123456789abcdef".repeat(4), loaded.getSha256());
+    }
 
     @Test
     void persistsLongProfileWithLazyReferencesAndStringStatus() {

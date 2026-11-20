@@ -17,7 +17,8 @@ service JobService {
   // Checks if a job post exists and is still accepting applications.
   rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse);
 
-  // Retrieves a lightweight snapshot of a job post for embedding in applications.
+  // Snapshot of a non-deleted, previously published post (including paused/closed/expired).
+  // Draft => FAILED_PRECONDITION; Company name unavailable => UNAVAILABLE.
   rpc GetJobSnapshot(GetJobSnapshotRequest) returns (GetJobSnapshotResponse);
 }
 
@@ -27,10 +28,10 @@ message GetJobStatusRequest {
 
 message GetJobStatusResponse {
   string job_id = 1;
-  string status = 2;           // "active", "paused", "closed", "expired"
-  bool is_accepting = 3;       // true if status == "active" && not expired
+  string status = 2;           // "draft", "active", "paused", "closed", "expired"
+  bool is_accepting = 3;       // active, deadline > now, not deleted, last known company eligible
   string company_id = 4;
-  string expires_at = 5;       // ISO 8601
+  string expires_at = 5;       // ISO 8601 UTC; empty for a draft without deadline
 }
 
 message GetJobSnapshotRequest {

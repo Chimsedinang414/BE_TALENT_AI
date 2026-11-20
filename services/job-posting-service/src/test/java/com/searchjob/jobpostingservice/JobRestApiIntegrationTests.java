@@ -23,7 +23,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "jobs.grpc.enabled=false")
 class JobRestApiIntegrationTests {
     static final String SECRET = "rest-api-test-signing-key-with-at-least-32-bytes!";
     static final UUID COMPANY_A = UUID.fromString("a1000000-0000-0000-0000-000000000001");
@@ -133,17 +133,111 @@ class JobRestApiIntegrationTests {
     String structuredBody(String title, String addresses) {
         return fullBody(title, false).replace("\"location\":\"Da Nang\"", "\"locations\":" + addresses);
     }
+
+    @Test void adminCanManageSkillsAndPublicCanReadThem() throws Exception {
+        String admin = token(USER_A, "ADMIN", List.of());
+        String name = "Skill QA " + UUID.randomUUID();
+        var created = request("POST", "/api/v1/skills", "{\"skillName\":\"  " + name + "  \"}", admin);
+        var skill = data(created, 201);
+        String path = "/api/v1/skills/" + skill.path("skillId").asLong();
+        assertEquals(path, created.headers().firstValue("Location").orElseThrow());
+        assertEquals(name, skill.path("skillName").asText());
+        assertEquals(name, data(request("GET", path, null, null), 200).path("skillName").asText());
+        assertEquals(1, data(request("GET", "/api/v1/skills?q=" + URLEncoder.encode(name, StandardCharsets.UTF_8), null, null), 200)
+                .path("totalElements").asLong());
+        assertEquals(name + " renamed", data(request("PUT", path,
+                "{\"skillName\":\"" + name + " renamed\"}", admin), 200).path("skillName").asText());
+        assertEquals(200, request("PUT", path, "{\"skillName\":\"" + name + " renamed\"}", admin).statusCode());
+        var deleted = request("DELETE", path, null, admin);
+        assertEquals(204, deleted.statusCode());
+        assertEquals("", deleted.body());
+        assertEquals(404, request("GET", path, null, null).statusCode());
+        assertEquals(404, request("PUT", path, "{\"skillName\":\"Missing\"}", admin).statusCode());
+        assertEquals(404, request("DELETE", path, null, admin).statusCode());
+    }
+
+    @Test void skillWritesRequireAdminAndValidateNamesAndIds() throws Exception {
+        String admin = token(USER_A, "ADMIN", List.of());
+        String path = "/api/v1/skills/" + skillIds.get(0);
+        for (String method : List.of("POST", "PUT", "DELETE")) {
+            String target = method.equals("POST") ? "/api/v1/skills" : path;
+            String body = method.equals("DELETE") ? null : "{\"skillName\":\"Forbidden\"}";
+            assertEquals(401, request(method, target, body, null).statusCode());
+            assertEquals(403, request(method, target, body, candidateA).statusCode());
+            assertEquals(403, request(method, target, body, recruiterA).statusCode());
+        }
+        for (String body : List.of("{}", "{\"skillName\":null}", "{\"skillName\":\"  \"}",
+                "{\"skillName\":\"" + "x".repeat(101) + "\"}", "{")) {
+            assertEquals(400, request("POST", "/api/v1/skills", body, admin).statusCode(), body);
+            assertEquals(400, request("PUT", path, body, admin).statusCode(), body);
+        }
+        for (String id : List.of("0", "-1", "abc")) {
+            assertEquals(400, request("GET", "/api/v1/skills/" + id, null, null).statusCode());
+            assertEquals(400, request("PUT", "/api/v1/skills/" + id, "{\"skillName\":\"Valid\"}", admin).statusCode());
+            assertEquals(400, request("DELETE", "/api/v1/skills/" + id, null, admin).statusCode());
+        }
+    }
+
+    @Test void duplicateSkillsAreRejectedAndReferencedSkillsCannotBeDeleted() throws Exception {
+        String admin = token(USER_A, "ADMIN", List.of());
+        String name = "Skill QA " + UUID.randomUUID();
+        var first = data(request("POST", "/api/v1/skills", "{\"skillName\":\"" + name + "\"}", admin), 201);
+        String path = "/api/v1/skills/" + first.path("skillId").asLong();
+        assertEquals(409, request("POST", "/api/v1/skills",
+                "{\"skillName\":\" " + name.toUpperCase(Locale.ROOT) + " \"}", admin).statusCode());
+        String existing = jdbc.queryForObject("SELECT skill_name FROM jobs.skills WHERE skill_id=?", String.class, skillIds.get(0));
+        assertEquals(409, request("PUT", path, mapper.writeValueAsString(Map.of("skillName", existing)), admin).statusCode());
+        var job = create("{\"skillIds\":[" + first.path("skillId").asLong() + "]}");
+        var blocked = request("DELETE", path, null, admin);
+        assertEquals(409, blocked.statusCode());
+        assertEquals("SKILL_IN_USE", mapper.readTree(blocked.body()).path("error").path("code").asText());
+        assertEquals(first.path("skillId").asLong(), data(request("GET", jobPath(job), null, recruiterA), 200)
+                .path("skillIds").get(0).asLong());
+        assertEquals(name + " renamed", data(request("PUT", path,
+                "{\"skillName\":\"" + name + " renamed\"}", admin), 200).path("skillName").asText());
+        assertEquals(first.path("skillId").asLong(), data(request("GET", jobPath(job), null, recruiterA), 200)
+                .path("skillIds").get(0).asLong());
+    }
+
+    @Test void concurrentSkillCreationCannotCreateDuplicateNames() throws Exception {
+        String admin = token(USER_A, "ADMIN", List.of());
+        String name = "Skill QA " + UUID.randomUUID();
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> {
+                start.await();
+                return request("POST", "/api/v1/skills", "{\"skillName\":\"" + name + "\"}", admin).statusCode();
+            });
+            var second = pool.submit(() -> {
+                start.await();
+                return request("POST", "/api/v1/skills", "{\"skillName\":\" " + name.toUpperCase(Locale.ROOT) + " \"}", admin).statusCode();
+            });
+            start.countDown();
+            assertEquals(List.of(201, 409), java.util.stream.Stream.of(first.get(), second.get()).sorted().toList());
+        }
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM jobs.skills WHERE lower(btrim(skill_name))=lower(?)", Integer.class, name));
+    }
+
     @Test void catalogsAndStructuredLocationsSupportExactFiltersWithoutDuplicateJobs() throws Exception {
         var provinces = data(request("GET", "/api/v1/job-locations", null, null), 200);
         assertEquals(34, provinces.size());
         long province = provinces.get(0).path("id").asLong();
         var wards = data(request("GET", "/api/v1/job-locations?parentId=" + province, null, null), 200);
         assertTrue(wards.size() >= 2);
+        for (var item : provinces) assertEquals("PROVINCE", item.path("type").asText());
+        for (var item : wards) {
+            assertEquals("WARD", item.path("type").asText());
+            assertEquals(province, item.path("parentId").asLong());
+        }
+        assertEquals(0, data(request("GET", "/api/v1/job-locations?parentId=" + wards.get(0).path("id").asLong(), null, null), 200).size());
         long ward1 = wards.get(0).path("id").asLong(), ward2 = wards.get(1).path("id").asLong();
         String addresses = "[{\"provinceId\":%d,\"wardId\":%d,\"addressLine\":\"123 Test\"},{\"provinceId\":%d,\"wardId\":%d}]"
                 .formatted(province, ward1, province, ward2);
         var job = command(create(structuredBody("Structured", addresses)), "publish");
         assertEquals(2, job.path("locations").size());
+        assertFalse(job.path("locations").get(0).has("districtId"));
+        assertEquals(province, job.path("locations").get(0).path("provinceId").asLong());
+        assertEquals(ward1, job.path("locations").get(0).path("wardId").asLong());
         assertTrue(job.path("location").asText().contains(wards.get(0).path("name").asText()));
         assertEquals(2, data(request("GET", publicPath(job), null, null), 200).path("locations").size());
         String base = "/api/v1/jobs?companyId=" + COMPANY_A;
@@ -203,7 +297,7 @@ class JobRestApiIntegrationTests {
         long ward = data(request("GET", "/api/v1/job-locations?parentId=" + other, null, null), 200).get(0).path("id").asLong();
         for (String addresses : List.of("[null]", "[{}]", "[{\"provinceId\":-1}]", "[{\"provinceId\":999999999}]",
                 "[{\"provinceId\":" + ward + "}]", "[{\"provinceId\":" + province + ",\"wardId\":" + ward + "}]",
-                "[{\"provinceId\":" + province + ",\"districtId\":" + ward + "}]")) {
+                "[{\"provinceId\":" + province + ",\"wardId\":" + province + "}]")) {
             assertEquals(400, request("POST", "/api/v1/recruiter/jobs", structuredBody("Invalid", addresses), recruiterA).statusCode(), addresses);
         }
         assertEquals(400, request("GET", "/api/v1/job-locations?parentId=-1", null, null).statusCode());

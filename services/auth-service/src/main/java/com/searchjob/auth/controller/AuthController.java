@@ -204,6 +204,24 @@ public class AuthController {
 
     @Tag(name = "Password Management")
     @Operation(
+        summary = "Xác thực OTP đặt lại mật khẩu",
+        description = "Kiểm tra OTP trước khi hiển thị form nhập mật khẩu mới. OTP vẫn được kiểm tra lại khi reset."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "OTP hợp lệ"),
+        @ApiResponse(responseCode = "400", description = "OTP không hợp lệ, đã hết hạn hoặc đã sử dụng")
+    })
+    @PostMapping("/verify-otp")
+    public ResponseEntity<Map<String, Object>> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
+        passwordService.verifyOtp(request);
+        return ResponseEntity.ok(Map.of(
+            "success", true,
+            "message", "OTP verified successfully."
+        ));
+    }
+
+    @Tag(name = "Password Management")
+    @Operation(
         summary = "Đặt lại mật khẩu bằng reset token",
         description = "Dùng reset token nhận được qua email để đặt mật khẩu mới. "
             + "Token chỉ sử dụng được một lần và có hiệu lực 15 phút."
@@ -240,6 +258,29 @@ public class AuthController {
         @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         UserResponse profile = authService.getProfile(userDetails.getId());
+        return ResponseEntity.ok(Map.of(
+            "success", true,
+            "data", Map.of("profile", profile)
+        ));
+    }
+
+    @Tag(name = "User Profile")
+    @Operation(
+        summary = "Cập nhật thông tin tài khoản hiện tại",
+        description = "Cập nhật họ tên, số điện thoại và địa chỉ của ứng viên, nhà tuyển dụng hoặc quản trị viên."
+    )
+    @SecurityRequirement(name = "Bearer Authentication")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Cập nhật thông tin thành công"),
+        @ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ"),
+        @ApiResponse(responseCode = "401", description = "Chưa đăng nhập hoặc token hết hạn")
+    })
+    @PatchMapping("/me")
+    public ResponseEntity<Map<String, Object>> updateProfile(
+        @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails userDetails,
+        @Valid @RequestBody UpdateMeRequest request
+    ) {
+        UserResponse profile = authService.updateProfile(userDetails.getId(), request);
         return ResponseEntity.ok(Map.of(
             "success", true,
             "data", Map.of("profile", profile)

@@ -1,0 +1,47 @@
+server:
+  port: ${APP_SERVICE_PORT:3005}
+spring:
+  config:
+    import:
+      - optional:file:../../.env[.properties]
+      - optional:file:./.env[.properties]
+  application:
+    name: application-service
+  datasource:
+    url: ${APP_DB_URL:${DB_URL:jdbc:postgresql://${APP_DB_HOST:localhost}:${APP_DB_PORT:15432}/${APP_DB_NAME:searchjob_applications}?currentSchema=${APP_DB_SCHEMA:application}&sslmode=${APP_DB_SSLMODE:prefer}}}
+    username: ${APP_DB_USER:${DB_USERNAME:svc_application}}
+    password: ${APP_DB_PASSWORD:${DB_PASSWORD:app_db_password}}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    default-schema: application
+    schemas: application
+    create-schemas: false
+    baseline-on-migrate: true
+    baseline-version: 0
+    user: ${MIGRATION_DB_USERNAME:${APP_DB_USER:${DB_USERNAME:svc_application}}}
+    password: ${MIGRATION_DB_PASSWORD:${APP_DB_PASSWORD:${DB_PASSWORD:app_db_password}}}
+jwt:
+  secret: ${JWT_SECRET:password_dev}
+clients:
+  profile-url: ${PROFILE_SERVICE_URL:http://localhost:3002}
+  company-url: ${COMPANY_SERVICE_URL:http://localhost:3003}
+  jobs:
+    host: ${JOB_GRPC_HOST:localhost}
+    port: ${JOB_GRPC_PORT:50054}
+    service-token: ${JOBS_GRPC_SERVICE_TOKEN}
+    plaintext: ${JOB_GRPC_ALLOW_PLAINTEXT:false}
+    ca-certificate: ${JOB_GRPC_CA_CERTIFICATE:}
+    timeout: ${JOB_GRPC_TIMEOUT:PT5S}
+cloudinary:
+  cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+  api-key: ${CLOUDINARY_API_KEY:}
+  api-secret: ${CLOUDINARY_API_SECRET:}
+  folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}

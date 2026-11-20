@@ -3,6 +3,7 @@ package com.searchjob.auth.service;
 import com.searchjob.auth.dto.request.ChangePasswordRequest;
 import com.searchjob.auth.dto.request.ForgotPasswordRequest;
 import com.searchjob.auth.dto.request.ResetPasswordRequest;
+import com.searchjob.auth.dto.request.VerifyOtpRequest;
 import com.searchjob.auth.entity.PasswordResetToken;
 import com.searchjob.auth.entity.User;
 import com.searchjob.auth.entity.UserStatus;
@@ -15,6 +16,7 @@ import com.searchjob.auth.repository.RefreshTokenRepository;
 import com.searchjob.auth.repository.UserRepository;
 import com.searchjob.auth.security.jwt.JwtTokenProvider;
 import com.searchjob.auth.service.mail.EmailService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +35,7 @@ import java.util.UUID;
 public class PasswordService {
 
     private static final Logger log = LoggerFactory.getLogger(PasswordService.class);
-    private static final Duration RESET_TOKEN_VALIDITY = Duration.ofMinutes(15);
+    private static final Duration RESET_TOKEN_VALIDITY = Duration.ofMinutes(5);
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
@@ -115,10 +117,9 @@ public class PasswordService {
         // Delete any prior active tokens for this user
         passwordResetTokenRepository.deleteAllByUserId(user.getId());
 
-        // Generate cryptographically secure random token (32 bytes = 64 hex chars)
-        byte[] randomBytes = new byte[32];
-        SECURE_RANDOM.nextBytes(randomBytes);
-        String rawToken = HexFormat.of().formatHex(randomBytes);
+        // Generate cryptographically secure 6-digit OTP code (100000 - 999999)
+        int otpNumber = 100000 + SECURE_RANDOM.nextInt(900000);
+        String rawToken = String.valueOf(otpNumber);
         String tokenHash = JwtTokenProvider.hashToken(rawToken);
 
         PasswordResetToken resetToken = PasswordResetToken.builder()
@@ -149,17 +150,7 @@ public class PasswordService {
             throw new InvalidPasswordException("New password and confirm password do not match");
         }
 
-        String tokenHash = JwtTokenProvider.hashToken(request.getToken().trim());
-        PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenHash(tokenHash)
-            .orElseThrow(() -> new PasswordResetTokenInvalidException("Password reset token is invalid or does not exist"));
-
-        if (resetToken.isUsed()) {
-            throw new PasswordResetTokenInvalidException("Password reset token has already been used");
-        }
-
-        if (resetToken.isExpired()) {
-            throw new PasswordResetTokenInvalidException("Password reset token has expired");
-        }
+        PasswordResetToken resetToken = findValidResetToken(request.getToken());
 
         resetToken.setUsedAt(Instant.now());
         passwordResetTokenRepository.save(resetToken);
@@ -175,5 +166,30 @@ public class PasswordService {
         // Invalidate all active sessions for this user
         refreshTokenRepository.revokeAllByUserId(user.getId());
         log.info("[PasswordService] Password successfully reset for user id={}, all active sessions revoked", user.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public void verifyOtp(VerifyOtpRequest request) {
+        findValidResetToken(request.getToken());
+    }
+
+    private PasswordResetToken findValidResetToken(String rawToken) {
+        String tokenHash = JwtTokenProvider.hashToken(rawToken.trim());
+        PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenHash(tokenHash)
+            .orElseThrow(() -> new PasswordResetTokenInvalidException("Password reset token is invalid or does not exist"));
+
+        if (resetToken.isUsed()) {
+            throw new PasswordResetTokenInvalidException("Password reset token has already been used");
+        }
+
+        if (resetToken.isExpired()) {
+            throw new PasswordResetTokenInvalidException("Password reset token has expired");
+        }
+
+        if (resetToken.getUser().getStatus() == UserStatus.DISABLED) {
+            throw new AccountDisabledException("Your account has been disabled");
+        }
+
+        return resetToken;
     }
 }

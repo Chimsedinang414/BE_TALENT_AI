@@ -23,6 +23,7 @@ public class CloudinaryUploadService {
 
     private static final long MAX_BYTES = 5L * 1024L * 1024L;
     private static final long MAX_PIXELS = 25_000_000L;
+    private static final List<String> SUPPORTED_FORMATS = List.of("jpg", "jpeg", "png", "webp");
 
     private final Cloudinary cloudinary;
     private final String folderPrefix;
@@ -52,7 +53,7 @@ public class CloudinaryUploadService {
                             "resource_type", "image",
                             "public_id", publicId,
                             "overwrite", false,
-                            "allowed_formats", List.of("jpg","jpeg","png")
+                            "allowed_formats", SUPPORTED_FORMATS
                     )
             );
 
@@ -168,7 +169,7 @@ public class CloudinaryUploadService {
                     String format = reader.getFormatName()
                             .toLowerCase(Locale.ROOT);
 
-                    if (!Set.of("png", "jpeg", "jpg").contains(format)) {
+                    if (!SUPPORTED_FORMATS.contains(format)) {
                         throw invalidImage();
                     }
 
@@ -204,7 +205,7 @@ public class CloudinaryUploadService {
         return new CompanyException(
                 HttpStatus.UNSUPPORTED_MEDIA_TYPE,
                 "INVALID_IMAGE",
-                "File must be a valid PNG or JPEG image"
+                "File must be a valid PNG, JPEG or WebP image"
         );
     }
 }

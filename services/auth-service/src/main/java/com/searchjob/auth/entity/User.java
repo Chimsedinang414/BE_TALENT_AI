@@ -36,6 +36,12 @@ public class User {
     @Column(name = "avatar_url", length = 500)
     private String avatarUrl;
 
+    @Column(length = 30)
+    private String phone;
+
+    @Column(length = 255)
+    private String address;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     private UserStatus status = UserStatus.ACTIVE;
@@ -64,11 +70,19 @@ public class User {
 
     public User(UUID id, String email, String passwordHash, String displayName, String avatarUrl,
                 UserStatus status, boolean emailVerified, Set<Role> roles, Instant createdAt, Instant updatedAt) {
+        this(id, email, passwordHash, displayName, avatarUrl, null, null, status, emailVerified, roles, createdAt, updatedAt);
+    }
+
+    public User(UUID id, String email, String passwordHash, String displayName, String avatarUrl,
+                String phone, String address, UserStatus status, boolean emailVerified, Set<Role> roles,
+                Instant createdAt, Instant updatedAt) {
         this.id = id;
         this.email = email;
         this.passwordHash = passwordHash;
         this.displayName = displayName;
         this.avatarUrl = avatarUrl;
+        this.phone = phone;
+        this.address = address;
         this.status = status != null ? status : UserStatus.ACTIVE;
         this.emailVerified = emailVerified;
         this.roles = roles != null ? roles : new HashSet<>();
@@ -86,6 +100,8 @@ public class User {
         private String passwordHash;
         private String displayName;
         private String avatarUrl;
+        private String phone;
+        private String address;
         private UserStatus status = UserStatus.ACTIVE;
         private boolean emailVerified = false;
         private Set<Role> roles = new HashSet<>();
@@ -97,6 +113,8 @@ public class User {
         public Builder passwordHash(String passwordHash) { this.passwordHash = passwordHash; return this; }
         public Builder displayName(String displayName) { this.displayName = displayName; return this; }
         public Builder avatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; return this; }
+        public Builder phone(String phone) { this.phone = phone; return this; }
+        public Builder address(String address) { this.address = address; return this; }
         public Builder status(UserStatus status) { this.status = status; return this; }
         public Builder emailVerified(boolean emailVerified) { this.emailVerified = emailVerified; return this; }
         public Builder roles(Set<Role> roles) { this.roles = roles; return this; }
@@ -104,7 +122,7 @@ public class User {
         public Builder updatedAt(Instant updatedAt) { this.updatedAt = updatedAt; return this; }
 
         public User build() {
-            return new User(id, email, passwordHash, displayName, avatarUrl, status, emailVerified, roles, createdAt, updatedAt);
+            return new User(id, email, passwordHash, displayName, avatarUrl, phone, address, status, emailVerified, roles, createdAt, updatedAt);
         }
     }
 
@@ -122,6 +140,12 @@ public class User {
 
     public String getAvatarUrl() { return avatarUrl; }
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+
+    public String getAddress() { return address; }
+    public void setAddress(String address) { this.address = address; }
 
     public UserStatus getStatus() { return status; }
     public void setStatus(UserStatus status) { this.status = status; }

@@ -17,7 +17,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 public class CompanyClient {
     private final RestClient client;
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Company(UUID id, String verificationStatus) {}
+    public record Company(UUID id, String verificationStatus, String name) {
+        public Company(UUID id, String verificationStatus) { this(id, verificationStatus, null); }
+    }
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record CompanyEnvelope(Company data) {}
 
