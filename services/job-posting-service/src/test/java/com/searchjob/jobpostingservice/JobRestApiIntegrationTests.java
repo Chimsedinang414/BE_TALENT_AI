@@ -255,6 +255,42 @@ class JobRestApiIntegrationTests {
         assertEquals(200, request("POST", "/api/v1/saved-jobs", "{\"jobPostId\":\"" + multi.path("jobPostId").asText() + "\"}", candidateA).statusCode());
         assertEquals(200, request("GET", "/api/v1/saved-jobs", null, candidateA).statusCode());
     }
+    @Test void filtersMultipleProvincesWithOrAndKeepsPaginationUnique() throws Exception {
+        var provinces = data(request("GET", "/api/v1/job-locations", null, null), 200);
+        long first = provinces.get(0).path("id").asLong();
+        long second = provinces.get(1).path("id").asLong();
+        long outside = provinces.get(2).path("id").asLong();
+        long secondWard = data(request("GET", "/api/v1/job-locations?parentId=" + second, null, null), 200)
+                .get(0).path("id").asLong();
+        var firstJob = command(create(structuredBody("First city", "[{\"provinceId\":" + first + "}]")), "publish");
+        var secondJob = command(create(structuredBody("Second city", "[{\"provinceId\":" + second + "}]")), "publish");
+        var bothJob = command(create(structuredBody("Both cities", "[{\"provinceId\":%d},{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(first, second, secondWard))), "publish");
+        command(create(structuredBody("Outside", "[{\"provinceId\":" + outside + "}]")), "publish");
+        published("Legacy location only", false);
+
+        String base = "/api/v1/jobs?companyId=" + COMPANY_A;
+        String selected = "&provinceIds=" + first + "&provinceIds=" + second;
+        var expected = Set.of(firstJob.path("jobPostId").asText(), secondJob.path("jobPostId").asText(), bothJob.path("jobPostId").asText());
+        var actual = new HashSet<String>();
+        for (int index = 0; index < 3; index++) {
+            var page = data(request("GET", base + selected + "&size=1&page=" + index, null, null), 200);
+            assertEquals(3, page.path("totalElements").asLong());
+            assertEquals(1, page.path("items").size());
+            assertTrue(actual.add(page.path("items").get(0).path("jobPostId").asText()));
+        }
+        assertEquals(expected, actual);
+        assertEquals(3, data(request("GET", base + "&provinceIds=" + first + "," + second, null, null), 200).path("totalElements").asLong());
+        assertEquals(3, data(request("GET", base + selected + "&provinceIds=" + first, null, null), 200).path("totalElements").asLong());
+        assertEquals(3, data(request("GET", base + "&provinceId=" + first + "&provinceIds=" + second, null, null), 200).path("totalElements").asLong());
+        assertEquals(2, data(request("GET", base + "&provinceIds=" + first, null, null), 200).path("totalElements").asLong());
+        assertEquals(0, data(request("GET", base + "&provinceIds=999999999", null, null), 200).path("totalElements").asLong());
+        assertEquals(5, data(request("GET", base, null, null), 200).path("totalElements").asLong());
+        assertEquals(5, data(request("GET", base + "&provinceIds=", null, null), 200).path("totalElements").asLong());
+        assertEquals(1, data(request("GET", base + selected + "&wardId=" + secondWard, null, null), 200).path("totalElements").asLong());
+        assertEquals(0, data(request("GET", base + "&provinceIds=" + first + "&provinceIds=" + outside + "&wardId=" + secondWard, null, null), 200).path("totalElements").asLong());
+        assertEquals(3, data(request("GET", "/api/v1/recruiter/jobs?provinceIds=" + first + "&provinceIds=" + second, null, recruiterA), 200).path("totalElements").asLong());
+    }
     @Test void validatesLocationTypesHierarchyAndNestedFields() throws Exception {
         var provinces = data(request("GET", "/api/v1/job-locations", null, null), 200);
         long province = provinces.get(0).path("id").asLong(), other = provinces.get(1).path("id").asLong();
@@ -266,7 +302,9 @@ class JobRestApiIntegrationTests {
         }
         assertEquals(400, request("GET", "/api/v1/job-locations?parentId=-1", null, null).statusCode());
         assertEquals(400, request("GET", "/api/v1/job-locations?parentId=999999999", null, null).statusCode());
-        for (String query : List.of("provinceId=-1", "wardId=0", "wardId=abc"))
+        for (String query : List.of("provinceId=-1", "wardId=0", "districtId=abc",
+                "provinceIds=-1", "provinceIds=0", "provinceIds=abc", "provinceIds=1&provinceIds=-1",
+                "provinceIds=1,,2"))
             assertEquals(400, request("GET", "/api/v1/jobs?" + query, null, null).statusCode());
     }
     @Test void legacyUpdatesPreserveLocationsAndExplicitEmptyArrayClearsThem() throws Exception {

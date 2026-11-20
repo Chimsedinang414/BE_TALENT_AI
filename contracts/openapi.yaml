@@ -110,6 +110,10 @@
         -
           "$ref": "#/components/parameters/provinceId"
         -
+          "$ref": "#/components/parameters/provinceIds"
+        -
+          "$ref": "#/components/parameters/districtId"
+        -
           "$ref": "#/components/parameters/wardId"
         -
           "$ref": "#/components/parameters/salaryMin"
@@ -292,6 +296,10 @@
           "$ref": "#/components/parameters/location"
         -
           "$ref": "#/components/parameters/provinceId"
+        -
+          "$ref": "#/components/parameters/provinceIds"
+        -
+          "$ref": "#/components/parameters/districtId"
         -
           "$ref": "#/components/parameters/wardId"
         -
@@ -1619,6 +1627,28 @@
         "maxLength": 500
     "provinceId":
       "name": "provinceId"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "integer"
+        "format": "int64"
+        "minimum": 1
+      "description": "Legacy single province ID; combined with provinceIds using OR. District/ward must match the same address."
+    "provinceIds":
+      "name": "provinceIds"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "array"
+        "items":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 1
+      "style": "form"
+      "explode": true
+      "description": "Province/city IDs combined using OR, including legacy provinceId if supplied. Repeat provinceIds for multiple values. Omitted/empty list adds no province restriction. District/ward must match the same address. Unknown IDs do not match; invalid IDs return 400."
+    "districtId":
+      "name": "districtId"
       "in": "query"
       "required": false
       "schema":

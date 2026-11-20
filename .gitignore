@@ -84,6 +84,10 @@ logs/
 /docs/job-application-grpc-work.md
 docs/reports/
 
+# ---- Documentation (all docs directories) ----
+docs/
+
+.neon
 .neon
 # Deployment documentation & credentials
 docs/deployment/
@@ -92,3 +96,4 @@ docs/deployment/
 /shared/img/
 /infrastructure/scripts/demo-data/
 /infrastructure/scripts/seed-demo-jobs.sql
+
