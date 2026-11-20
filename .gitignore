@@ -75,7 +75,19 @@ htmlcov/
 logs/
 *.log
 
+<<<<<<< Updated upstream
 # ---- Reports (Internal Documentation) ----
 docs/reports/*.md
 **/reports/*.md
 
+=======
+# ---- Documentation (all docs directories) ----
+docs/
+
+.neon
+
+# Local demo datasets and generated company assets
+/shared/img/
+/infrastructure/scripts/demo-data/
+/infrastructure/scripts/seed-demo-jobs.sql
+>>>>>>> Stashed changes
