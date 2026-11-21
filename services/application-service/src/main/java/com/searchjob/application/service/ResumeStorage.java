@@ -7,6 +7,7 @@ import com.searchjob.application.entity.JobApplication;
 import com.searchjob.application.exception.ApplicationException;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.net.URI;
 import java.time.Clock;
@@ -20,15 +21,24 @@ public class ResumeStorage {
     private final String cloudName;
     private final String folder;
     private final Clock clock;
+    private final boolean enabled;
 
-    public ResumeStorage(Cloudinary cloudinary, @Value("${cloudinary.cloud-name}") String cloudName,
-            @Value("${cloudinary.folder-prefix:searchjob}") String folder, Clock clock) {
-        if (!cloudName.matches("[A-Za-z0-9_-]+") || !folder.matches("[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*"))
+    public ResumeStorage(Cloudinary cloudinary, String cloudName, String folder, Clock clock) {
+        this(cloudinary, cloudName, folder, clock, true);
+    }
+
+    @Autowired
+    public ResumeStorage(Cloudinary cloudinary, @Value("${cloudinary.cloud-name:}") String cloudName,
+            @Value("${cloudinary.folder-prefix:searchjob}") String folder, Clock clock,
+            @Value("${app.storage.enabled:true}") boolean enabled) {
+        if (enabled && (!cloudName.matches("[A-Za-z0-9_-]+") || !folder.matches("[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*")))
             throw new IllegalArgumentException("Invalid Cloudinary cloud name or folder prefix");
+        this.enabled = enabled;
         this.cloudinary = cloudinary; this.cloudName = cloudName; this.folder = folder; this.clock = clock;
     }
 
     public String copy(UUID applicationId, UUID applicant, Resume resume) {
+        requireEnabled();
         validate(applicant, resume);
         String extension = resume.contentType().equals("application/pdf") ? ".pdf" : ".docx";
         String key = folder + "/applications/" + applicationId + "/resume" + extension;
@@ -73,11 +83,13 @@ public class ResumeStorage {
     }
 
     public void discard(String key) {
+        if (!enabled) return;
         try { cloudinary.uploader().destroy(key, PRIVATE_RAW); }
         catch (Exception e) { log.error("Unable to clean application CV snapshot {}; reconcile orphan assets", key, e); }
     }
 
     public Download download(JobApplication application) {
+        requireEnabled();
         try {
             cloudinary.api().resource(application.getResumeObjectKey(), PRIVATE_RAW);
             var expiresAt = clock.instant().plusSeconds(300);
@@ -90,7 +102,12 @@ public class ResumeStorage {
     }
 
     public void checkReady() {
+        requireEnabled();
         try { cloudinary.api().ping(Map.of()); }
         catch (Exception e) { throw ApplicationException.unavailable("CV storage"); }
+    }
+
+    private void requireEnabled() {
+        if (!enabled) throw ApplicationException.unavailable("CV storage");
     }
 }

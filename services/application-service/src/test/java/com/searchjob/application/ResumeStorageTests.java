@@ -108,6 +108,17 @@ class ResumeStorageTests {
         assertFalse(download.url().contains("fixture-secret"));
     }
 
+    @Test void disabledStorageRejectsOperationsWithoutRemoteCalls() {
+        storage = new ResumeStorage(cloudinary, "", "searchjob", Clock.fixed(NOW, ZoneOffset.UTC), false);
+        assertEquals(503, assertThrows(ApplicationException.class, () -> storage.copy(ID, USER,
+                resume(URL, "CLOUDINARY", USER, 42, "application/pdf"))).status());
+        assertEquals(503, assertThrows(ApplicationException.class,
+                () -> storage.download(new JobApplication())).status());
+        assertEquals(503, assertThrows(ApplicationException.class, storage::checkReady).status());
+        storage.discard(KEY);
+        verifyNoInteractions(uploader, api);
+    }
+
     @Test void storageOutagesMapToDependencyErrors() throws Exception {
         when(api.ping(anyMap())).thenThrow(new IOException("Offline"));
         assertEquals("DEPENDENCY_UNAVAILABLE",assertThrows(ApplicationException.class,storage::checkReady).code());
