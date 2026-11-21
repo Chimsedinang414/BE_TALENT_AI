@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.payment.dto.request.CreateOrderRequest;
 import com.searchjob.payment.dto.response.OrderResponse;
 import com.searchjob.payment.dto.response.OrderStatusResponse;
+import com.searchjob.payment.application.port.in.OrderUseCases;
 import com.searchjob.payment.entity.IdempotencyKey;
 import com.searchjob.payment.entity.Order;
 import com.searchjob.payment.entity.OrderStatus;
@@ -14,8 +15,8 @@ import com.searchjob.payment.gateway.PaymentGatewayPort;
 import com.searchjob.payment.gateway.PaymentGatewayRegistry;
 import com.searchjob.payment.gateway.PaymentLinkCommand;
 import com.searchjob.payment.gateway.PaymentLinkResult;
-import com.searchjob.payment.repository.IdempotencyKeyRepository;
-import com.searchjob.payment.repository.OrderRepository;
+import com.searchjob.payment.application.port.out.IdempotencyPersistencePort;
+import com.searchjob.payment.application.port.out.OrderPersistencePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,24 +40,24 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Service
-public class OrderService {
+public class OrderService implements OrderUseCases {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
     private static final long EPOCH_2024_01_01 = 1704067200L;
 
-    private final OrderRepository orderRepository;
+    private final OrderPersistencePort orderRepository;
     private final PaymentGatewayRegistry gatewayRegistry;
     private final PricingService pricingService;
-    private final IdempotencyKeyRepository idempotencyKeyRepository;
+    private final IdempotencyPersistencePort idempotencyKeyRepository;
     private final ObjectMapper objectMapper;
     private final int orderExpiryMinutes;
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Autowired
-    public OrderService(OrderRepository orderRepository,
+    public OrderService(OrderPersistencePort orderRepository,
                         PaymentGatewayRegistry gatewayRegistry,
                         PricingService pricingService,
-                        @Autowired(required = false) IdempotencyKeyRepository idempotencyKeyRepository,
+                        @Autowired(required = false) IdempotencyPersistencePort idempotencyKeyRepository,
                         @Autowired(required = false) ObjectMapper objectMapper,
                         @Value("${payment.order-expiry-minutes:15}") int orderExpiryMinutes) {
         this.orderRepository = orderRepository;
@@ -67,28 +68,28 @@ public class OrderService {
         this.orderExpiryMinutes = orderExpiryMinutes;
     }
 
-    public OrderService(OrderRepository orderRepository,
+    public OrderService(OrderPersistencePort orderRepository,
                         PaymentGatewayRegistry gatewayRegistry,
                         PricingService pricingService,
                         int orderExpiryMinutes) {
         this(orderRepository, gatewayRegistry, pricingService, null, null, orderExpiryMinutes);
     }
 
-    public OrderService(OrderRepository orderRepository,
+    public OrderService(OrderPersistencePort orderRepository,
                         PaymentGatewayRegistry gatewayRegistry,
-                        IdempotencyKeyRepository idempotencyKeyRepository,
+                        IdempotencyPersistencePort idempotencyKeyRepository,
                         ObjectMapper objectMapper,
                         int orderExpiryMinutes) {
         this(orderRepository, gatewayRegistry, new PricingService(), idempotencyKeyRepository, objectMapper, orderExpiryMinutes);
     }
 
-    public OrderService(OrderRepository orderRepository,
+    public OrderService(OrderPersistencePort orderRepository,
                         PaymentGatewayRegistry gatewayRegistry,
                         int orderExpiryMinutes) {
         this(orderRepository, gatewayRegistry, new PricingService(), null, null, orderExpiryMinutes);
     }
 
-    public OrderService(OrderRepository orderRepository, PaymentGatewayPort paymentGatewayPort,
+    public OrderService(OrderPersistencePort orderRepository, PaymentGatewayPort paymentGatewayPort,
                         int orderExpiryMinutes) {
         this(orderRepository, new PaymentGatewayRegistry(List.of(paymentGatewayPort)), new PricingService(), orderExpiryMinutes);
     }
@@ -155,7 +156,7 @@ public class OrderService {
         );
         order.setPaymentProvider(provider);
 
-        order = orderRepository.save(order);
+        order = orderRepository.saveOrder(order);
         log.info("Created local pending order: id={}, orderCode={}, amount={}",
                 order.getId(), orderCode, order.getAmount());
 
@@ -172,7 +173,7 @@ public class OrderService {
         order.setPaymentUrl(result.checkoutUrl());
         order.setQrCodeUrl(result.qrCode());
         order.setProviderOrderId(result.paymentLinkId());
-        order = orderRepository.save(order);
+        order = orderRepository.saveOrder(order);
 
         log.info("Payment link attached to order: orderCode={}, checkoutUrl={}",
                 orderCode, result.checkoutUrl());
@@ -189,7 +190,7 @@ public class OrderService {
                         responseJson,
                         Instant.now().plus(24, ChronoUnit.HOURS)
                 );
-                idempotencyKeyRepository.save(record);
+                idempotencyKeyRepository.saveIdempotencyKey(record);
             } catch (JsonProcessingException e) {
                 log.warn("Failed to cache idempotency record for key: {}", normalizedIdempotencyKey, e);
             }
@@ -200,7 +201,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderResponse getOrderById(UUID orderId, UUID currentUserId, boolean isAdmin) {
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findOrderById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Order with ID " + orderId + " not found"));
 
         if (!isAdmin && !order.getUserId().equals(currentUserId)) {
@@ -212,7 +213,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderStatusResponse getOrderStatus(UUID orderId, UUID currentUserId, boolean isAdmin) {
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findOrderById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Order with ID " + orderId + " not found"));
 
         if (!isAdmin && !order.getUserId().equals(currentUserId)) {
@@ -243,7 +244,7 @@ public class OrderService {
         }
 
         order.setStatus(OrderStatus.CANCELLED);
-        order = orderRepository.save(order);
+        order = orderRepository.saveOrder(order);
         log.info("Order {} cancelled successfully by user {}", order.getOrderCode(), currentUserId);
         return OrderResponse.from(order);
     }
