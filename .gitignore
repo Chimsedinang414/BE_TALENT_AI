@@ -87,3 +87,6 @@ docs/reports/
 .neon
 # Deployment documentation & credentials
 docs/deployment/
+
+# Local demo company import state and database backups
+infrastructure/scripts/.demo-companies-*
