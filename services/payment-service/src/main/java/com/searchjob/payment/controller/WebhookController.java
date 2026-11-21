@@ -2,7 +2,7 @@ package com.searchjob.payment.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.payment.dto.response.ErrorResponse;
-import com.searchjob.payment.service.PaymentWebhookService;
+import com.searchjob.payment.application.port.in.PaymentWebhookUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -30,10 +30,10 @@ public class WebhookController {
 
     private static final Logger log = LoggerFactory.getLogger(WebhookController.class);
 
-    private final PaymentWebhookService paymentWebhookService;
+    private final PaymentWebhookUseCase paymentWebhookService;
     private final ObjectMapper objectMapper;
 
-    public WebhookController(PaymentWebhookService paymentWebhookService, ObjectMapper objectMapper) {
+    public WebhookController(PaymentWebhookUseCase paymentWebhookService, ObjectMapper objectMapper) {
         this.paymentWebhookService = paymentWebhookService;
         this.objectMapper = objectMapper;
     }

@@ -1,7 +1,7 @@
 package com.searchjob.payment.service;
 
 import com.searchjob.payment.entity.OutboxEvent;
-import com.searchjob.payment.repository.OutboxRepository;
+import com.searchjob.payment.application.port.out.OutboxPersistencePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,11 +21,11 @@ public class OutboxPollerService {
     private static final Logger log = LoggerFactory.getLogger(OutboxPollerService.class);
     private static final int MAX_RETRIES = 5;
 
-    private final OutboxRepository outboxRepository;
+    private final OutboxPersistencePort outboxRepository;
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final String paymentTopic;
 
-    public OutboxPollerService(OutboxRepository outboxRepository,
+    public OutboxPollerService(OutboxPersistencePort outboxRepository,
                                KafkaTemplate<String, String> kafkaTemplate,
                                @Value("${payment.kafka.topic:searchjob.payment.events}") String paymentTopic) {
         this.outboxRepository = outboxRepository;
@@ -75,17 +75,17 @@ public class OutboxPollerService {
 
     @Transactional
     public void markAsPublished(Long eventId) {
-        outboxRepository.findById(eventId).ifPresent(event -> {
+        outboxRepository.findOutboxEventById(eventId).ifPresent(event -> {
             event.setPublishedAt(Instant.now());
-            outboxRepository.save(event);
+            outboxRepository.saveOutboxEvent(event);
         });
     }
 
     @Transactional
     public void incrementRetry(Long eventId) {
-        outboxRepository.findById(eventId).ifPresent(event -> {
+        outboxRepository.findOutboxEventById(eventId).ifPresent(event -> {
             event.setRetryCount(event.getRetryCount() + 1);
-            outboxRepository.save(event);
+            outboxRepository.saveOutboxEvent(event);
         });
     }
 }

@@ -2,6 +2,7 @@ package com.searchjob.payment.repository;
 
 import com.searchjob.payment.entity.Order;
 import com.searchjob.payment.entity.OrderStatus;
+import com.searchjob.payment.application.port.out.OrderPersistencePort;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,7 +18,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface OrderRepository extends JpaRepository<Order, UUID> {
+public interface OrderRepository extends JpaRepository<Order, UUID>, OrderPersistencePort {
+
+    @Override
+    default Optional<Order> findOrderById(UUID id) { return findById(id); }
+
+    @Override
+    default Order saveOrder(Order order) { return save(order); }
 
     Optional<Order> findByOrderCode(Long orderCode);
 

@@ -12,6 +12,23 @@ spring:
     username: ${DB_USERNAME:${JOBS_DB_USER:svc_jobs}}
     password: ${DB_PASSWORD:${JOBS_DB_PASSWORD:}}
     driverClassName: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 15
+      minimum-idle: 5
+      connection-timeout: 20000
+      keepalive-time: 300000
+      idle-timeout: 300000
+      max-lifetime: 1200000
+  cache:
+    type: redis
+    redis:
+      time-to-live: 60s
+      cache-null-values: false
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
   jpa:
     hibernate:
       ddl-auto: validate

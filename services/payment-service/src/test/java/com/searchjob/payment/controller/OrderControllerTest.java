@@ -276,10 +276,7 @@ class OrderControllerTest {
     }
 
     // --- Stub ---
-    private static class StubOrderService extends OrderService {
-        public StubOrderService() {
-            super(null, new PaymentGatewayRegistry(List.of()), 15);
-        }
+    private static class StubOrderService implements com.searchjob.payment.application.port.in.OrderUseCases {
 
         @Override
         public OrderResponse createOrder(UUID userId, CreateOrderRequest request, String idempotencyKey) {
@@ -381,6 +378,11 @@ class OrderControllerTest {
                     Instant.now()
             );
             return new PageImpl<>(List.of(item), pageable, 1);
+        }
+
+        @Override
+        public List<OrderResponse> getMyOrders(UUID userId) {
+            return List.of();
         }
     }
 }

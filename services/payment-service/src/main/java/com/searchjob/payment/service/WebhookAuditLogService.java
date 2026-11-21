@@ -1,7 +1,7 @@
 package com.searchjob.payment.service;
 
 import com.searchjob.payment.entity.WebhookLog;
-import com.searchjob.payment.repository.WebhookLogRepository;
+import com.searchjob.payment.application.port.out.WebhookAuditPersistencePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -17,9 +17,9 @@ public class WebhookAuditLogService {
 
     private static final Logger log = LoggerFactory.getLogger(WebhookAuditLogService.class);
 
-    private final WebhookLogRepository webhookLogRepository;
+    private final WebhookAuditPersistencePort webhookLogRepository;
 
-    public WebhookAuditLogService(WebhookLogRepository webhookLogRepository) {
+    public WebhookAuditLogService(WebhookAuditPersistencePort webhookLogRepository) {
         this.webhookLogRepository = webhookLogRepository;
     }
 
@@ -28,7 +28,7 @@ public class WebhookAuditLogService {
                                      boolean signatureValid, String ipAddress) {
         try {
             WebhookLog entry = new WebhookLog(provider, headersJson, rawPayload, signatureValid, ipAddress);
-            return webhookLogRepository.save(entry);
+            return webhookLogRepository.saveWebhookAudit(entry);
         } catch (Exception e) {
             log.error("Failed to persist webhook audit log for provider {}: {}", provider, e.getMessage());
             return null;
