@@ -10,6 +10,8 @@ import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.*;
 import java.util.*;
@@ -33,6 +35,7 @@ public class JobPostService {
         this.jobLocations = jobLocations;
     }
     @Transactional
+    @CacheEvict(cacheNames = "jobSearch", allEntries = true)
     public JobPostResponse createDraft(UUID userId, CompanyClient.Company company, JobPostCreationRequest request) {
         JobPost job = new JobPost();
         job.setCompanyId(company.id());
@@ -50,6 +53,7 @@ public class JobPostService {
         return PageResponse.from(result.map(job -> JobPostResponse.from(job, now)));
     }
     @Transactional
+    @CacheEvict(cacheNames = "jobSearch", allEntries = true)
     public JobPostResponse update(UUID id, CompanyClient.Company company, JobPostUpdateRequest request) {
         var job = owned(id, company.id(), false);
         version(job, request.getVersion());
@@ -63,6 +67,7 @@ public class JobPostService {
         return response(jobs.saveAndFlush(job));
     }
     @Transactional
+    @CacheEvict(cacheNames = "jobSearch", allEntries = true)
     public JobPostResponse command(UUID id, CompanyClient.Company company, String command, JobCommandRequest request) {
         var job = owned(id, company.id(), false);
         version(job, request.version());
@@ -96,6 +101,7 @@ public class JobPostService {
         return response(jobs.saveAndFlush(job));
     }
     @Transactional
+    @CacheEvict(cacheNames = "jobSearch", allEntries = true)
     public void delete(UUID id, UUID companyId, long expectedVersion) {
         var job = owned(id, companyId, true);
         if (job.isDeleted()) return;
@@ -104,6 +110,10 @@ public class JobPostService {
         job.setDeletedAt(clock.instant());
         jobs.flush();
     }
+    @Cacheable(
+        cacheNames = "jobSearch",
+        key = "{#filter.keyword,#filter.categoryId,#filter.location,#filter.provinceId,#filter.wardId,#filter.salaryMin,#filter.salaryMax,#filter.salaryCurrency,#filter.isSalaryNegotiable,#filter.experienceLevel,#filter.jobType,#filter.workMode,#filter.companyId,#filter.page,#filter.size,#filter.sort}"
+    )
     public PageResponse<JobSummaryResponse> search(JobSearchRequest filter) {
         var result = jobs.findAll(JobSpecifications.visible(clock.instant()).and(JobSpecifications.filters(filter)), pageable(filter));
         return PageResponse.from(result.map(JobSummaryResponse::from));
