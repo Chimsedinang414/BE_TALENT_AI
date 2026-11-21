@@ -163,7 +163,7 @@ services:
     ports:
       - "${COMPANY_SERVICE_PORT:-3003}:3003"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms192m -Xmx384m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
       - SPRING_DATASOURCE_URL=${COMPANY_DB_URL}
@@ -211,12 +211,13 @@ services:
       - "${JOBS_SERVICE_PORT:-3004}:3004"
     environment:
       # Tăng heap cho jobs-service vì xử lý search + Elasticsearch nhiều hơn
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx384m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms192m -Xmx512m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
       - SPRING_DATASOURCE_URL=${JOBS_DB_URL}
       - SPRING_DATASOURCE_USERNAME=${JOBS_DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${JOBS_DB_PASSWORD}
+      - SPRING_FLYWAY_URL=jdbc:postgresql://ep-red-king-ao6tprtm.c-2.ap-southeast-1.aws.neon.tech:5432/neondb?currentSchema=jobs&sslmode=require
       - SPRING_FLYWAY_USER=${JOBS_DB_USER}
       - SPRING_FLYWAY_PASSWORD=${JOBS_DB_PASSWORD}
       - JOBS_DB_USER=${JOBS_DB_USER}
@@ -415,6 +416,11 @@ services:
       # Payment Gateway
       - PAYMENT_GATEWAY_API_KEY=${PAYMENT_GATEWAY_API_KEY}
       - PAYMENT_WEBHOOK_SECRET=${PAYMENT_WEBHOOK_SECRET}
+      - MOMO_PARTNER_CODE=${MOMO_PARTNER_CODE:-MOMO}
+      - MOMO_ACCESS_KEY=${MOMO_ACCESS_KEY:-F8BBA842ECF85}
+      - MOMO_SECRET_KEY=${MOMO_SECRET_KEY:-K951B6PE1waDMi640xX08PD3vg6EkVlz}
+      - MOMO_BASE_URL=${MOMO_BASE_URL:-https://test-payment.momo.vn}
+      - MOMO_IPN_URL=${MOMO_IPN_URL:-}
       # Redis Cache
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379

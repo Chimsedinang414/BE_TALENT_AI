@@ -108,11 +108,14 @@ class WebhookControllerTest {
     }
 
     // --- Stub ---
-    private static class StubWebhookService extends PaymentWebhookService {
+    private static class StubWebhookService implements com.searchjob.payment.application.port.in.PaymentWebhookUseCase {
         boolean shouldFailSignature = false;
 
-        public StubWebhookService() {
-            super(null, null, null, null, new PaymentGatewayRegistry(java.util.List.of()), null);
+        public StubWebhookService() { }
+
+        @Override
+        public void processVietQrWebhook(String rawPayload, String headersJson, String ipAddress) {
+            processWebhook("VIETQR", rawPayload, headersJson, ipAddress);
         }
 
         @Override
@@ -121,5 +124,10 @@ class WebhookControllerTest {
                 throw new InvalidSignatureException("Invalid signature");
             }
         }
+
+        @Override
+        public void processTrustedNotification(String provider,
+                                               com.searchjob.payment.gateway.PaymentWebhookNotification notification,
+                                               String rawPayload) { }
     }
 }

@@ -6,7 +6,7 @@ import com.searchjob.payment.gateway.PaymentGatewayPort;
 import com.searchjob.payment.gateway.PaymentGatewayRegistry;
 import com.searchjob.payment.gateway.PaymentLinkResult;
 import com.searchjob.payment.gateway.PaymentWebhookNotification;
-import com.searchjob.payment.repository.OrderRepository;
+import com.searchjob.payment.application.port.out.OrderPersistencePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -23,11 +23,11 @@ public class PendingOrderSweeperService {
 
     private static final Logger log = LoggerFactory.getLogger(PendingOrderSweeperService.class);
 
-    private final OrderRepository orderRepository;
+    private final OrderPersistencePort orderRepository;
     private final PaymentGatewayRegistry gatewayRegistry;
     private final PaymentWebhookService paymentWebhookService;
 
-    public PendingOrderSweeperService(OrderRepository orderRepository,
+    public PendingOrderSweeperService(OrderPersistencePort orderRepository,
                                       PaymentGatewayRegistry gatewayRegistry,
                                       PaymentWebhookService paymentWebhookService) {
         this.orderRepository = orderRepository;
@@ -72,9 +72,9 @@ public class PendingOrderSweeperService {
 
     @Transactional
     public void markOrderExpired(java.util.UUID orderId) {
-        orderRepository.findById(orderId).ifPresent(order -> {
+        orderRepository.findOrderById(orderId).ifPresent(order -> {
             order.setStatus(OrderStatus.EXPIRED);
-            orderRepository.save(order);
+            orderRepository.saveOrder(order);
         });
     }
 }
