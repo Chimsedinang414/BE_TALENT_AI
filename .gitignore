@@ -84,9 +84,18 @@ logs/
 /docs/job-application-grpc-work.md
 docs/reports/
 
+# ---- Documentation (all docs directories) ----
+docs/
+
+.neon
 .neon
 # Deployment documentation & credentials
 docs/deployment/
 
 # Local demo company import state and database backups
 infrastructure/scripts/.demo-companies-*
+# Local demo datasets and generated company assets
+/shared/img/
+/infrastructure/scripts/demo-data/
+/infrastructure/scripts/seed-demo-jobs.sql
+

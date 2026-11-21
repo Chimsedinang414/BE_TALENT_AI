@@ -13,3 +13,5 @@ public class JobLocation {
     private Long wardId;
     @Column(length = 500) private String addressLine;
 }
+
+
