@@ -16,10 +16,11 @@ import com.searchjob.payment.exception.PaymentGatewayException;
 import com.searchjob.payment.gateway.PaymentGatewayPort;
 import com.searchjob.payment.gateway.PaymentGatewayRegistry;
 import com.searchjob.payment.gateway.PaymentWebhookNotification;
-import com.searchjob.payment.repository.OrderRepository;
-import com.searchjob.payment.repository.OutboxRepository;
-import com.searchjob.payment.repository.TransactionRepository;
-import com.searchjob.payment.repository.WebhookLogRepository;
+import com.searchjob.payment.application.port.in.PaymentWebhookUseCase;
+import com.searchjob.payment.application.port.out.OrderPersistencePort;
+import com.searchjob.payment.application.port.out.OutboxPersistencePort;
+import com.searchjob.payment.application.port.out.TransactionPersistencePort;
+import com.searchjob.payment.application.port.out.WebhookAuditPersistencePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,24 +34,24 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-public class PaymentWebhookService {
+public class PaymentWebhookService implements PaymentWebhookUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentWebhookService.class);
     private static final Set<String> VIETQR_ALIASES = Set.of("VIETQR", "BANK", "BANK_QR", "PAYOS");
 
-    private final OrderRepository orderRepository;
-    private final TransactionRepository transactionRepository;
-    private final OutboxRepository outboxRepository;
-    private final WebhookLogRepository webhookLogRepository;
+    private final OrderPersistencePort orderRepository;
+    private final TransactionPersistencePort transactionRepository;
+    private final OutboxPersistencePort outboxRepository;
+    private final WebhookAuditPersistencePort webhookLogRepository;
     private final WebhookAuditLogService webhookAuditLogService;
     private final PaymentGatewayRegistry gatewayRegistry;
     private final ObjectMapper objectMapper;
 
     @Autowired
-    public PaymentWebhookService(OrderRepository orderRepository,
-                                 TransactionRepository transactionRepository,
-                                 OutboxRepository outboxRepository,
-                                 WebhookLogRepository webhookLogRepository,
+    public PaymentWebhookService(OrderPersistencePort orderRepository,
+                                 TransactionPersistencePort transactionRepository,
+                                 OutboxPersistencePort outboxRepository,
+                                 WebhookAuditPersistencePort webhookLogRepository,
                                  @Autowired(required = false) WebhookAuditLogService webhookAuditLogService,
                                  PaymentGatewayRegistry gatewayRegistry,
                                  ObjectMapper objectMapper) {
@@ -63,20 +64,20 @@ public class PaymentWebhookService {
         this.objectMapper = objectMapper;
     }
 
-    public PaymentWebhookService(OrderRepository orderRepository,
-                                 TransactionRepository transactionRepository,
-                                 OutboxRepository outboxRepository,
-                                 WebhookLogRepository webhookLogRepository,
+    public PaymentWebhookService(OrderPersistencePort orderRepository,
+                                 TransactionPersistencePort transactionRepository,
+                                 OutboxPersistencePort outboxRepository,
+                                 WebhookAuditPersistencePort webhookLogRepository,
                                  PaymentGatewayRegistry gatewayRegistry,
                                  ObjectMapper objectMapper) {
         this(orderRepository, transactionRepository, outboxRepository, webhookLogRepository,
                 null, gatewayRegistry, objectMapper);
     }
 
-    public PaymentWebhookService(OrderRepository orderRepository,
-                                 TransactionRepository transactionRepository,
-                                 OutboxRepository outboxRepository,
-                                 WebhookLogRepository webhookLogRepository,
+    public PaymentWebhookService(OrderPersistencePort orderRepository,
+                                 TransactionPersistencePort transactionRepository,
+                                 OutboxPersistencePort outboxRepository,
+                                 WebhookAuditPersistencePort webhookLogRepository,
                                  PaymentGatewayPort paymentGatewayPort,
                                  ObjectMapper objectMapper) {
         this(orderRepository, transactionRepository, outboxRepository, webhookLogRepository,
@@ -108,7 +109,7 @@ public class PaymentWebhookService {
         if (webhookAuditLogService != null) {
             webhookAuditLogService.recordAuditLog(provider, headersJson, rawPayload, signatureValid, ipAddress);
         } else if (webhookLogRepository != null) {
-            webhookLogRepository.save(new WebhookLog(provider, headersJson, rawPayload, signatureValid, ipAddress));
+            webhookLogRepository.saveWebhookAudit(new WebhookLog(provider, headersJson, rawPayload, signatureValid, ipAddress));
         }
     }
 
@@ -162,7 +163,7 @@ public class PaymentWebhookService {
         log.info("Marking order {} as PAID. Amount: {}", order.getOrderCode(), notification.amount());
 
         order.setStatus(OrderStatus.PAID);
-        orderRepository.save(order);
+        orderRepository.saveOrder(order);
 
         BigDecimal txnAmount = notification.amount() != null
                 ? notification.amount()
@@ -179,7 +180,7 @@ public class PaymentWebhookService {
                 TransactionStatus.SUCCESS,
                 rawPayload
         );
-        transactionRepository.save(transaction);
+        transactionRepository.saveTransaction(transaction);
 
         PaymentCompletedEvent event = PaymentCompletedEvent.of(
                 order.getId(),
@@ -204,7 +205,7 @@ public class PaymentWebhookService {
         log.warn("Payment failed for order {}", order.getOrderCode());
 
         order.setStatus(OrderStatus.FAILED);
-        orderRepository.save(order);
+        orderRepository.saveOrder(order);
 
         BigDecimal txnAmount = notification.amount() != null
                 ? notification.amount()
@@ -221,7 +222,7 @@ public class PaymentWebhookService {
                 TransactionStatus.FAILED,
                 rawPayload
         );
-        transactionRepository.save(transaction);
+        transactionRepository.saveTransaction(transaction);
 
         PaymentFailedEvent event = PaymentFailedEvent.of(
                 order.getId(),
@@ -242,7 +243,7 @@ public class PaymentWebhookService {
         try {
             String payloadJson = objectMapper.writeValueAsString(payloadObj);
             OutboxEvent outboxEvent = new OutboxEvent(aggregateType, aggregateId, eventType, payloadJson);
-            outboxRepository.save(outboxEvent);
+            outboxRepository.saveOutboxEvent(outboxEvent);
         } catch (JsonProcessingException e) {
             log.error("Failed to serialize outbox event: {}", eventType, e);
             throw new IllegalStateException("Failed to serialize outbox event payload", e);

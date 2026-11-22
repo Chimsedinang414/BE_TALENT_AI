@@ -116,6 +116,8 @@
         -
           "$ref": "#/components/parameters/wardId"
         -
+          "$ref": "#/components/parameters/wardIds"
+        -
           "$ref": "#/components/parameters/salaryMin"
         -
           "$ref": "#/components/parameters/salaryMax"
@@ -302,6 +304,8 @@
           "$ref": "#/components/parameters/districtId"
         -
           "$ref": "#/components/parameters/wardId"
+        -
+          "$ref": "#/components/parameters/wardIds"
         -
           "$ref": "#/components/parameters/salaryMin"
         -
@@ -1665,6 +1669,19 @@
         "format": "int64"
         "minimum": 1
       "description": "Exact Job Service location ID; all provided IDs must match one address. Unknown or incompatible IDs return an empty page."
+    "wardIds":
+      "name": "wardIds"
+      "in": "query"
+      "required": false
+      "schema":
+        "type": "array"
+        "items":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 1
+      "style": "form"
+      "explode": true
+      "description": "Ward/commune IDs combined using OR, including legacy wardId if supplied. Repeat wardIds for multiple values; comma-separated values are also accepted. Omitted/empty list adds no ward restriction. Province and ward groups use AND on the same address. Jobs appear once. Unknown IDs do not match; invalid IDs return 400."
     "salaryMin":
       "name": "salaryMin"
       "in": "query"

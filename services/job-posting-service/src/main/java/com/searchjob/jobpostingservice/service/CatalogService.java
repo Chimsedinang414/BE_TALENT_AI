@@ -4,6 +4,7 @@ import com.searchjob.jobpostingservice.dto.response.PageResponse;
 import com.searchjob.jobpostingservice.repository.*;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
@@ -15,6 +16,7 @@ public class CatalogService {
     public record CategoryResponse(Long categoryId, String categoryName, String description) {}
     public record SkillResponse(Long skillId, String skillName) {}
     public CatalogService(JobCategoryRepository categories, SkillRepository skills) { this.categories = categories; this.skills = skills; }
+    @Cacheable(cacheNames = "jobCatalog", key = "'categories'")
     public List<CategoryResponse> categories() {
         return categories.findAll(Sort.by("categoryName", "categoryId")).stream()
                 .map(c -> new CategoryResponse(c.getCategoryId(), c.getCategoryName(), c.getDescription())).toList();

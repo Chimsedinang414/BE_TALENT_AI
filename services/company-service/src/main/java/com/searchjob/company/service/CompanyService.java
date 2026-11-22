@@ -14,6 +14,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -54,6 +56,10 @@ public class CompanyService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+        cacheNames = "companySearch",
+        key = "{#request.page,#request.size,#request.name,#request.industryId,#request.locationId,#request.minSize,#request.maxSize}"
+    )
     public Page<CompanySearchResponse> searchCompanies(CompanySearchRequest request) {
         if (request.getMinSize() != null
                 && request.getMaxSize() != null
@@ -83,6 +89,7 @@ public class CompanyService {
 
 
     @Transactional
+    @CacheEvict(cacheNames = "companySearch", allEntries = true)
     public CompanyResponse upsert(UUID userId, CompanyUpsertRequest request) {
         Company company = companies.findByUserId(userId).orElseGet(() -> {
             Company created = new Company();
@@ -121,6 +128,7 @@ public class CompanyService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "companySearch", allEntries = true)
     public CompanyResponse submitVerification(UUID userId) {
         Company company = ownedBy(userId);
         if (company.getVerificationStatus() != VerificationStatus.UNVERIFIED
@@ -132,6 +140,7 @@ public class CompanyService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "companySearch", allEntries = true)
     public CompanyResponse decideVerification(UUID companyId, VerificationStatus status) {
         if (status != VerificationStatus.VERIFIED && status != VerificationStatus.REJECTED) {
             throw new CompanyException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED",
