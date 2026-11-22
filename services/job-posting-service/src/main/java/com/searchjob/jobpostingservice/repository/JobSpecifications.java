@@ -43,14 +43,17 @@ public final class JobSpecifications {
             var provinceIds = new java.util.HashSet<Long>();
             if (filter.getProvinceId() != null) provinceIds.add(filter.getProvinceId());
             if (filter.getProvinceIds() != null) provinceIds.addAll(filter.getProvinceIds());
-            if (!provinceIds.isEmpty() || filter.getDistrictId() != null || filter.getWardId() != null) {
+            var wardIds = new java.util.HashSet<Long>();
+            if (filter.getWardId() != null) wardIds.add(filter.getWardId());
+            if (filter.getWardIds() != null) wardIds.addAll(filter.getWardIds());
+            if (!provinceIds.isEmpty() || filter.getDistrictId() != null || !wardIds.isEmpty()) {
                 // A correlated EXISTS matches all IDs on one address and keeps pagination/counts unique.
                 var subquery = query.subquery(Integer.class);
                 var address = subquery.correlate(root).join("locations");
                 var matches = new java.util.ArrayList<Predicate>();
                 if (!provinceIds.isEmpty()) matches.add(address.get("provinceId").in(provinceIds));
                 if (filter.getDistrictId() != null) matches.add(cb.equal(address.get("districtId"), filter.getDistrictId()));
-                if (filter.getWardId() != null) matches.add(cb.equal(address.get("wardId"), filter.getWardId()));
+                if (!wardIds.isEmpty()) matches.add(address.get("wardId").in(wardIds));
                 subquery.select(cb.literal(1)).where(matches.toArray(Predicate[]::new));
                 predicates.add(cb.exists(subquery));
             }
