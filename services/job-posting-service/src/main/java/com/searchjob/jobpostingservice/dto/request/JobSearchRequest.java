@@ -18,6 +18,8 @@ public class JobSearchRequest {
     private List<@NotNull @Positive Long> provinceIds;
     @Positive private Long districtId;
     @Positive private Long wardId;
+    // Combined with legacy wardId using OR; omitted/empty means no additional ward filter.
+    private List<@NotNull @Positive Long> wardIds;
     @PositiveOrZero private Long salaryMin;
     @PositiveOrZero private Long salaryMax;
     @Pattern(regexp = "[A-Z]{3}") private String salaryCurrency;
