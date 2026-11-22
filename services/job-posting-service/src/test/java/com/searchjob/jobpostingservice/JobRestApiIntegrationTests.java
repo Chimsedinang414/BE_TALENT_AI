@@ -23,7 +23,9 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "jobs.grpc.enabled=false")
+// Exercise REST binding and database filters independently of the deferred search-cache changes.
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"jobs.grpc.enabled=false", "spring.cache.type=none"})
 class JobRestApiIntegrationTests {
     static final String SECRET = "rest-api-test-signing-key-with-at-least-32-bytes!";
     static final UUID COMPANY_A = UUID.fromString("a1000000-0000-0000-0000-000000000001");
@@ -69,6 +71,9 @@ class JobRestApiIntegrationTests {
     @TestConfiguration(proxyBeanMethods = false)
     static class TimeOverride {
         @Bean @Primary Clock testClock() { return TEST_CLOCK; }
+        @Bean org.springframework.cache.CacheManager testCacheManager() {
+            return new org.springframework.cache.support.NoOpCacheManager();
+        }
     }
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) {
         registry.add("jwt.secret", () -> SECRET);
@@ -291,6 +296,50 @@ class JobRestApiIntegrationTests {
         assertEquals(0, data(request("GET", base + "&provinceIds=" + first + "&provinceIds=" + outside + "&wardId=" + secondWard, null, null), 200).path("totalElements").asLong());
         assertEquals(3, data(request("GET", "/api/v1/recruiter/jobs?provinceIds=" + first + "&provinceIds=" + second, null, recruiterA), 200).path("totalElements").asLong());
     }
+    @Test void filtersMultipleWardsOnTheSameAddressAndKeepsPaginationUnique() throws Exception {
+        var provinces = data(request("GET", "/api/v1/job-locations", null, null), 200);
+        long first = provinces.get(0).path("id").asLong(), second = provinces.get(1).path("id").asLong();
+        var firstWards = data(request("GET", "/api/v1/job-locations?parentId=" + first, null, null), 200);
+        long ward1 = firstWards.get(0).path("id").asLong(), outsideWard = firstWards.get(1).path("id").asLong();
+        long ward2 = data(request("GET", "/api/v1/job-locations?parentId=" + second, null, null), 200)
+                .get(0).path("id").asLong();
+        var firstJob = command(create(structuredBody("First ward", "[{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(first, ward1))), "publish");
+        var secondJob = command(create(structuredBody("Second ward", "[{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(second, ward2))), "publish");
+        var bothJob = command(create(structuredBody("Both wards", "[{\"provinceId\":%d,\"wardId\":%d},{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(first, ward1, second, ward2))), "publish");
+        command(create(structuredBody("Unselected ward", "[{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(first, outsideWard))), "publish");
+        command(create(structuredBody("Province only", "[{\"provinceId\":" + first + "}]")), "publish");
+        published("Legacy location only", false);
+
+        String base = "/api/v1/jobs?companyId=" + COMPANY_A;
+        String selected = "&wardIds=" + ward1 + "&wardIds=" + ward2;
+        var expected = Set.of(firstJob.path("jobPostId").asText(), secondJob.path("jobPostId").asText(), bothJob.path("jobPostId").asText());
+        var actual = new HashSet<String>();
+        for (int index = 0; index < 3; index++) {
+            var page = data(request("GET", base + selected + "&size=1&page=" + index, null, null), 200);
+            assertEquals(3, page.path("totalElements").asLong());
+            assertEquals(1, page.path("items").size());
+            assertTrue(actual.add(page.path("items").get(0).path("jobPostId").asText()));
+        }
+        assertEquals(expected, actual);
+        assertEquals(3, data(request("GET", base + "&wardIds=" + ward1 + "," + ward2, null, null), 200).path("totalElements").asLong());
+        assertEquals(3, data(request("GET", base + selected + "&wardIds=" + ward1, null, null), 200).path("totalElements").asLong());
+        assertEquals(3, data(request("GET", base + "&wardId=" + ward1 + "&wardIds=" + ward2, null, null), 200).path("totalElements").asLong());
+        assertEquals(2, data(request("GET", base + "&wardIds=" + ward1, null, null), 200).path("totalElements").asLong());
+        assertEquals(2, data(request("GET", base + "&wardId=" + ward1, null, null), 200).path("totalElements").asLong());
+        assertEquals(0, data(request("GET", base + "&wardIds=999999999", null, null), 200).path("totalElements").asLong());
+        assertEquals(6, data(request("GET", base, null, null), 200).path("totalElements").asLong());
+        assertEquals(6, data(request("GET", base + "&wardIds=", null, null), 200).path("totalElements").asLong());
+        assertEquals(3, data(request("GET", base + selected + "&provinceIds=" + first + "&provinceIds=" + second, null, null), 200).path("totalElements").asLong());
+        assertEquals(2, data(request("GET", base + selected + "&provinceId=" + first, null, null), 200).path("totalElements").asLong());
+        // Both-wards job must not match a province on one address and a ward on another.
+        assertEquals(0, data(request("GET", base + "&provinceIds=" + first + "&wardIds=" + ward2, null, null), 200).path("totalElements").asLong());
+        assertEquals(3, data(request("GET", "/api/v1/recruiter/jobs?" + selected.substring(1), null, recruiterA), 200).path("totalElements").asLong());
+        assertEquals(0, data(request("GET", "/api/v1/recruiter/jobs?provinceIds=" + first + "&wardIds=" + ward2, null, recruiterA), 200).path("totalElements").asLong());
+    }
     @Test void validatesLocationTypesHierarchyAndNestedFields() throws Exception {
         var provinces = data(request("GET", "/api/v1/job-locations", null, null), 200);
         long province = provinces.get(0).path("id").asLong(), other = provinces.get(1).path("id").asLong();
@@ -304,8 +353,11 @@ class JobRestApiIntegrationTests {
         assertEquals(400, request("GET", "/api/v1/job-locations?parentId=999999999", null, null).statusCode());
         for (String query : List.of("provinceId=-1", "wardId=0", "districtId=abc",
                 "provinceIds=-1", "provinceIds=0", "provinceIds=abc", "provinceIds=1&provinceIds=-1",
-                "provinceIds=1,,2"))
+                "provinceIds=1,,2", "wardIds=-1", "wardIds=0", "wardIds=abc", "wardIds=1&wardIds=-1",
+                "wardIds=1,,2"))
             assertEquals(400, request("GET", "/api/v1/jobs?" + query, null, null).statusCode());
+        for (String query : List.of("wardIds=-1", "wardIds=0", "wardIds=abc", "wardIds=1&wardIds=-1", "wardIds=1,,2"))
+            assertEquals(400, request("GET", "/api/v1/recruiter/jobs?" + query, null, recruiterA).statusCode());
     }
     @Test void legacyUpdatesPreserveLocationsAndExplicitEmptyArrayClearsThem() throws Exception {
         long province = jdbc.queryForObject("SELECT min(id) FROM jobs.locations WHERE type='PROVINCE'", Long.class);

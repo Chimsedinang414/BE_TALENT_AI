@@ -5,7 +5,7 @@ import com.searchjob.payment.dto.response.ErrorResponse;
 import com.searchjob.payment.dto.response.OrderResponse;
 import com.searchjob.payment.dto.response.OrderStatusResponse;
 import com.searchjob.payment.entity.OrderStatus;
-import com.searchjob.payment.service.OrderService;
+import com.searchjob.payment.application.port.in.OrderUseCases;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -37,9 +37,9 @@ import java.util.UUID;
 @SecurityRequirement(name = "Bearer Authentication")
 public class OrderController {
 
-    private final OrderService orderService;
+    private final OrderUseCases orderService;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderUseCases orderService) {
         this.orderService = orderService;
     }
 
