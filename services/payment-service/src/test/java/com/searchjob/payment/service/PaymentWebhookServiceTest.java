@@ -334,6 +334,29 @@ class PaymentWebhookServiceTest {
         }
 
         @Override
+        public long countOrdersByStatus(OrderStatus status) {
+            return orders.values().stream().filter(o -> o.getStatus() == status).count();
+        }
+
+        @Override
+        public BigDecimal sumAmountByStatus(OrderStatus status) {
+            return orders.values().stream()
+                    .filter(o -> o.getStatus() == status)
+                    .map(Order::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+
+        @Override
+        public List<Object[]> sumRevenueByProvider() {
+            return List.of();
+        }
+
+        @Override
+        public Page<Order> findAdminOrdersQuery(OrderStatus status, UUID userId, String paymentProvider, Pageable pageable) {
+            return Page.empty(pageable);
+        }
+
+        @Override
         public <S extends Order> S save(S entity) {
             orders.put(entity.getId(), entity);
             return entity;

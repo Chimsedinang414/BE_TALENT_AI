@@ -17,7 +17,9 @@ public class CompanyOutboxPublisher {
     private final KafkaTemplate<String, String> kafka;
     private final String topic;
 
-    public CompanyOutboxPublisher(JdbcTemplate jdbc, KafkaTemplate<String, String> kafka,
+    public CompanyOutboxPublisher(
+            JdbcTemplate jdbc,
+            @org.springframework.beans.factory.annotation.Autowired(required = false) KafkaTemplate<String, String> kafka,
             @Value("${company.kafka.topic:searchjob.company.events}") String topic) {
         this.jdbc = jdbc;
         this.kafka = kafka;
@@ -26,6 +28,9 @@ public class CompanyOutboxPublisher {
 
     @Scheduled(fixedDelayString = "${company.outbox.poll-interval-ms:1000}")
     public void publishPending() {
+        if (kafka == null) {
+            return;
+        }
         List<OutboxRow> rows = jdbc.query("""
                 SELECT id, aggregate_id, payload::text FROM company.outbox
                 WHERE published_at IS NULL ORDER BY id LIMIT 50

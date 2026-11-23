@@ -28,12 +28,13 @@ public class AuditLogService {
     private final AuditLogRepository auditLogRepository;
     private final ObjectMapper objectMapper;
 
-    public AuditLogService(AuditLogRepository auditLogRepository, ObjectMapper objectMapper) {
+    public AuditLogService(AuditLogRepository auditLogRepository,
+                           @org.springframework.beans.factory.annotation.Autowired(required = false) ObjectMapper objectMapper) {
         this.auditLogRepository = auditLogRepository;
-        this.objectMapper = objectMapper;
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper().findAndRegisterModules();
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void record(UUID actorId, String actorRole, String action, String resourceType,
                        String resourceId, String description, Object oldValue, Object newValue,
                        HttpServletRequest request) {
@@ -73,7 +74,7 @@ public class AuditLogService {
     @Transactional(readOnly = true)
     public Page<AuditLogResponse> getLogs(String resourceType, UUID actorId, String action, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Specification<AuditLog> spec = Specification.where(null);
+        Specification<AuditLog> spec = (root, query, cb) -> cb.conjunction();
 
         if (resourceType != null && !resourceType.isBlank()) {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("resourceType"), resourceType.trim()));

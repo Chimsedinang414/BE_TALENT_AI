@@ -1,4 +1,6 @@
 spring:
+  cache:
+    type: none
   datasource:
     url: jdbc:h2:mem:company-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;INIT=CREATE SCHEMA IF NOT EXISTS company
     username: sa

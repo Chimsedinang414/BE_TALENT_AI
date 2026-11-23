@@ -4,6 +4,7 @@ import com.searchjob.payment.dto.request.CreateOrderRequest;
 import com.searchjob.payment.dto.response.ErrorResponse;
 import com.searchjob.payment.dto.response.OrderResponse;
 import com.searchjob.payment.dto.response.OrderStatusResponse;
+import com.searchjob.payment.dto.response.TransactionResponse;
 import com.searchjob.payment.entity.OrderStatus;
 import com.searchjob.payment.application.port.in.OrderUseCases;
 import io.swagger.v3.oas.annotations.Operation;
@@ -147,5 +148,26 @@ public class OrderController {
         UUID userId = (UUID) authentication.getPrincipal();
         Page<OrderResponse> responses = orderService.getMyOrders(userId, status, pageable);
         return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/{id}/transactions")
+    @Operation(summary = "Xem lịch sử các giao dịch cổng thanh toán của một đơn hàng",
+            description = "Trả về chi tiết các giao dịch qua cổng MoMo, ZaloPay hoặc VietQR gắn với đơn hàng")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Danh sách giao dịch"),
+            @ApiResponse(responseCode = "401", description = "Chưa đăng nhập",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Không có quyền xem đơn hàng của người khác",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy đơn hàng",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<java.util.List<TransactionResponse>> getOrderTransactions(
+            @PathVariable("id") UUID id,
+            Authentication authentication) {
+        UUID currentUserId = (UUID) authentication.getPrincipal();
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        return ResponseEntity.ok(orderService.getOrderTransactions(id, currentUserId, isAdmin));
     }
 }
