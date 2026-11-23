@@ -39,6 +39,7 @@ public class Profile {
     @Field("salary_negotiable") public boolean salaryNegotiable;
     @Field("current_seniority_levels") public List<String> currentSeniorityLevels = new ArrayList<>();
     @Field("employment_types") public List<String> employmentTypes = new ArrayList<>();
+    @Field("work_mode") public String workMode;
     @Field("work_preferences") public WorkPreferences workPreferences = new WorkPreferences();
     @Field("job_search_status") public String jobSearchStatus;
 

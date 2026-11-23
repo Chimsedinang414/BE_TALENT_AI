@@ -93,7 +93,11 @@ public class NotificationService {
 
     public Notification create(CreateNotificationRequest request) {
         Notification notification = new Notification();
-        notification.id = UUID.randomUUID().toString();
+        Object eventIdValue = request.metadata() == null ? null : request.metadata().get("eventId");
+        String eventId = eventIdValue == null ? null : eventIdValue.toString().trim();
+        notification.id = eventId == null || eventId.isBlank()
+                ? UUID.randomUUID().toString()
+                : UUID.nameUUIDFromBytes((eventId + ":" + request.recipientId()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
         notification.recipientId = request.recipientId();
         notification.recipientEmail = request.recipientEmail();
         notification.type = NotificationType.fromCode(request.type()).getCode();
@@ -106,6 +110,11 @@ public class NotificationService {
         notification.status = "sent";
         notification.sentAt = Instant.now();
         notification.createdAt = Instant.now();
+
+        if (eventId != null && !eventId.isBlank()) {
+            var existing = repository.findByIdAndRecipientId(notification.id, request.recipientId());
+            if (existing.isPresent()) return existing.get();
+        }
 
         Notification saved = repository.save(notification);
         log.info("[Notification] Created in-app notification: id={}, recipient={}, type={}",

@@ -178,6 +178,7 @@ class ProfileServiceTest {
                 List.of("IT Phần cứng - Mạng", "IT Phần mềm", "Ngân hàng"),
                 "UNDER_1_YEAR", true,
                 List.of("Đà Nẵng"), List.of("Mới tốt nghiệp"), List.of("Freelance"),
+                "HYBRID",
                 new ProfileUpdateRequest.WorkPreferencesRequest(false, true, true)
         );
 
@@ -190,6 +191,7 @@ class ProfileServiceTest {
         assertEquals("Đà Nẵng", result.desiredLocation);
         assertEquals(List.of("Mới tốt nghiệp"), result.currentSeniorityLevels);
         assertEquals(List.of("Freelance"), result.employmentTypes);
+        assertEquals("HYBRID", result.workMode);
         assertFalse(result.workPreferences.hybrid);
         assertTrue(result.workPreferences.thirteenthMonthSalary);
         assertTrue(result.workPreferences.healthInsurance);

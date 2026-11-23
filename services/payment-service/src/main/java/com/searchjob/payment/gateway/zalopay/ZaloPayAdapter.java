@@ -19,6 +19,7 @@ import org.springframework.web.client.RestClient;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -27,6 +28,7 @@ import java.util.Map;
 public class ZaloPayAdapter implements PaymentGatewayPort {
 
     private static final DateTimeFormatter TRANSACTION_DATE = DateTimeFormatter.ofPattern("yyMMdd");
+    private static final ZoneId VIETNAM_TIME_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final ZaloPayProperties properties;
     private final ObjectMapper objectMapper;
@@ -56,7 +58,7 @@ public class ZaloPayAdapter implements PaymentGatewayPort {
         String appId = getAppId();
         long amount = command.amount().longValueExact();
         long appTime = System.currentTimeMillis();
-        String appTransId = TRANSACTION_DATE.format(LocalDate.now()) + "_" + command.orderCode();
+        String appTransId = TRANSACTION_DATE.format(LocalDate.now(VIETNAM_TIME_ZONE)) + "_" + command.orderCode();
         String item = "[]";
         String embedData;
         try {
@@ -81,6 +83,9 @@ public class ZaloPayAdapter implements PaymentGatewayPort {
         body.put("description", description);
         body.put("bank_code", "");
         body.put("mac", PaymentSignatureUtils.hmacSha256(signatureData, properties.getKey1()));
+        if (properties.getCallbackUrl() != null && !properties.getCallbackUrl().isBlank()) {
+            body.put("callback_url", properties.getCallbackUrl().trim());
+        }
 
         try {
             JsonNode root = objectMapper.readTree(restClient.post()
@@ -143,7 +148,7 @@ public class ZaloPayAdapter implements PaymentGatewayPort {
 
     @Override
     public PaymentLinkResult getPaymentLinkInfo(Long orderCode) {
-        String appTransId = TRANSACTION_DATE.format(LocalDate.now()) + "_" + orderCode;
+        String appTransId = TRANSACTION_DATE.format(LocalDate.now(VIETNAM_TIME_ZONE)) + "_" + orderCode;
         return getPaymentLinkInfo(orderCode, appTransId);
     }
 

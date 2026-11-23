@@ -100,6 +100,10 @@ public class ProfileService {
             p.currentSeniorityLevels = normalizeList(request.currentSeniorityLevels());
         }
         if (request.employmentTypes() != null) p.employmentTypes = normalizeList(request.employmentTypes());
+        if (request.workMode() != null) {
+            String mode = request.workMode().strip();
+            p.workMode = mode.isEmpty() ? null : mode;
+        }
         if (request.workPreferences() != null) {
             if (p.workPreferences == null) p.workPreferences = new Profile.WorkPreferences();
             if (request.workPreferences().hybrid() != null) p.workPreferences.hybrid = request.workPreferences().hybrid();

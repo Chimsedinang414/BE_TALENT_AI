@@ -38,6 +38,9 @@ spring:
 
   kafka:
     bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
     consumer:
       group-id: ${KAFKA_SUBSCRIPTION_GROUP:subscription-service-group}
       auto-offset-reset: earliest
@@ -59,6 +62,9 @@ jwt:
 subscription:
   kafka:
     payment-topic: ${PAYMENT_KAFKA_TOPIC:searchjob.payment.events}
+    subscription-topic: ${SUBSCRIPTION_KAFKA_TOPIC:searchjob.subscription.events}
+  outbox:
+    poll-interval-ms: ${SUBSCRIPTION_OUTBOX_POLL_INTERVAL_MS:1000}
   scheduling:
     enabled: ${SUBSCRIPTION_SCHEDULING_ENABLED:true}
     expiration-cron: ${SUBSCRIPTION_EXPIRATION_CRON:0 0 * * * *} # Hourly expiration sweep

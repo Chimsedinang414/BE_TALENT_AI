@@ -61,6 +61,10 @@ if (ntfDb.getCollectionInfos({ name: 'notifications' }).length === 0) {
   ntfDb.createCollection('notifications');
 }
 ntfDb.notifications.createIndex({ recipient_id: 1, created_at: -1 });
+ntfDb.notifications.createIndex({ recipient_id: 1, 'metadata.eventId': 1 }, {
+  unique: true,
+  partialFilterExpression: { 'metadata.eventId': { $type: 'string' } }
+});
 ntfDb.notifications.createIndex({ status: 1 }, { partialFilterExpression: { status: 'pending' } });
 
 if (ntfDb.getCollectionInfos({ name: 'notification_templates' }).length === 0) {
