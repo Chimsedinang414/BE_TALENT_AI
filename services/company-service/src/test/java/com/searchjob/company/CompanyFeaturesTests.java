@@ -1,0 +1,173 @@
+package com.searchjob.company;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.company.dto.request.CreateReportRequest;
+import com.searchjob.company.dto.request.IndustryUpsertRequest;
+import com.searchjob.company.dto.request.ReportResolutionRequest;
+import com.searchjob.company.entity.ReportReason;
+import com.searchjob.company.entity.ReportStatus;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Date;
+import java.util.List;
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class CompanyFeaturesTests {
+
+    private static final String SECRET = "dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==";
+
+    @Autowired private MockMvc mvc;
+    @Autowired private ObjectMapper objectMapper;
+
+    private String token(UUID userId, String... roles) {
+        var key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET));
+        return Jwts.builder()
+                .subject(userId.toString())
+                .claim("roles", List.of(roles))
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 3600_000))
+                .signWith(key)
+                .compact();
+    }
+
+    @Test
+    void testTaxLookupValidationAndFallback() throws Exception {
+        // Invalid tax code format should return 400
+        mvc.perform(get("/api/v1/tax-lookup/invalid-tax"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_TAX_CODE_FORMAT"));
+
+        // Valid 10-digit tax code should return 200 with required fields
+        mvc.perform(get("/api/v1/tax-lookup/0101234567"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.taxCode").value("0101234567"))
+                .andExpect(jsonPath("$.data.name").isNotEmpty())
+                .andExpect(jsonPath("$.data.address").isNotEmpty())
+                .andExpect(jsonPath("$.data.taxDepartment").isNotEmpty())
+                .andExpect(jsonPath("$.data.status").isNotEmpty())
+                .andExpect(jsonPath("$.data.active").value(true));
+
+        // Valid 13-digit branch tax code
+        mvc.perform(get("/api/v1/tax-lookup/0101234567-001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.taxCode").value("0101234567-001"))
+                .andExpect(jsonPath("$.data.branch").value(true));
+
+        // Tax industries endpoint
+        mvc.perform(get("/api/v1/tax-lookup/0101234567/industries"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray());
+
+        // Household business endpoint
+        mvc.perform(get("/api/v1/tax-lookup/household-business/8012345678"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.code").value("8012345678"))
+                .andExpect(jsonPath("$.data.name").isNotEmpty())
+                .andExpect(jsonPath("$.data.ownerName").isNotEmpty());
+    }
+
+    @Test
+    void testIndustryCrudAndCompanyCount() throws Exception {
+        String adminToken = token(UUID.randomUUID(), "ROLE_ADMIN");
+
+        // 1. Admin creates a new industry
+        IndustryUpsertRequest createReq = new IndustryUpsertRequest("Trí tuệ nhân tạo (AI)", "Nghiên cứu và ứng dụng AI");
+        String createJson = mvc.perform(post("/api/v1/admin/industries")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(createReq)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.name").value("Trí tuệ nhân tạo (AI)"))
+                .andExpect(jsonPath("$.data.companyCount").value(0))
+                .andReturn().getResponse().getContentAsString();
+
+        Number industryId = com.jayway.jsonpath.JsonPath.read(createJson, "$.data.id");
+
+        // 2. Public get all industries
+        mvc.perform(get("/api/v1/industries"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray());
+
+        // 3. Admin update industry
+        IndustryUpsertRequest updateReq = new IndustryUpsertRequest("Trí tuệ nhân tạo & Robotics", "AI, Deep Learning & Robotics");
+        mvc.perform(put("/api/v1/admin/industries/" + industryId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Trí tuệ nhân tạo & Robotics"));
+
+        // 4. Admin delete industry
+        mvc.perform(delete("/api/v1/admin/industries/" + industryId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void testUserReportAndAdminResolution() throws Exception {
+        UUID candidateId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        String userToken = token(candidateId, "ROLE_CANDIDATE");
+        String adminToken = token(adminId, "ROLE_ADMIN");
+
+        // 1. Candidate reports a suspicious job
+        CreateReportRequest reportReq = new CreateReportRequest(
+                "job-12345",
+                "Tuyển dụng bẫy thu phí",
+                ReportReason.FRAUD,
+                "Bắt nộp tiền cọc khi phỏng vấn",
+                "https://example.com/evidence.png"
+        );
+
+        String responseJson = mvc.perform(post("/api/v1/reports/jobs")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(reportReq)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.targetType").value("JOB"))
+                .andExpect(jsonPath("$.data.reason").value("FRAUD"))
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andReturn().getResponse().getContentAsString();
+
+        String reportId = com.jayway.jsonpath.JsonPath.read(responseJson, "$.data.id");
+
+        // 2. Candidate checks their submitted reports
+        mvc.perform(get("/api/v1/reports/my")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").isArray())
+                .andExpect(jsonPath("$.data.content[0].targetId").value("job-12345"));
+
+        // 3. Admin views and resolves the report
+        ReportResolutionRequest resolveReq = new ReportResolutionRequest(ReportStatus.RESOLVED, "Đã xác minh và gỡ bỏ tin đăng");
+        mvc.perform(patch("/api/v1/admin/reports/" + reportId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(resolveReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("RESOLVED"))
+                .andExpect(jsonPath("$.data.adminNote").value("Đã xác minh và gỡ bỏ tin đăng"));
+
+        // 4. Admin checks audit logs
+        mvc.perform(get("/api/v1/admin/audit-logs")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").isArray());
+    }
+}

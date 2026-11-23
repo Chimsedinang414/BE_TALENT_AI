@@ -20,4 +20,10 @@ public interface OrderPersistencePort {
     Page<Order> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
     Page<Order> findByUserIdAndStatusOrderByCreatedAtDesc(UUID userId, OrderStatus status, Pageable pageable);
     List<Order> findExpiredOrders(OrderStatus status, Instant now);
+
+    Page<Order> findAllOrders(OrderStatus status, UUID userId, String paymentProvider, Pageable pageable);
+    long countOrders();
+    long countOrdersByStatus(OrderStatus status);
+    java.math.BigDecimal sumAmountByStatus(OrderStatus status);
+    List<Object[]> sumRevenueByProvider();
 }

@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.payment.dto.request.CreateOrderRequest;
 import com.searchjob.payment.dto.response.OrderResponse;
 import com.searchjob.payment.dto.response.OrderStatusResponse;
+import com.searchjob.payment.dto.response.PaymentStatisticsResponse;
+import com.searchjob.payment.dto.response.TransactionResponse;
 import com.searchjob.payment.application.port.in.OrderUseCases;
 import com.searchjob.payment.entity.IdempotencyKey;
 import com.searchjob.payment.entity.Order;
@@ -17,6 +19,7 @@ import com.searchjob.payment.gateway.PaymentLinkCommand;
 import com.searchjob.payment.gateway.PaymentLinkResult;
 import com.searchjob.payment.application.port.out.IdempotencyPersistencePort;
 import com.searchjob.payment.application.port.out.OrderPersistencePort;
+import com.searchjob.payment.application.port.out.TransactionPersistencePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,8 +37,10 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -50,6 +55,7 @@ public class OrderService implements OrderUseCases {
     private final PricingService pricingService;
     private final IdempotencyPersistencePort idempotencyKeyRepository;
     private final ObjectMapper objectMapper;
+    private final TransactionPersistencePort transactionRepository;
     private final int orderExpiryMinutes;
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -59,13 +65,24 @@ public class OrderService implements OrderUseCases {
                         PricingService pricingService,
                         @Autowired(required = false) IdempotencyPersistencePort idempotencyKeyRepository,
                         @Autowired(required = false) ObjectMapper objectMapper,
+                        @Autowired(required = false) TransactionPersistencePort transactionRepository,
                         @Value("${payment.order-expiry-minutes:15}") int orderExpiryMinutes) {
         this.orderRepository = orderRepository;
         this.gatewayRegistry = gatewayRegistry;
         this.pricingService = pricingService != null ? pricingService : new PricingService();
         this.idempotencyKeyRepository = idempotencyKeyRepository;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper().findAndRegisterModules();
+        this.transactionRepository = transactionRepository;
         this.orderExpiryMinutes = orderExpiryMinutes;
+    }
+
+    public OrderService(OrderPersistencePort orderRepository,
+                        PaymentGatewayRegistry gatewayRegistry,
+                        PricingService pricingService,
+                        IdempotencyPersistencePort idempotencyKeyRepository,
+                        ObjectMapper objectMapper,
+                        int orderExpiryMinutes) {
+        this(orderRepository, gatewayRegistry, pricingService, idempotencyKeyRepository, objectMapper, null, orderExpiryMinutes);
     }
 
     public OrderService(OrderPersistencePort orderRepository,
@@ -262,6 +279,72 @@ public class OrderService implements OrderUseCases {
         return orderRepository.findByUserIdOrderByCreatedAtDesc(userId)
                 .stream()
                 .map(OrderResponse::from)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<OrderResponse> getAllOrdersForAdmin(OrderStatus status, UUID userId, String provider, Pageable pageable) {
+        return orderRepository.findAllOrders(status, userId, provider, pageable).map(OrderResponse::from);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PaymentStatisticsResponse getPaymentStatistics() {
+        BigDecimal totalRevenue = orderRepository.sumAmountByStatus(OrderStatus.PAID);
+        long totalOrders = orderRepository.countOrders();
+        long paidOrders = orderRepository.countOrdersByStatus(OrderStatus.PAID);
+        long pendingOrders = orderRepository.countOrdersByStatus(OrderStatus.PENDING);
+        long cancelledOrders = orderRepository.countOrdersByStatus(OrderStatus.CANCELLED);
+        long failedOrders = orderRepository.countOrdersByStatus(OrderStatus.FAILED);
+
+        Map<String, BigDecimal> revenueByProvider = new HashMap<>();
+        List<Object[]> rows = orderRepository.sumRevenueByProvider();
+        if (rows != null) {
+            for (Object[] row : rows) {
+                if (row.length >= 2 && row[0] != null) {
+                    revenueByProvider.put(row[0].toString(), (BigDecimal) row[1]);
+                }
+            }
+        }
+
+        return new PaymentStatisticsResponse(
+                totalRevenue,
+                totalOrders,
+                paidOrders,
+                pendingOrders,
+                cancelledOrders,
+                failedOrders,
+                revenueByProvider
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TransactionResponse> getOrderTransactions(UUID orderId, UUID currentUserId, boolean isAdmin) {
+        Order order = orderRepository.findOrderById(orderId)
+                .orElseThrow(() -> new OrderNotFoundException("Order not found: " + orderId));
+
+        if (!isAdmin && !order.getUserId().equals(currentUserId)) {
+            throw new AccessDeniedException("You do not have permission to view transactions for this order");
+        }
+
+        if (transactionRepository == null) {
+            return List.of();
+        }
+
+        return transactionRepository.findByOrderIdOrderByCreatedAtDesc(orderId).stream()
+                .map(tx -> new TransactionResponse(
+                        tx.getId(),
+                        tx.getOrder() != null ? tx.getOrder().getId() : orderId,
+                        tx.getProvider(),
+                        tx.getProviderTxnId(),
+                        tx.getProviderOrderId(),
+                        tx.getAmount(),
+                        tx.getCurrency(),
+                        tx.getStatus(),
+                        tx.getCreatedAt()
+                ))
                 .toList();
     }
 
