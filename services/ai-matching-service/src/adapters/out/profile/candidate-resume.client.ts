@@ -32,12 +32,15 @@ export class CandidateResumeClient implements CandidateResumeProvider {
         if (!body || typeof body !== "object" || !("data" in body)) {
             throw new BadGatewayException("Profile Service returned invalid CV data");
         }
-        const data = body.data as { items?: unknown };
-        if (!Array.isArray(data?.items)) {
+        const data = Array.isArray(body.data) ? body.data :
+            body.data && typeof body.data === "object" && "items" in body.data
+                ? body.data.items : undefined;
+        if (!Array.isArray(data)) {
             throw new BadGatewayException("Profile Service returned invalid CV data");
         }
-        const resume = data.items.find((item: unknown) =>
-            item !== null && typeof item === "object" && "id" in item && item.id === cvId,
+        const resume = data.find((item: unknown) =>
+            item !== null && typeof item === "object" && "id" in item &&
+            (item.id === cvId || ("cvId" in item && item.cvId === cvId)),
         ) as CandidateResume | undefined;
         if (!resume) throw new ForbiddenException("CV does not belong to this candidate");
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resume.userId) ||

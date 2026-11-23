@@ -1,5 +1,6 @@
 export interface CandidateResume {
     id: string;
+    cvId?: string;
     userId: string;
     fileUrl: string;
     fileName: string;

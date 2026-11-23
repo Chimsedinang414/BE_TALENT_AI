@@ -27,13 +27,15 @@ export class CandidatePreviewService {
         if (!bearer?.startsWith("Bearer ")) throw new UnauthorizedException();
 
         const resume = await this.resumes.getOwnedResume(cvId, bearer);
+        const resumeId = resume.id;
+        const originalCvId = resume.cvId ?? resumeId;
         const job = await this.jobs.getCurrentJob(jobId);
         if (job.version < 1) throw new BadRequestException("Job version is invalid for matching");
         const cv = await this.resumes.download(resume);
         const existing = await this.results.findPreviewByInput(
-            resume.userId, jobId, cvId, job.version, cv.hash, this.modelVersion,
+            resume.userId, jobId, resumeId, job.version, cv.hash, this.modelVersion,
         );
-        if (existing?.status === "SCORED") return this.toResponse(existing);
+        if (existing?.status === "SCORED") return this.toResponse(existing, originalCvId);
         if (existing?.status === "PENDING") {
             // Preview now scores inside the request; an old PENDING row has no worker.
             existing.markFailed("INTERRUPTED");
@@ -43,7 +45,7 @@ export class CandidatePreviewService {
         const result = MatchResult.createPreview({
             id: randomUUID(),
             candidateId: resume.userId,
-            cvId,
+            cvId: resumeId,
             jobId,
             jobVersion: job.version,
             cvHash: cv.hash,
@@ -67,12 +69,12 @@ export class CandidatePreviewService {
             await this.results.save(result);
         } catch (error) {
             const concurrentResult = await this.results.findPreviewByInput(
-                resume.userId, jobId, cvId, job.version, cv.hash, this.modelVersion,
+                resume.userId, jobId, resumeId, job.version, cv.hash, this.modelVersion,
             );
-            if (concurrentResult) return this.toResponse(concurrentResult);
+            if (concurrentResult) return this.toResponse(concurrentResult, originalCvId);
             throw error;
         }
-        return this.toResponse(result);
+        return this.toResponse(result, originalCvId);
     }
 
     async get(matchId: string, bearer: string) {
@@ -82,13 +84,14 @@ export class CandidatePreviewService {
         if (!result || result.type !== "PREVIEW") throw new NotFoundException("Preview not found");
         const resume = await this.resumes.getOwnedResume(result.cvId, bearer);
         if (resume.userId !== result.candidateId) throw new ForbiddenException();
-        return this.toResponse(result);
+        return this.toResponse(result, resume.cvId ?? resume.id);
     }
 
-    private toResponse(result: MatchResult) {
+    private toResponse(result: MatchResult, originalCvId: string) {
         return {
             matchId: result.id,
-            cvId: result.cvId,
+            cvId: originalCvId,
+            resumeVersionId: result.cvId,
             jobId: result.jobId,
             jobVersion: result.jobVersion,
             status: result.status,

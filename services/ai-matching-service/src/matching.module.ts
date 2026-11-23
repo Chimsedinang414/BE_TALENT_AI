@@ -9,10 +9,11 @@ import { CandidateResumeClient } from "./adapters/out/profile/candidate-resume.c
 import { AiServerScorer } from "./adapters/out/ai/ai-server.scorer.js";
 import { CandidatePreviewService } from "./core/application/candidate-preview.service.js";
 import { PreviewController } from "./adapters/in/rest/preview.controller.js";
+import { PreviewOpenApiController } from "./adapters/in/rest/preview-openapi.controller.js";
 import { CANDIDATE_RESUME_PROVIDER, CURRENT_JOB_PROVIDER, MATCH_RESULT_REPOSITORY, MATCH_SCORER } from "./core/ports/tokens.js";
 
 @Module({
-    controllers: [HealthController, PreviewController],
+    controllers: [HealthController, PreviewController, PreviewOpenApiController],
     providers: [
         PrismaClientProvider, PrismaMatchResultRepository, ApplicationMatchingGrpcClient,
         JobPostingGrpcClient, ApplicationMatchInputProvider, CandidateResumeClient,
