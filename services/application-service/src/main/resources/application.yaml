@@ -7,6 +7,11 @@ spring:
       - optional:file:./.env[.properties]
   application:
     name: application-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
   datasource:
     url: ${APP_DB_URL:${DB_URL:jdbc:postgresql://${APP_DB_HOST:localhost}:${APP_DB_PORT:15432}/${APP_DB_NAME:searchjob_applications}?currentSchema=${APP_DB_SCHEMA:application}&sslmode=${APP_DB_SSLMODE:prefer}}}
     username: ${APP_DB_USER:${DB_USERNAME:svc_application}}
@@ -45,3 +50,8 @@ cloudinary:
   api-key: ${CLOUDINARY_API_KEY:}
   api-secret: ${CLOUDINARY_API_SECRET:}
   folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}
+application:
+  kafka:
+    topic: ${APPLICATION_KAFKA_TOPIC:searchjob.application.events}
+  outbox:
+    poll-interval-ms: ${APPLICATION_OUTBOX_POLL_INTERVAL_MS:1000}

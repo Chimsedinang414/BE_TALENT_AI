@@ -14,6 +14,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,8 @@ import java.util.UUID;
 @Service
 @Transactional(readOnly = true)
 public class CompanyService {
+    @Autowired(required = false)
+    private CompanyEventOutbox eventOutbox;
     private final CompanyRepository companies;
     private final IndustryRepository industries;
     private final LocationRepository locations;
@@ -151,11 +154,26 @@ public class CompanyService {
             throw invalidTransition();
         }
         company.setVerificationStatus(status);
-        return response(companies.saveAndFlush(company));
+        Company saved = companies.saveAndFlush(company);
+        if (eventOutbox != null) eventOutbox.recordVerification(saved);
+        return response(saved);
     }
 
     public List<IndustryResponse> listIndustries() {
         return industries.findAll(Sort.by("name", "id")).stream().map(this::industryResponse).toList();
+    }
+
+    public IndustryResponse getIndustry(Long id) {
+        Industry i = industries.findById(id)
+                .orElseThrow(() -> CompanyException.notFound("INDUSTRY_NOT_FOUND", "Industry not found"));
+        return industryResponse(i);
+    }
+
+    public List<IndustryResponse> listIndustriesInCompanies() {
+        return industries.findAll(Sort.by("name", "id")).stream()
+                .map(this::industryResponse)
+                .filter(res -> res.companyCount() != null && res.companyCount() > 0)
+                .toList();
     }
 
     public List<LocationResponse> listLocations() {
@@ -186,7 +204,9 @@ public class CompanyService {
     }
 
     private IndustryResponse industryResponse(Industry i) {
-        return i == null ? null : new IndustryResponse(i.getId(), i.getName(), i.getDescription());
+        if (i == null) return null;
+        long count = companies.countByIndustryId(i.getId());
+        return new IndustryResponse(i.getId(), i.getName(), i.getDescription(), count);
     }
 
     private LocationResponse locationResponse(Location l) {

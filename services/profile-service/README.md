@@ -20,7 +20,7 @@ Avatar, CV, and certificate attachment uploads use the shared Cloudinary account
 
 Successful reads and updates return `{ "success": true, "data": ... }`. Deletes and setting the default CV return `204 No Content`.
 
-`PUT /api/v1/candidate/profile` also accepts the candidate's job preferences. Industry, location, seniority, and employment type lists support up to 3, 5, 5, and 5 values respectively. Salary values are stored in VND; the UI can display them in millions. `desiredLocation` remains supported for older clients and mirrors the first value in `desiredLocations`.
+`PUT /api/v1/candidate/profile` also accepts the candidate's job preferences. Industry, location, seniority, and employment type lists support up to 3, 5, 5, and 5 values respectively. `workMode` uses the same values as job-service: `ONSITE`, `HYBRID`, or `REMOTE`. Salary values are stored in VND; the UI can display them in millions. `desiredLocation` remains supported for older clients and mirrors the first value in `desiredLocations`.
 
 ```json
 {
@@ -34,6 +34,7 @@ Successful reads and updates return `{ "success": true, "data": ... }`. Deletes 
   "desiredLocations": ["Đà Nẵng"],
   "currentSeniorityLevels": ["Mới tốt nghiệp"],
   "employmentTypes": ["Freelance"],
+  "workMode": "HYBRID",
   "workPreferences": {
     "hybrid": false,
     "thirteenthMonthSalary": true,

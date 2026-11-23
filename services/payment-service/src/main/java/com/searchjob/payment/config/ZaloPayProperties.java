@@ -12,6 +12,7 @@ public class ZaloPayProperties {
     private String key2 = "";
     private String appUser = "talentai";
     private String baseUrl = "https://sb-openapi.zalopay.vn";
+    private String callbackUrl = "";
 
     public String getAppId() { return appId; }
     public void setAppId(String appId) { this.appId = appId; }
@@ -23,4 +24,6 @@ public class ZaloPayProperties {
     public void setAppUser(String appUser) { this.appUser = appUser; }
     public String getBaseUrl() { return baseUrl; }
     public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
+    public String getCallbackUrl() { return callbackUrl; }
+    public void setCallbackUrl(String callbackUrl) { this.callbackUrl = callbackUrl; }
 }

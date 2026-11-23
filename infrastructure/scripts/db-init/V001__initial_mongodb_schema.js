@@ -108,8 +108,8 @@ ensureCollection(db, 'notifications', {
       required: ['recipient_id', 'type', 'channel', 'status', 'created_at'],
       properties: {
         recipient_id: { bsonType: 'string' },
-        type: { enum: ['application_created', 'application_status_changed', 'job_recommendation', 'payment_completed', 'system'] },
-        channel: { enum: ['email', 'in_app', 'push'] },
+        type: { enum: ['application_submitted', 'application_status_changed', 'interview_invited', 'interview_updated', 'interview_cancelled', 'interview_result', 'job_recommended', 'recruiter_new_application', 'application_withdrawn', 'interview_response', 'company_verification', 'job_moderated', 'payment_completed', 'payment_failed', 'subscription_expiring', 'subscription_expired', 'auth_otp_requested', 'password_changed', 'account_locked', 'report_update', 'system'] },
+        channel: { enum: ['email', 'in_app', 'in_app_and_email'] },
         status: { enum: ['pending', 'sent', 'failed', 'read'] },
         subject: { bsonType: 'string' },
         body: { bsonType: 'string' },
@@ -124,6 +124,10 @@ ensureCollection(db, 'notifications', {
 });
 
 db.notifications.createIndex({ recipient_id: 1, created_at: -1 });
+db.notifications.createIndex({ recipient_id: 1, 'metadata.eventId': 1 }, {
+  unique: true,
+  partialFilterExpression: { 'metadata.eventId': { $type: 'string' } }
+});
 db.notifications.createIndex({ status: 1 }, { partialFilterExpression: { status: 'pending' } });
 
 ensureCollection(db, 'notification_templates');

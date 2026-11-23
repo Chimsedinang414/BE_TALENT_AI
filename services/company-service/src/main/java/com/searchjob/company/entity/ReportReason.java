@@ -1,0 +1,10 @@
+package com.searchjob.company.entity;
+
+public enum ReportReason {
+    FRAUD,                  // Dấu hiệu lừa đảo, chiếm đoạt tài sản
+    SPAM,                   // Tin rác, quảng cáo không đúng mục đích
+    FAKE_INFO,              // Thông tin doanh nghiệp hoặc mô tả công việc giả mạo
+    SALARY_SCAM,            // Mức lương mập mờ, bẫy thu phí ứng viên
+    INAPPROPRIATE_CONTENT,  // Nội dung không phù hợp, phản cảm, vi phạm thuần phong mỹ tục
+    OTHER                   // Lý do khác
+}
