@@ -6,6 +6,7 @@ import { CandidateResumeClient } from "../dist/adapters/out/profile/candidate-re
 import { ScorerUnavailableError } from "../dist/core/ports/match-scorer.js";
 
 const cvId = "123e4567-e89b-42d3-a456-426614174001";
+const resumeVersionId = "123e4567-e89b-42d3-a456-426614174011";
 const jobId = "123e4567-e89b-42d3-a456-426614174002";
 const candidateId = "123e4567-e89b-42d3-a456-426614174003";
 const details = {
@@ -38,9 +39,9 @@ test("preview reuses a score only while CV, job and model inputs match", async (
     };
     const resumes = {
         async getOwnedResume(id, bearer) {
-            assert.equal(id, cvId);
+            assert.ok(id === cvId || id === resumeVersionId);
             assert.equal(bearer, "Bearer candidate-token");
-            return { id, userId: candidateId, fileName: "cv.pdf", contentType: "application/pdf" };
+            return { id: resumeVersionId, cvId, userId: candidateId, fileName: "cv.pdf", contentType: "application/pdf" };
         },
         async download() { return { document: new Uint8Array([1, 2]), hash: cvHash }; },
     };
@@ -54,6 +55,8 @@ test("preview reuses a score only while CV, job and model inputs match", async (
 
     const first = await service.create(cvId, jobId, "Bearer candidate-token");
     assert.equal(first.status, "SCORED");
+    assert.equal(first.cvId, cvId);
+    assert.equal(first.resumeVersionId, resumeVersionId);
     assert.equal(first.score, 75);
     assert.deepEqual(await service.create(cvId, jobId, "Bearer candidate-token"), first);
     assert.equal(scoreCalls, 1);
@@ -113,16 +116,18 @@ test("preview CV lookup uses the candidate-only Profile endpoint", async () => {
     globalThis.fetch = async (url, options) => {
         assert.equal(url.pathname, "/api/v1/cvs");
         assert.equal(options.headers.authorization, "Bearer candidate-token");
-        return new Response(JSON.stringify({ data: { items: [{
-            id: cvId, userId: candidateId,
+        return new Response(JSON.stringify({ data: [{
+            id: cvId, cvId: "5c9d94c4-4711-4a64-b356-82c3f23c1a97", userId: candidateId,
             fileUrl: "https://res.cloudinary.com/demo/cv.pdf",
             fileName: "cv.pdf", contentType: "application/pdf",
-        }] } }), { headers: { "content-type": "application/json" } });
+        }] }), { headers: { "content-type": "application/json" } });
     };
     try {
         const profile = new CandidateResumeClient();
         const resume = await profile.getOwnedResume(cvId, "Bearer candidate-token");
         assert.equal(resume.userId, candidateId);
+        const byRootId = await profile.getOwnedResume("5c9d94c4-4711-4a64-b356-82c3f23c1a97", "Bearer candidate-token");
+        assert.equal(byRootId.id, cvId);
     } finally {
         globalThis.fetch = originalFetch;
     }
