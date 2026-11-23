@@ -9,7 +9,7 @@ public record PublicJobResponse(UUID jobPostId, UUID companyId, Long categoryId,
         String description, String requirements, String benefits, List<SkillResponse> skills,
         Long salaryMin, Long salaryMax, String salaryCurrency, Boolean isSalaryNegotiable,
         String location, List<JobLocationResponse> locations, ExperienceLevel experienceLevel, JobType jobType, WorkMode workMode,
-        Integer headCount, Instant deadline, Instant publishedAt) {
+        Integer headCount, Instant deadline, Instant publishedAt, Long version) {
     public record SkillResponse(Long skillId, String skillName) {}
     public static PublicJobResponse from(JobPost job) {
         return new PublicJobResponse(job.getJobPostId(), job.getCompanyId(), job.getCategory().getCategoryId(),
@@ -18,6 +18,6 @@ public record PublicJobResponse(UUID jobPostId, UUID companyId, Long categoryId,
                         .sorted(java.util.Comparator.comparing(SkillResponse::skillId)).toList(),
                 job.getSalaryMin(), job.getSalaryMax(), job.getSalaryCurrency(), job.getIsSalaryNegotiable(),
                 job.getLocation(), JobLocationResponse.from(job), job.getExperienceLevel(), job.getJobType(), job.getWorkMode(), job.getHeadCount(),
-                job.getDeadline(), job.getPublishedAt());
+                job.getDeadline(), job.getPublishedAt(), job.getVersion());
     }
 }

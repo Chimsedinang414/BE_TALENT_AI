@@ -77,6 +77,11 @@ services:
       # JWT
       - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
+      - MATCHING_SERVICE_TOKEN=${MATCHING_SERVICE_TOKEN:?Set MATCHING_SERVICE_TOKEN in .env}
+      - APP_MATCHING_GRPC_ENABLED=true
+      - APP_MATCHING_GRPC_HOST=0.0.0.0
+      - APP_MATCHING_GRPC_PORT=50055
+      - APP_MATCHING_GRPC_ALLOW_PLAINTEXT=true
       - APP_JWT_ACCESS_EXPIRY=${JWT_ACCESS_TOKEN_EXPIRY:-15m}
       - APP_JWT_REFRESH_EXPIRY=${JWT_REFRESH_TOKEN_EXPIRY:-7d}
       # Mail
@@ -316,21 +321,30 @@ services:
       retries: 5
 
   # ============================================================
-  # AI Matching Service (Python / FastAPI) — [Stub]
+  # AI Matching Service (NestJS, in progress)
   # ============================================================
   ai-matching-service:
     profiles: ["stubs"]
     build:
-      context: ./services/ai-matching-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./services/ai-matching-service/Dockerfile
     container_name: searchjob-ai
     restart: unless-stopped
     ports:
       - "${AI_SERVICE_PORT:-3006}:3006"
     environment:
-      - PYTHONUNBUFFERED=1
-      - PYTHONDONTWRITEBYTECODE=1
       - PORT=3006
+      - MATCHING_DB_HOST=postgres
+      - MATCHING_DB_PORT=5432
+      - MATCHING_DB_NAME=${MATCHING_DB_NAME:-searchjob_matching}
+      - MATCHING_DB_SCHEMA=${MATCHING_DB_SCHEMA:-matching}
+      - MATCHING_DB_USER=${MATCHING_DB_USER:-svc_matching}
+      - MATCHING_DB_PASSWORD=${MATCHING_DB_PASSWORD:?Set MATCHING_DB_PASSWORD in .env}
+      - MATCHING_SERVICE_TOKEN=${MATCHING_SERVICE_TOKEN:?Set MATCHING_SERVICE_TOKEN in .env}
+      - APP_MATCHING_GRPC_HOST=application-service
+      - APP_MATCHING_GRPC_PORT=50055
+      - APP_MATCHING_GRPC_ALLOW_PLAINTEXT=true
+      - APP_MATCHING_PROTO_PATH=/app/proto/application_matching.proto
       - VECTOR_DB_HOST=${VECTOR_DB_HOST:-localhost}
       - VECTOR_DB_PORT=${VECTOR_DB_PORT:-19530}
       - VECTOR_DB_TYPE=${VECTOR_DB_TYPE:-milvus}

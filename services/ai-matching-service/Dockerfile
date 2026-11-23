@@ -1,45 +1,23 @@
-# AI Matching Service Dockerfile (Python 3.11 + FastAPI)
-# ============================================
-
-# Stage 1: Build dependencies
-FROM python:3.11-slim AS builder
-
+FROM node:24-alpine AS build
 WORKDIR /app
+COPY services/ai-matching-service/package.json services/ai-matching-service/package-lock.json ./
+RUN npm ci
+COPY services/ai-matching-service/tsconfig.json ./
+COPY services/ai-matching-service/src ./src
+COPY services/ai-matching-service/prisma ./prisma
+COPY services/ai-matching-service/prisma7.config.ts ./
+COPY shared/proto/application_matching.proto ./proto/application_matching.proto
+RUN MATCHING_DB_PASSWORD=build-only npm exec prisma generate
+RUN npm run build
 
-# Install build dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy requirements and install
-COPY requirements.txt ./
-RUN pip install --no-cache-dir --user -r requirements.txt
-
-# Stage 2: Production Runtime
-FROM python:3.11-slim AS production
-
-# Security: run as non-root user
-RUN groupadd --gid 1001 appgroup && \
-    useradd --uid 1001 --gid appgroup --no-create-home appuser
-
+FROM node:24-alpine
+ENV NODE_ENV=production
 WORKDIR /app
-
-# Copy installed packages from builder
-COPY --from=builder /root/.local /home/appuser/.local
-
-# Copy application source
-COPY --chown=appuser:appgroup src/ src/
-
-USER appuser
-
-ENV PATH=/home/appuser/.local/bin:$PATH
-ENV PYTHONUNBUFFERED=1
-ENV PYTHONDONTWRITEBYTECODE=1
-
+COPY services/ai-matching-service/package.json services/ai-matching-service/package-lock.json ./
+RUN npm ci --omit=dev
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/proto ./proto
+USER node
 EXPOSE 3006
-
-HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:3006/health || exit 1
-
-ENTRYPOINT ["python", "-m", "uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "3006", "--workers", "2"]
+CMD ["node", "dist/main.js"]
 

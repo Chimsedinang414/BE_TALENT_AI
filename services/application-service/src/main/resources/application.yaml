@@ -40,6 +40,15 @@ clients:
     plaintext: ${JOB_GRPC_ALLOW_PLAINTEXT:false}
     ca-certificate: ${JOB_GRPC_CA_CERTIFICATE:}
     timeout: ${JOB_GRPC_TIMEOUT:PT5S}
+matching:
+  grpc:
+    enabled: ${APP_MATCHING_GRPC_ENABLED:false}
+    host: ${APP_MATCHING_GRPC_HOST:127.0.0.1}
+    port: ${APP_MATCHING_GRPC_PORT:50055}
+    service-token: ${MATCHING_SERVICE_TOKEN:}
+    allow-plaintext: ${APP_MATCHING_GRPC_ALLOW_PLAINTEXT:false}
+    tls-certificate: ${APP_MATCHING_GRPC_TLS_CERTIFICATE:}
+    tls-private-key: ${APP_MATCHING_GRPC_TLS_PRIVATE_KEY:}
 cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME:}
   api-key: ${CLOUDINARY_API_KEY:}
