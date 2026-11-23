@@ -21,6 +21,10 @@ public class ApplicationAudit {
         payload.put("application_id", app.getId().toString()); payload.put("job_id", app.getJobId().toString());
         payload.put("applicant_id", app.getApplicantId().toString()); payload.put("company_id", app.getCompanyId().toString());
         payload.put("application_version", app.getVersion());
+        Map<String, Object> applicant = app.getApplicantSnapshot();
+        Map<String, Object> job = app.getJobSnapshot();
+        if (applicant != null) payload.put("applicant_email", applicant.get("email"));
+        if (job != null) payload.put("job_title", job.get("title"));
         if (eventType.equals("application.created")) payload.put("status", "submitted");
         else if (eventType.equals("application.withdrawn")) { if (note != null) payload.put("reason", note); }
         else {

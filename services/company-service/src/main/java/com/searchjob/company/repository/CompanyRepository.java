@@ -27,4 +27,7 @@ public interface CompanyRepository extends JpaRepository<Company, UUID> , JpaSpe
     boolean existsByTaxCode(String taxCode);
     @EntityGraph(attributePaths = {"industry", "location"})
     Page<Company> findByVerificationStatus(VerificationStatus status, Pageable pageable);
+
+    long countByIndustryId(Long industryId);
+    boolean existsByIndustryId(Long industryId);
 }

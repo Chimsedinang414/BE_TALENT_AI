@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
@@ -88,6 +89,10 @@ public record ProfileUpdateRequest(
         @Schema(description = "Hình thức làm việc mong muốn, tối đa 5 lựa chọn", example = "[\"Freelance\", \"Full-time\"]")
         @Size(max = 5) List<@NotBlank @Size(max = 100) String> employmentTypes,
 
+        @Schema(description = "Chế độ làm việc mong muốn theo job-service", allowableValues = {"ONSITE", "HYBRID", "REMOTE"}, example = "HYBRID")
+        @Pattern(regexp = "^$|ONSITE|HYBRID|REMOTE", message = "workMode must be one of ONSITE, HYBRID, REMOTE")
+        @Size(max = 20) String workMode,
+
         @Schema(description = "Tùy chọn chế độ/phúc lợi mong muốn")
         @Valid WorkPreferencesRequest workPreferences
 ) {
@@ -99,7 +104,7 @@ public record ProfileUpdateRequest(
                                 Boolean searchable, Boolean showEmail, Boolean showPhone) {
         this(fullName, email, phone, headline, summary, location, avatarUrl, dob, gender, address,
                 desiredJobTitle, minDesiredSalary, maxDesiredSalary, currency, desiredLocation, yearsOfExperience,
-                jobSearchStatus, searchable, showEmail, showPhone, null, null, null, null, null, null, null);
+                jobSearchStatus, searchable, showEmail, showPhone, null, null, null, null, null, null, null, null);
     }
 
     /**
@@ -108,6 +113,23 @@ public record ProfileUpdateRequest(
     public ProfileUpdateRequest(String fullName, String email, String phone, String headline, String summary,
                                 String location, String avatarUrl, Boolean searchable, Boolean showEmail, Boolean showPhone) {
         this(fullName, email, phone, headline, summary, location, avatarUrl, null, null, null, null, null, null, "VND", null, null, null, searchable, showEmail, showPhone);
+    }
+
+    /**
+     * Constructor tương thích ngược cho các unit tests và code cũ có tiêu chí tìm việc nhưng chưa có workMode.
+     */
+    public ProfileUpdateRequest(String fullName, String email, String phone, String headline, String summary,
+                                String location, String avatarUrl, Instant dob, String gender, String address,
+                                String desiredJobTitle, Long minDesiredSalary, Long maxDesiredSalary, String currency,
+                                String desiredLocation, Integer yearsOfExperience, String jobSearchStatus,
+                                Boolean searchable, Boolean showEmail, Boolean showPhone,
+                                List<String> desiredIndustries, String experienceLevel, Boolean salaryNegotiable,
+                                List<String> desiredLocations, List<String> currentSeniorityLevels,
+                                List<String> employmentTypes, WorkPreferencesRequest workPreferences) {
+        this(fullName, email, phone, headline, summary, location, avatarUrl, dob, gender, address,
+                desiredJobTitle, minDesiredSalary, maxDesiredSalary, currency, desiredLocation, yearsOfExperience,
+                jobSearchStatus, searchable, showEmail, showPhone, desiredIndustries, experienceLevel,
+                salaryNegotiable, desiredLocations, currentSeniorityLevels, employmentTypes, null, workPreferences);
     }
 
     @Schema(description = "Các chế độ/phúc lợi mong muốn")

@@ -1,6 +1,11 @@
 spring:
   application:
     name: company-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
   config:
     import: "optional:file:../../.env[.properties]"
   servlet:
@@ -55,6 +60,12 @@ cloudinary:
   api-key: ${CLOUDINARY_API_KEY:}
   api-secret: ${CLOUDINARY_API_SECRET:}
   folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}
+
+company:
+  kafka:
+    topic: ${COMPANY_KAFKA_TOPIC:searchjob.company.events}
+  outbox:
+    poll-interval-ms: ${COMPANY_OUTBOX_POLL_INTERVAL_MS:1000}
 
 springdoc:
   api-docs:
