@@ -1,5 +1,5 @@
-import { Injectable, type OnModuleDestroy } from "@nestjs/common";
-import { Client, credentials, loadPackageDefinition, Metadata, type ServiceClientConstructor } from "@grpc/grpc-js";
+import { BadGatewayException, BadRequestException, Injectable, NotFoundException, type OnModuleDestroy } from "@nestjs/common";
+import { Client, credentials, loadPackageDefinition, Metadata, status, type ServiceClientConstructor } from "@grpc/grpc-js";
 import { loadSync } from "@grpc/proto-loader";
 import { config } from "dotenv";
 import { readFileSync } from "node:fs";
@@ -62,14 +62,22 @@ export class JobPostingGrpcClient implements CurrentJobProvider, OnModuleDestroy
     async getCurrentJob(jobId: string): Promise<CurrentJob> {
         const metadata = new Metadata();
         metadata.set("authorization", `Bearer ${this.serviceToken}`);
-        const response = await new Promise<JobSnapshotResponse>((resolveJob, rejectJob) => {
-            this.client.GetJobSnapshot(
-                { job_id: jobId },
-                metadata,
-                { deadline: new Date(Date.now() + 5000) },
-                (error, job) => error ? rejectJob(error) : resolveJob(job),
-            );
-        });
+        let response: JobSnapshotResponse;
+        try {
+            response = await new Promise<JobSnapshotResponse>((resolveJob, rejectJob) => {
+                this.client.GetJobSnapshot(
+                    { job_id: jobId },
+                    metadata,
+                    { deadline: new Date(Date.now() + 5000) },
+                    (error, job) => error ? rejectJob(error) : resolveJob(job),
+                );
+            });
+        } catch (error) {
+            const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+            if (code === status.NOT_FOUND) throw new NotFoundException("Job not found");
+            if (code === status.FAILED_PRECONDITION) throw new BadRequestException("Job is not published");
+            throw new BadGatewayException("Job Posting Service is unavailable");
+        }
 
         if (response.job_id !== jobId || !response.title?.trim() ||
             !response.description?.trim() || !response.requirements?.trim() ||

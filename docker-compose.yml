@@ -350,11 +350,13 @@ services:
       - JOB_GRPC_PORT=50054
       - JOB_GRPC_ALLOW_PLAINTEXT=true
       - JOB_GRPC_PROTO_PATH=/app/proto/job_service.proto
+      - PROFILE_SERVICE_URL=http://profile-service:3002
+      - AI_SERVER_URL=${AI_SERVER_URL:?Set AI_SERVER_URL in .env}
+      - AI_SERVER_TOKEN=${AI_SERVER_TOKEN:?Set AI_SERVER_TOKEN in .env}
+      - MATCHING_MODEL_VERSION=${MATCHING_MODEL_VERSION:-v1}
       - VECTOR_DB_HOST=${VECTOR_DB_HOST:-localhost}
       - VECTOR_DB_PORT=${VECTOR_DB_PORT:-19530}
       - VECTOR_DB_TYPE=${VECTOR_DB_TYPE:-milvus}
-      - AI_MODEL_ENDPOINT=${AI_MODEL_ENDPOINT}
-      - PROFILE_MONGO_URL=${PROFILE_MONGO_URL}
       - KAFKA_BROKERS=kafka:9092
       - LOG_LEVEL=${LOG_LEVEL:-info}
     deploy:

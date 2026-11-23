@@ -1,0 +1,99 @@
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { MatchResult } from "../domain/match-result.js";
+import type { CandidateResumeProvider } from "../ports/candidate-resume.provider.js";
+import type { CurrentJobProvider } from "../ports/current-job.provider.js";
+import type { MatchResultRepository } from "../ports/match-result.repository.js";
+import { ScorerUnavailableError, type MatchScorer } from "../ports/match-scorer.js";
+import { CANDIDATE_RESUME_PROVIDER, CURRENT_JOB_PROVIDER, MATCH_RESULT_REPOSITORY, MATCH_SCORER } from "../ports/tokens.js";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+@Injectable()
+export class CandidatePreviewService {
+    private readonly modelVersion = process.env.MATCHING_MODEL_VERSION ?? "v1";
+
+    constructor(
+        @Inject(MATCH_RESULT_REPOSITORY) private readonly results: MatchResultRepository,
+        @Inject(CANDIDATE_RESUME_PROVIDER) private readonly resumes: CandidateResumeProvider,
+        @Inject(CURRENT_JOB_PROVIDER) private readonly jobs: CurrentJobProvider,
+        @Inject(MATCH_SCORER) private readonly scorer: MatchScorer,
+    ) {}
+
+    async create(cvId: string, jobId: string, bearer: string) {
+        if (!UUID_PATTERN.test(cvId) || !UUID_PATTERN.test(jobId)) {
+            throw new BadRequestException("cvId and jobId must be UUIDs");
+        }
+        if (!bearer?.startsWith("Bearer ")) throw new UnauthorizedException();
+
+        const resume = await this.resumes.getOwnedResume(cvId, bearer);
+        const job = await this.jobs.getCurrentJob(jobId);
+        if (job.version < 1) throw new BadRequestException("Job version is invalid for matching");
+        const cv = await this.resumes.download(resume);
+        const existing = await this.results.findPreviewByInput(
+            resume.userId, jobId, cvId, job.version, cv.hash, this.modelVersion,
+        );
+        if (existing?.status === "SCORED") return this.toResponse(existing);
+        if (existing?.status === "PENDING") {
+            // Preview now scores inside the request; an old PENDING row has no worker.
+            existing.markFailed("INTERRUPTED");
+            await this.results.save(existing);
+        }
+
+        const result = MatchResult.createPreview({
+            id: randomUUID(),
+            candidateId: resume.userId,
+            cvId,
+            jobId,
+            jobVersion: job.version,
+            cvHash: cv.hash,
+            modelVersion: this.modelVersion,
+        });
+        try {
+            const details = await this.scorer.score({
+                cvDocument: cv.document,
+                cvFileName: resume.fileName,
+                cvContentType: resume.contentType,
+                jobDescription: job.jobDescription,
+                jobVersion: job.version,
+            });
+            result.markScored(details);
+        } catch (error) {
+            if (!(error instanceof ScorerUnavailableError)) throw error;
+            result.markFailed("AI_UNAVAILABLE");
+        }
+
+        try {
+            await this.results.save(result);
+        } catch (error) {
+            const concurrentResult = await this.results.findPreviewByInput(
+                resume.userId, jobId, cvId, job.version, cv.hash, this.modelVersion,
+            );
+            if (concurrentResult) return this.toResponse(concurrentResult);
+            throw error;
+        }
+        return this.toResponse(result);
+    }
+
+    async get(matchId: string, bearer: string) {
+        if (!UUID_PATTERN.test(matchId)) throw new BadRequestException("matchId must be a UUID");
+        if (!bearer?.startsWith("Bearer ")) throw new UnauthorizedException();
+        const result = await this.results.findById(matchId);
+        if (!result || result.type !== "PREVIEW") throw new NotFoundException("Preview not found");
+        const resume = await this.resumes.getOwnedResume(result.cvId, bearer);
+        if (resume.userId !== result.candidateId) throw new ForbiddenException();
+        return this.toResponse(result);
+    }
+
+    private toResponse(result: MatchResult) {
+        return {
+            matchId: result.id,
+            cvId: result.cvId,
+            jobId: result.jobId,
+            jobVersion: result.jobVersion,
+            status: result.status,
+            ...(result.details ?? {}),
+            ...(result.errorCode ? { errorCode: result.errorCode } : {}),
+        };
+    }
+}
