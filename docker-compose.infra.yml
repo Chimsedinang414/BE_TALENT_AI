@@ -19,6 +19,7 @@ services:
       COMPANY_DB_PASSWORD: ${COMPANY_DB_PASSWORD:?Set COMPANY_DB_PASSWORD in .env}
       JOBS_DB_PASSWORD: ${JOBS_DB_PASSWORD:?Set JOBS_DB_PASSWORD in .env}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      MATCHING_DB_PASSWORD: ${MATCHING_DB_PASSWORD:?Set MATCHING_DB_PASSWORD in .env}
       PAY_DB_PASSWORD: ${PAY_DB_PASSWORD:?Set PAY_DB_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data

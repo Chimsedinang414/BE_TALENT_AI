@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package searchjob.application.matching.v1;
+
+option java_package = "com.searchjob.application.matching.grpc";
+option java_outer_classname = "ApplicationMatchingProto";
+
+// Internal synchronous API for the Matching Service only.
+service ApplicationMatchingService {
+  rpc GetApplicationMatchInput(GetApplicationMatchInputRequest) returns (GetApplicationMatchInputResponse);
+}
+
+message GetApplicationMatchInputRequest {
+  string application_id = 1;
+}
+
+message GetApplicationMatchInputResponse {
+  string application_id = 1;
+  string job_id = 2;
+  string applicant_id = 3;
+  string resume_id = 4;
+  int32 resume_version = 5;
+  string job_snapshot_json = 6;
+  string applicant_snapshot_json = 7;
+  string resume_download_url = 8;
+  string resume_url_expires_at = 9;
+  string resume_file_name = 10;
+  string resume_content_type = 11;
+}
