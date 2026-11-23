@@ -1,6 +1,7 @@
 package com.searchjob.application.dto;
 
 import com.searchjob.application.entity.*;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.data.domain.Page;
 import java.time.Instant;
 import java.util.*;
@@ -17,12 +18,21 @@ public final class Responses {
     }
     public record ApplicationView(UUID id, UUID jobId, UUID companyId, UUID applicantId, UUID resumeId,
             String resumeFileName, String resumeContentType, long resumeSizeBytes, int resumeVersion,
-            Map<String, Object> jobSnapshot, Map<String, Object> applicantSnapshot, String coverLetter,
+            Map<String, Object> jobSnapshot,
+            @Schema(description = "Candidate data captured at submission, including educations, experiences and certificates arrays. Older applications return empty arrays for uncaptured sections; current profile data is never substituted.")
+            Map<String, Object> applicantSnapshot, String coverLetter,
             ApplicationStatus status, Instant createdAt, Instant updatedAt, long version) {
         public static ApplicationView from(JobApplication a) {
             return new ApplicationView(a.getId(), a.getJobId(), a.getCompanyId(), a.getApplicantId(), a.getResumeId(),
                     a.getResumeFileName(), a.getResumeContentType(), a.getResumeSizeBytes(), a.getResumeVersion(),
-                    a.getJobSnapshot(), a.getApplicantSnapshot(), a.getCoverLetter(), a.getStatus(), a.getCreatedAt(), a.getUpdatedAt(), a.getVersion());
+                    a.getJobSnapshot(), applicantSnapshot(a), a.getCoverLetter(), a.getStatus(), a.getCreatedAt(), a.getUpdatedAt(), a.getVersion());
+        }
+        private static Map<String, Object> applicantSnapshot(JobApplication a) {
+            var snapshot = new LinkedHashMap<>(a.getApplicantSnapshot());
+            // Older applications have no captured details. Never substitute the current profile.
+            for (String section : List.of("educations", "experiences", "certificates"))
+                snapshot.putIfAbsent(section, List.of());
+            return snapshot;
         }
     }
     public record History(UUID id, String previousStatus, String newStatus, UUID changedBy, String note,

@@ -17,7 +17,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Table(name = "job_posts", schema = "jobs")
-public class JobPost {
+public class    JobPost {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

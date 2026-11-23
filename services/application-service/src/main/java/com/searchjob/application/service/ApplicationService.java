@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.*;
 import org.slf4j.*;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.util.*;
 
@@ -27,11 +28,12 @@ public class ApplicationService {
     private final ApplicationAudit audit;
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    private final ObjectMapper mapper;
     private final TransactionTemplate transactions;
     public ApplicationService(ApplicationRepository applications, JobClient jobs, ProfileCompanyClient profiles, ResumeStorage storage,
-            ApplicationAudit audit, JdbcTemplate jdbc, Clock clock, PlatformTransactionManager manager) {
+            ApplicationAudit audit, JdbcTemplate jdbc, Clock clock, ObjectMapper mapper, PlatformTransactionManager manager) {
         this.applications=applications; this.jobs=jobs; this.profiles=profiles; this.storage=storage;
-        this.audit=audit; this.jdbc=jdbc; this.clock=clock; transactions = new TransactionTemplate(manager);
+        this.audit=audit; this.jdbc=jdbc; this.clock=clock; this.mapper=mapper; transactions = new TransactionTemplate(manager);
     }
     public ApplicationView submit(UUID user, String bearer, Submit request, UUID correlation) {
         if (applications.existsByApplicantIdAndJobId(user, request.jobId()))
@@ -46,6 +48,7 @@ public class ApplicationService {
         catch (IllegalArgumentException e) { throw ApplicationException.unavailable("Job snapshot"); }
         var resume = profiles.resume(request.resumeId(), user, bearer);
         var profile = profiles.profile(user, bearer);
+        var details = profiles.candidateDetails(user, bearer);
         UUID id = UUID.randomUUID();
         String key = storage.copy(id, user, resume);
         boolean[] cleanupRegistered = {false};
@@ -73,6 +76,10 @@ public class ApplicationService {
                 candidate.put("userId", user.toString()); candidate.put("fullName", profile.fullName()); candidate.put("email", profile.email());
                 candidate.put("phone", profile.phone()); candidate.put("headline", profile.headline());
                 candidate.put("skills", profile.skills() == null ? List.of() : profile.skills()); candidate.put("yearsOfExperience", profile.yearsOfExperience());
+                // Store plain JSON values so Hibernate's JSONB dirty check survives a serialization round trip.
+                candidate.put("educations", mapper.convertValue(details.educations(), List.class));
+                candidate.put("experiences", mapper.convertValue(details.experiences(), List.class));
+                candidate.put("certificates", mapper.convertValue(details.certificates(), List.class));
                 candidate.put("snapshotAt", clock.instant().toString()); app.setApplicantSnapshot(candidate);
                 app.setCoverLetter(request.coverLetter()); app.setStatus(ApplicationStatus.submitted);
                 app.setCreatedAt(clock.instant()); app.setUpdatedAt(app.getCreatedAt());
