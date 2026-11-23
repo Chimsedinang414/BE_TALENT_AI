@@ -20,7 +20,7 @@ Matching Service sở hữu yêu cầu chấm, kết quả khớp và ranking. A
 - Response `202`: `{ "taskId": "uuid", "jobId": "uuid", "status": "PENDING" }`
 - Tiến độ và kết quả: `GET /api/v1/matching/ranking-tasks/{taskId}` trả `status`, `total`, `scored`, `failed` và mảng `results` theo từng đơn ứng tuyển. Mỗi phần tử có `applicationId`, trạng thái và dữ liệu chấm theo JSON AI; bỏ `cv_summary`, `jd_summary`.
 - Kết quả: `GET /api/v1/matching/jobs/{jobId}/ranking?page=0&size=20` trả danh sách theo điểm giảm dần, phân trang; kiểm tra quyền ở mỗi lần đọc.
-- Mỗi điểm gắn với `applicationId` và snapshot CV/job của đơn ứng tuyển, không ghi đè điểm preview.
+- Mỗi điểm gắn với `applicationId`, bản sao CV của đơn ứng tuyển, `jobVersion` hiện tại và `modelVersion`; không ghi đè điểm preview.
 
 Ví dụ response của API tiến độ và kết quả:
 
@@ -63,9 +63,10 @@ Nếu AI không trả kết quả: worker retry có giới hạn; hết lượt 
 
 ## 4. Dữ liệu và tích hợp
 
-- Matching Service lấy snapshot qua port/API nội bộ; không đọc trực tiếp database của Application Service.
-- Với ranking, worker gọi gRPC `GetApplicationMatchInput` của Application Service bằng service token ngay trước khi chấm. Response có snapshot đơn và URL tải bản sao CV được ký mới (hết hạn sau 5 phút); không lưu URL hay token của recruiter vào task.
+- Matching Service lấy dữ liệu qua gRPC nội bộ; không đọc trực tiếp database của Application Service hoặc Job Posting Service.
+- Với ranking, worker gọi gRPC `GetApplicationMatchInput` để lấy `jobId`, định danh CV và URL tải bản sao CV được ký mới. Matching gọi tiếp gRPC `GetJobSnapshot` của Job Posting Service để lấy JD và `version` hiện tại; không dùng `jobSnapshot` cũ của đơn để chấm.
+- Kết quả chỉ được dùng lại khi `jobVersion`, CV và `modelVersion` khớp với đầu vào hiện tại. Khi version job đổi, cần tạo kết quả chấm mới.
 - Event `application.created` hiện chỉ mang ID. Contract này chưa quyết định có tự chấm khi nhận event hay chỉ chấm khi có yêu cầu API.
 - Worker phải xử lý yêu cầu lặp an toàn và lưu kết quả trước khi xác nhận message.
 
-**Cần chốt trước khi triển khai:** preview có lưu lâu dài hay có hạn sử dụng; cách định danh phiên bản snapshot; ranking mới có thay thế ranking cũ hay giữ lịch sử.
+**Cần chốt trước khi triển khai:** preview có lưu lâu dài hay có hạn sử dụng; ranking mới có thay thế ranking cũ hay giữ lịch sử.
