@@ -7,9 +7,9 @@ Matching Service sở hữu yêu cầu chấm, kết quả khớp và ranking. A
 `POST /api/v1/matching/previews` — chỉ ứng viên sở hữu `cvId` được gọi.
 
 - Request: `{ "cvId": "uuid", "jobId": "uuid" }`
-- Response `202`: `{ "matchId": "uuid", "status": "PENDING" }`
+- Response `200`: trả `matchId`, `status: SCORED` và các trường kết quả chấm của AI; nếu AI không trả kết quả, trả `status: FAILED` và `errorCode: AI_UNAVAILABLE`.
 - Đọc kết quả: `GET /api/v1/matching/previews/{matchId}`; chỉ chủ sở hữu được xem.
-- Kết quả gắn với CV và job tại thời điểm yêu cầu; không dùng cho ranking đơn ứng tuyển.
+- Preview chấm đồng bộ trong request; kết quả gắn với hash file CV, version job hiện tại và version model. Cùng đầu vào thì dùng lại kết quả đã có; không dùng preview cho ranking đơn ứng tuyển.
 - Khóa chính: `matchId`; lưu thêm `candidateId`, `cvId`, `jobId`, phiên bản đầu vào và `modelVersion`.
 
 ## 2. Recruiter tạo ranking cho một job
