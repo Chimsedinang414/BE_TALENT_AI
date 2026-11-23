@@ -21,6 +21,20 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Test EC2 SSH connection
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: ${{ secrets.EC2_SSH_PORT || '22' }}
+          timeout: 60s
+          command_timeout: 1m
+          script: |
+            echo "GitHub SSH connection OK"
+            whoami
+            hostname
+
       - name: Deploy through SSH
         uses: appleboy/ssh-action@v1.2.2
         with:
@@ -28,7 +42,8 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           port: ${{ secrets.EC2_SSH_PORT || '22' }}
-          script_stop: true
+          timeout: 60s
+          command_timeout: 30m
           script: |
             set -e
             cd "${{ secrets.EC2_DEPLOY_PATH }}"
