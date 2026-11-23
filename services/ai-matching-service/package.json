@@ -6,6 +6,7 @@
     "scripts": {
         "dev": "nest start --watch",
         "build": "nest build",
+        "test:job-grpc": "npm run build && node --test test/job-posting.grpc-client.test.mjs",
         "start": "node dist/main.js"
     },
     "keywords": [],

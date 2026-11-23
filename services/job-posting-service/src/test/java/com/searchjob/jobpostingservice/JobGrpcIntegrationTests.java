@@ -118,6 +118,8 @@ class JobGrpcIntegrationTests {
         assertEquals(0,COMPANY_CALLS.get());
         var snapshot = snapshot();
         assertEquals("Contract Java Job",snapshot.getTitle()); assertEquals("Contract Company",snapshot.getCompanyName());
+        assertEquals("Build systems", snapshot.getDescription()); assertEquals("Java", snapshot.getRequirements());
+        assertEquals(jdbc.queryForObject("SELECT version FROM jobs.job_posts WHERE job_post_id=?", Long.class, job).longValue(), snapshot.getVersion());
         assertEquals("full_time",snapshot.getEmploymentType()); assertEquals("junior",snapshot.getExperienceLevel());
         assertEquals("Da Nang",snapshot.getLocation()); assertEquals(CLOCK.instant().toString(),snapshot.getSnapshotAt());
         assertEquals(jdbc.queryForList("SELECT skill_name FROM jobs.skills WHERE skill_id=(SELECT min(skill_id) FROM jobs.skills)",String.class),snapshot.getRequiredSkillsList());

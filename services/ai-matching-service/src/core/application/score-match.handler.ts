@@ -24,6 +24,9 @@ export class ScoreMatchHandler {
 
         // Input errors remain visible to the caller; they are not AI outages.
         const input = await this.matchInputProvider.getInput(matchResult);
+        if (input.jobVersion !== matchResult.jobVersion) {
+            throw new Error("Job version changed; create a new match result before scoring");
+        }
 
         try {
             const details = await this.matchScorer.score(input);

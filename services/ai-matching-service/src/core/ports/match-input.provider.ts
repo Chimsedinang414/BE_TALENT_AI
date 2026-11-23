@@ -5,6 +5,7 @@ export interface MatchInput {
     cvFileName: string;
     cvContentType: string;
     jobDescription: string;
+    jobVersion: number;
 }
 
 export interface MatchInputProvider {

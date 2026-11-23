@@ -345,6 +345,11 @@ services:
       - APP_MATCHING_GRPC_PORT=50055
       - APP_MATCHING_GRPC_ALLOW_PLAINTEXT=true
       - APP_MATCHING_PROTO_PATH=/app/proto/application_matching.proto
+      - JOBS_GRPC_SERVICE_TOKEN=${JOBS_GRPC_SERVICE_TOKEN:?Set JOBS_GRPC_SERVICE_TOKEN in .env}
+      - JOB_GRPC_HOST=job-posting-service
+      - JOB_GRPC_PORT=50054
+      - JOB_GRPC_ALLOW_PLAINTEXT=true
+      - JOB_GRPC_PROTO_PATH=/app/proto/job_service.proto
       - VECTOR_DB_HOST=${VECTOR_DB_HOST:-localhost}
       - VECTOR_DB_PORT=${VECTOR_DB_PORT:-19530}
       - VECTOR_DB_TYPE=${VECTOR_DB_TYPE:-milvus}

@@ -2,12 +2,16 @@ import { Injectable } from "@nestjs/common";
 import type { MatchResult } from "../../../core/domain/match-result.js";
 import type { MatchInput, MatchInputProvider } from "../../../core/ports/match-input.provider.js";
 import { ApplicationMatchingGrpcClient } from "./application-matching.grpc-client.js";
+import { JobPostingGrpcClient } from "../job/job-posting.grpc-client.js";
 
 const MAXIMUM_CV_SIZE = 5 * 1024 * 1024;
 
 @Injectable()
 export class ApplicationMatchInputProvider implements MatchInputProvider {
-    constructor(private readonly applicationClient: ApplicationMatchingGrpcClient) {}
+    constructor(
+        private readonly applicationClient: ApplicationMatchingGrpcClient,
+        private readonly jobPostingClient: JobPostingGrpcClient,
+    ) {}
 
     async getInput(matchResult: MatchResult): Promise<MatchInput> {
         if (matchResult.type !== "APPLICATION" || !matchResult.applicationId) {
@@ -25,11 +29,7 @@ export class ApplicationMatchInputProvider implements MatchInputProvider {
             throw new Error("Application CV file metadata is missing");
         }
 
-        const jobSnapshot: unknown = JSON.parse(applicationInput.job_snapshot_json);
-        if (!jobSnapshot || typeof jobSnapshot !== "object" || Array.isArray(jobSnapshot) ||
-            typeof (jobSnapshot as Record<string, unknown>).title !== "string") {
-            throw new Error("Application job snapshot is invalid");
-        }
+        const currentJob = await this.jobPostingClient.getCurrentJob(matchResult.jobId);
 
         const downloadUrl = new URL(applicationInput.resume_download_url);
         if (downloadUrl.protocol !== "https:" ||
@@ -71,7 +71,8 @@ export class ApplicationMatchInputProvider implements MatchInputProvider {
             cvDocument,
             cvFileName: applicationInput.resume_file_name,
             cvContentType: applicationInput.resume_content_type,
-            jobDescription: JSON.stringify(jobSnapshot),
+            jobDescription: currentJob.jobDescription,
+            jobVersion: currentJob.version,
         };
     }
 }
