@@ -128,13 +128,32 @@ public class CompanyController {
     @GetMapping("/industries")
     @Operation(
             summary = "Lấy danh mục ngành nghề",
-            description = "Danh sách tất cả các ngành nghề kinh doanh/hoạt động"
+            description = "Danh sách tất cả các ngành nghề kinh doanh/hoạt động kèm số lượng công ty"
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Danh sách ngành nghề")
     })
     public ApiResponse<List<IndustryResponse>> industries() {
         return ApiResponse.success(service.listIndustries());
+    }
+
+    @GetMapping("/industries/{id}")
+    @Operation(
+            summary = "Lấy chi tiết một ngành nghề",
+            description = "Chi tiết ngành nghề theo ID kèm số lượng doanh nghiệp liên kết"
+    )
+    public ApiResponse<IndustryResponse> getIndustry(
+            @Parameter(description = "ID ngành nghề", required = true) @PathVariable Long id) {
+        return ApiResponse.success(service.getIndustry(id));
+    }
+
+    @GetMapping("/companies/industries")
+    @Operation(
+            summary = "Lấy danh sách các ngành nghề hiện đang có công ty hoạt động",
+            description = "Chỉ trả về các ngành nghề có ít nhất 1 doanh nghiệp trên nền tảng"
+    )
+    public ApiResponse<List<IndustryResponse>> listIndustriesInCompanies() {
+        return ApiResponse.success(service.listIndustriesInCompanies());
     }
 
     @GetMapping("/locations")

@@ -42,6 +42,7 @@ profileDb.runCommand({
         salary_negotiable: { bsonType: 'bool' },
         current_seniority_levels: { bsonType: 'array', items: { bsonType: 'string' } },
         employment_types: { bsonType: 'array', items: { bsonType: 'string' } },
+        work_mode: { bsonType: 'string', enum: ['ONSITE', 'HYBRID', 'REMOTE'] },
         work_preferences: {
           bsonType: 'object',
           properties: {

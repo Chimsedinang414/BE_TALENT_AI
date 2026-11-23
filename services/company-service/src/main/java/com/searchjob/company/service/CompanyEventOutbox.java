@@ -1,0 +1,60 @@
+package com.searchjob.company.service;
+
+import com.searchjob.company.entity.Company;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
+
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+
+@Component
+public class CompanyEventOutbox {
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper objectMapper;
+
+    public CompanyEventOutbox(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+        this.jdbc = jdbc;
+        this.objectMapper = objectMapper;
+    }
+
+    @PostConstruct
+    public void initialize() {
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS company.outbox (
+                    id BIGSERIAL PRIMARY KEY,
+                    aggregate_id VARCHAR(100) NOT NULL,
+                    event_type VARCHAR(100) NOT NULL,
+                    payload JSONB NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    published_at TIMESTAMPTZ,
+                    retry_count INTEGER NOT NULL DEFAULT 0
+                )
+                """);
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_company_outbox_unpublished ON company.outbox(created_at) WHERE published_at IS NULL");
+    }
+
+    public void recordVerification(Company company) {
+        try {
+            String event = objectMapper.writeValueAsString(Map.of(
+                    "event_id", UUID.randomUUID().toString(),
+                    "event_type", "company.verification_updated",
+                    "event_version", "1.0",
+                    "timestamp", Instant.now().toString(),
+                    "source_service", "company-service",
+                    "correlation_id", UUID.randomUUID().toString(),
+                    "payload", Map.of(
+                            "company_id", company.getId().toString(),
+                            "user_id", company.getUserId().toString(),
+                            "company_name", company.getName() == null ? "Doanh nghiệp" : company.getName(),
+                            "contact_email", company.getContactEmail() == null ? "" : company.getContactEmail(),
+                            "verification_status", company.getVerificationStatus().name())));
+            jdbc.update("INSERT INTO company.outbox(aggregate_id, event_type, payload) VALUES (?, ?, CAST(? AS jsonb))",
+                    company.getId().toString(), "company.verification_updated", event);
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not save company verification event", e);
+        }
+    }
+}

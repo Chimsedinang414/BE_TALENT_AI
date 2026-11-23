@@ -19,6 +19,7 @@ public enum NotificationType {
     PAYMENT_COMPLETED("payment_completed", "Thanh toán thành công"),
     PAYMENT_FAILED("payment_failed", "Thanh toán thất bại"),
     SUBSCRIPTION_EXPIRING("subscription_expiring", "Gói dịch vụ sắp hết hạn"),
+    SUBSCRIPTION_EXPIRED("subscription_expired", "Gói dịch vụ đã hết hạn"),
 
     // ---- C. Thông báo Chung & Bảo mật ----
     AUTH_OTP_REQUESTED("auth_otp_requested", "Mã OTP xác thực / Quên mật khẩu"),

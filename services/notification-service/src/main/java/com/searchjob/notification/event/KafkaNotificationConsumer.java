@@ -37,22 +37,22 @@ public class KafkaNotificationConsumer {
      */
     @KafkaListener(topics = "searchjob.application.events", groupId = "notification-consumer-group")
     public void handleApplicationEvents(String message) {
-        log.info("[Kafka] Received application event: {}", message);
         try {
             JsonNode root = objectMapper.readTree(message);
-            String eventType = root.has("event_type") ? root.get("event_type").asText() : "";
+            String eventType = text(root, "event_type", text(root, "eventType"));
             JsonNode payload = root.has("payload") ? root.get("payload") : root;
 
-            String applicationId = text(payload, "application_id");
-            String applicantId = text(payload, "applicant_id");
-            String applicantEmail = text(payload, "applicant_email");
-            String recruiterId = text(payload, "recruiter_id", text(payload, "company_id"));
-            String recruiterEmail = text(payload, "recruiter_email");
-            String jobTitle = text(payload, "job_title", "vị trí tuyển dụng");
+            String applicationId = text(payload, "application_id", text(payload, "applicationId"));
+            String applicantId = text(payload, "applicant_id", text(payload, "applicantId"));
+            String applicantEmail = text(payload, "applicant_email", text(payload, "applicantEmail"));
+            String recruiterId = text(payload, "recruiter_id", text(payload, "recruiterUserId"));
+            String recruiterEmail = text(payload, "recruiter_email", text(payload, "recruiterEmail"));
+            String jobTitle = text(payload, "job_title", text(payload, "jobTitle", "vị trí tuyển dụng"));
 
             Map<String, Object> metadata = new HashMap<>();
             metadata.put("applicationId", applicationId);
             metadata.put("jobId", text(payload, "job_id"));
+            metadata.put("eventId", text(root, "event_id", text(root, "eventId")));
 
             switch (eventType) {
                 case "application.created" -> {
@@ -115,7 +115,8 @@ public class KafkaNotificationConsumer {
                 default -> log.debug("[Kafka] Unhandled application event type: {}", eventType);
             }
         } catch (Exception ex) {
-            log.error("[Kafka] Failed to process application event: {}", ex.getMessage(), ex);
+            log.error("[Kafka] Failed to process application event", ex);
+            throw new IllegalStateException("Failed to process application event", ex);
         }
     }
 
@@ -129,17 +130,18 @@ public class KafkaNotificationConsumer {
         log.info("[Kafka] Received payment event: {}", message);
         try {
             JsonNode root = objectMapper.readTree(message);
-            String eventType = root.has("event_type") ? root.get("event_type").asText() : "";
+            String eventType = text(root, "event_type", text(root, "eventType"));
             JsonNode payload = root.has("payload") ? root.get("payload") : root;
 
-            String userId = text(payload, "user_id", text(payload, "payer_id"));
-            String userEmail = text(payload, "user_email", text(payload, "email"));
-            String orderId = text(payload, "order_id");
-            long amount = payload.has("amount") ? payload.get("amount").asLong(0) : 0;
+            String userId = text(payload, "user_id", text(payload, "userId", text(payload, "payer_id", text(payload, "payerId"))));
+            String userEmail = text(payload, "user_email", text(payload, "userEmail", text(payload, "email")));
+            String orderId = text(payload, "order_id", text(payload, "orderId", text(payload, "orderCode")));
+            long amount = number(payload, "amount");
 
             Map<String, Object> metadata = new HashMap<>();
             metadata.put("orderId", orderId);
             metadata.put("amount", amount);
+            metadata.put("eventId", text(root, "event_id", text(root, "eventId")));
 
             if (userId.isBlank()) {
                 log.warn("[Kafka] Payment event without user_id: {}", message);
@@ -170,7 +172,61 @@ public class KafkaNotificationConsumer {
                 ));
             }
         } catch (Exception ex) {
-            log.error("[Kafka] Failed to process payment event: {}", ex.getMessage(), ex);
+            log.error("[Kafka] Failed to process payment event", ex);
+            throw new IllegalStateException("Failed to process payment event", ex);
+        }
+    }
+
+    @KafkaListener(topics = "searchjob.subscription.events", groupId = "notification-consumer-group")
+    public void handleSubscriptionEvents(String message) {
+        try {
+            JsonNode root = objectMapper.readTree(message);
+            String eventType = text(root, "event_type", text(root, "eventType"));
+            JsonNode payload = root.has("payload") ? root.get("payload") : root;
+            if (!"subscription.expired".equalsIgnoreCase(eventType)) return;
+
+            String userId = text(payload, "user_id", text(payload, "userId"));
+            if (userId.isBlank()) throw new IllegalArgumentException("subscription.expired event is missing user_id");
+            String planName = text(payload, "plan_name", text(payload, "planName", "gói dịch vụ"));
+            String subscriptionId = text(payload, "subscription_id", text(payload, "subscriptionId"));
+            Map<String, Object> metadata = new HashMap<>();
+            metadata.put("subscriptionId", subscriptionId);
+            metadata.put("eventId", text(root, "event_id", text(root, "eventId")));
+            notificationService.create(new CreateNotificationRequest(
+                    userId, null, NotificationType.SUBSCRIPTION_EXPIRED.getCode(), NotificationChannel.IN_APP.getCode(),
+                    "Gói dịch vụ đã hết hạn", "Gói " + planName + " của bạn đã hết hạn.", "/subscription", metadata));
+        } catch (Exception ex) {
+            log.error("[Kafka] Failed to process subscription event", ex);
+            throw new IllegalStateException("Failed to process subscription event", ex);
+        }
+    }
+
+    @KafkaListener(topics = "searchjob.company.events", groupId = "notification-consumer-group")
+    public void handleCompanyEvents(String message) {
+        try {
+            JsonNode root = objectMapper.readTree(message);
+            String eventType = text(root, "event_type", text(root, "eventType"));
+            if (!"company.verification_updated".equalsIgnoreCase(eventType)) return;
+            JsonNode payload = root.has("payload") ? root.get("payload") : root;
+            String userId = text(payload, "user_id", text(payload, "userId"));
+            if (userId.isBlank()) throw new IllegalArgumentException("company verification event is missing user_id");
+            String companyName = text(payload, "company_name", text(payload, "companyName", "Doanh nghiệp"));
+            String status = text(payload, "verification_status", text(payload, "verificationStatus"));
+            String statusText = "VERIFIED".equalsIgnoreCase(status) ? "đã được xác minh" : "chưa được xác minh";
+            String recipientEmail = text(payload, "contact_email", text(payload, "contactEmail"));
+            Map<String, Object> metadata = new HashMap<>();
+            metadata.put("companyId", text(payload, "company_id", text(payload, "companyId")));
+            metadata.put("verificationStatus", status);
+            metadata.put("eventId", text(root, "event_id", text(root, "eventId")));
+            notificationService.create(new CreateNotificationRequest(
+                    userId, recipientEmail, NotificationType.COMPANY_VERIFICATION.getCode(),
+                    recipientEmail.isBlank() ? NotificationChannel.IN_APP.getCode() : NotificationChannel.IN_APP_AND_EMAIL.getCode(),
+                    "Cập nhật xác minh doanh nghiệp",
+                    "Hồ sơ " + companyName + " " + statusText + ".",
+                    "/recruiter/company", metadata));
+        } catch (Exception ex) {
+            log.error("[Kafka] Failed to process company event", ex);
+            throw new IllegalStateException("Failed to process company event", ex);
         }
     }
 
@@ -191,6 +247,9 @@ public class KafkaNotificationConsumer {
             String actionUrl = text(root, "action_url");
 
             if (!recipientId.isBlank() && !body.isBlank()) {
+                Map<String, Object> metadata = new HashMap<>();
+                String eventId = text(root, "event_id", text(root, "eventId"));
+                if (!eventId.isBlank()) metadata.put("eventId", eventId);
                 notificationService.create(new CreateNotificationRequest(
                         recipientId,
                         recipientEmail,
@@ -199,11 +258,12 @@ public class KafkaNotificationConsumer {
                         subject,
                         body,
                         actionUrl,
-                        null
+                        metadata.isEmpty() ? null : metadata
                 ));
             }
         } catch (Exception ex) {
-            log.error("[Kafka] Failed to process notification command: {}", ex.getMessage(), ex);
+            log.error("[Kafka] Failed to process notification command", ex);
+            throw new IllegalStateException("Failed to process notification command", ex);
         }
     }
 
@@ -216,6 +276,16 @@ public class KafkaNotificationConsumer {
             return node.get(fieldName).asText();
         }
         return fallback;
+    }
+
+    private long number(JsonNode node, String fieldName) {
+        JsonNode value = node == null ? null : node.get(fieldName);
+        if (value == null || value.isNull()) return 0;
+        try {
+            return value.isNumber() ? value.decimalValue().longValue() : Long.parseLong(value.asText());
+        } catch (NumberFormatException ex) {
+            return 0;
+        }
     }
 
     private String translateStatus(String status) {

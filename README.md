@@ -67,16 +67,16 @@ Cloudinary stores file contents, not profile-service records. To see the same pr
 
 ## Payment provider sandbox setup
 
-The payment service supports PayOS, MoMo, and ZaloPay. Select the provider per order by sending `paymentMethod` as `PAYOS`, `MOMO`, or `ZALOPAY` to `POST /api/v1/orders`; omitted values default to PayOS. The selected provider is saved on the order and determines which signed webhook is accepted.
+The payment service supports VietQR, MoMo, and ZaloPay. Select the provider per order by sending `paymentMethod` as `VIETQR`, `MOMO`, or `ZALOPAY` to `POST /api/v1/orders`; omitted values default to VietQR. The selected provider is saved on the order and determines which signed webhook is accepted.
 
 Configure sandbox credentials as environment variables for the payment-service process:
 
 | Provider | Required settings |
 |---|---|
 | PayOS | `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`; optionally `PAYOS_BASE_URL` |
-| MoMo | `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY`, `MOMO_IPN_URL`; `MOMO_BASE_URL` defaults to `https://test-payment.momo.vn` |
-| ZaloPay | `ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`; `ZALOPAY_BASE_URL` defaults to `https://sb-openapi.zalopay.vn` |
+| MoMo Sandbox | `MOMO_PARTNER_CODE=MOMO`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY`, `MOMO_IPN_URL`; `MOMO_BASE_URL=https://test-payment.momo.vn` |
+| ZaloPay Sandbox | `ZALOPAY_APP_ID=2553`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`; `ZALOPAY_BASE_URL=https://sb-openapi.zalopay.vn`, `ZALOPAY_APP_USER=talentai`, `ZALOPAY_CALLBACK_URL` |
 
-Use the sandbox credentials issued by each provider ([MoMo integration guide](https://developers.momo.vn/v3/docs/payment/api/collection/), [ZaloPay integration guide](https://docs.zalopay.vn/docs/guides/payment-api/overview/)). MoMo requires the public HTTPS IPN URL `https://<host>/api/v1/webhooks/momo` in `MOMO_IPN_URL`. Configure `https://<host>/api/v1/webhooks/zalopay` as the callback URL in the ZaloPay merchant portal. For local development, expose the service through an HTTPS tunnel and configure that tunnel URL with the provider. PayOS continues to send callbacks to `/api/v1/webhooks/payos`.
+The root `.env.example` contains the public sandbox credentials provided in the integration notes. They are for sandbox use only; replace them with merchant-issued credentials for any other environment. MoMo creates payments through `https://test-payment.momo.vn/v2/gateway/api/create` and requires the public HTTPS IPN URL `https://<host>/api/v1/webhooks/momo` in `MOMO_IPN_URL`. ZaloPay creates orders through `https://sb-openapi.zalopay.vn/v2/create`; set `ZALOPAY_CALLBACK_URL` to the public HTTPS callback endpoint, or configure the app's default callback in the sandbox merchant portal. For local development, expose the service through an HTTPS tunnel and configure that URL with the provider. VietQR does not require provider callbacks.
 
 The payment link returned from order creation is for the selected provider. Redirect/return URLs are user navigation only; confirm payment using the order status after the provider's signed callback is processed. Never use sandbox keys in production or commit provider credentials.
