@@ -3,6 +3,7 @@ package com.searchjob.application.client;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.searchjob.application.exception.ApplicationException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.*;
@@ -18,6 +19,21 @@ public class ProfileCompanyClient {
     @JsonIgnoreProperties(ignoreUnknown = true) public record Profile(UUID userId, String fullName, String email,
             String phone, String headline, List<String> skills, Integer yearsOfExperience) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record ProfileEnvelope(Profile data) {}
+    public interface OwnedDetail { UUID userId(); }
+    @JsonIgnoreProperties(ignoreUnknown = true) public record Education(String id, UUID userId,
+            String school, String degree, String fieldOfStudy, String description,
+            String startDate, String endDate, boolean isStudying) implements OwnedDetail {}
+    @JsonIgnoreProperties(ignoreUnknown = true) public record Experience(String id, UUID userId,
+            String company, String title, String location, String description,
+            String startDate, String endDate, boolean current) implements OwnedDetail {}
+    @JsonIgnoreProperties(ignoreUnknown = true) public record Certificate(String id, UUID userId,
+            String name, String issuer, String credentialId, String credentialUrl,
+            String attachmentUrl, String attachmentFileName, String attachmentContentType,
+            String issuedAt, String expiresAt) implements OwnedDetail {}
+    @JsonIgnoreProperties(ignoreUnknown = true) public record DetailItems<T>(List<T> items) {}
+    @JsonIgnoreProperties(ignoreUnknown = true) public record DetailsEnvelope<T>(DetailItems<T> data) {}
+    public record CandidateDetails(List<Education> educations, List<Experience> experiences,
+            List<Certificate> certificates) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record Company(UUID id) {}
     @JsonIgnoreProperties(ignoreUnknown = true) public record CompanyEnvelope(Company data) {}
     private final RestClient profiles;
@@ -48,6 +64,24 @@ public class ProfileCompanyClient {
                 throw new ApplicationException(400, "PROFILE_INCOMPLETE", "Complete your name and email before applying");
             return body.data();
         } catch (RestClientResponseException e) { throw remote(e, "PROFILE_NOT_FOUND", "Candidate profile not found"); }
+        catch (RestClientException e) { throw ApplicationException.unavailable("Profile Service"); }
+    }
+    public CandidateDetails candidateDetails(UUID user, String bearer) {
+        return new CandidateDetails(
+                details("education", user, bearer, new ParameterizedTypeReference<DetailsEnvelope<Education>>() {}),
+                details("experience", user, bearer, new ParameterizedTypeReference<DetailsEnvelope<Experience>>() {}),
+                details("certificates", user, bearer, new ParameterizedTypeReference<DetailsEnvelope<Certificate>>() {}));
+    }
+    private <T extends OwnedDetail> List<T> details(String section, UUID user, String bearer,
+            ParameterizedTypeReference<DetailsEnvelope<T>> type) {
+        try {
+            var body = profiles.get().uri("/api/v1/candidate/{section}", section)
+                    .header("Authorization", bearer).retrieve().body(type);
+            if (body == null || body.data() == null || body.data().items() == null
+                    || body.data().items().stream().anyMatch(item -> item == null || !user.equals(item.userId())))
+                throw ApplicationException.unavailable("Profile Service");
+            return List.copyOf(body.data().items());
+        } catch (RestClientResponseException e) { throw remote(e, "PROFILE_NOT_FOUND", "Candidate profile details not found"); }
         catch (RestClientException e) { throw ApplicationException.unavailable("Profile Service"); }
     }
     public UUID ownCompany(String bearer) {

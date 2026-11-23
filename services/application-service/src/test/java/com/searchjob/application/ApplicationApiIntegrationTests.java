@@ -3,6 +3,7 @@ package com.searchjob.application;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
 import com.cloudinary.Api;
+import com.searchjob.application.service.ApplicationOutboxPublisher;
 import com.cloudinary.api.ApiResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.io.IOException;
@@ -50,6 +51,8 @@ class ApplicationApiIntegrationTests {
     static volatile int jobFailure = 0, remoteFailure = 0;
     static volatile boolean wrongResumeOwner = false, sourceMetadataMismatch = false, profileIncomplete = false;
     static volatile boolean storageFailure = false;
+    static volatile boolean emptyDetails = false;
+    static volatile int detailsFailure = 0;
     static final AtomicInteger STATUS_CALLS = new AtomicInteger();
     static volatile boolean closeAfterCopy = false;
     static final HttpServer REMOTE;
@@ -72,6 +75,14 @@ class ApplicationApiIntegrationTests {
                 } else if (path.equals("/api/v1/candidate/profile")) {
                     body = "{\"success\":true,\"data\":{\"userId\":\"" + actor + "\",\"fullName\":\"" + (profileIncomplete ? "" : "Candidate")
                             + "\",\"email\":\"candidate@example.com\",\"phone\":\"0900000000\",\"skills\":[\"Java\"],\"yearsOfExperience\":2}}";
+                } else if (List.of("/api/v1/candidate/education", "/api/v1/candidate/experience", "/api/v1/candidate/certificates").contains(path)) {
+                    if (detailsFailure != 0) { send(exchange, detailsFailure, "application/json", "{}".getBytes(StandardCharsets.UTF_8)); return; }
+                    String item = switch (path) {
+                        case "/api/v1/candidate/education" -> "\"school\":\"University\",\"degree\":\"Bachelor\",\"isStudying\":false";
+                        case "/api/v1/candidate/experience" -> "\"company\":\"Previous Company\",\"title\":\"Developer\",\"current\":true";
+                        default -> "\"name\":\"Java Certificate\",\"issuer\":\"Issuer\",\"credentialUrl\":\"https://example.com/credential\"";
+                    };
+                    body = "{\"data\":{\"items\":[" + (emptyDetails ? "" : "{\"id\":\"detail-1\",\"userId\":\"" + actor + "\"," + item + "}") + "]}}";
                 } else if (path.equals("/api/v1/cvs/" + RESUME) && actor.equals(USER.toString())) {
                     body = "{\"success\":true,\"data\":{\"id\":\"" + RESUME + "\",\"userId\":\"" + (wrongResumeOwner ? OTHER_USER : USER)
                             + "\",\"fileUrl\":\"" + SOURCE_URL + "\",\"storageProvider\":\"CLOUDINARY\",\"cloudinaryPublicId\":\"" + SOURCE
@@ -145,6 +156,8 @@ class ApplicationApiIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper mapper;
     @MockitoBean Cloudinary cloudinary;
+    // These tests verify persisted outbox events, independently of a running Kafka broker.
+    @MockitoBean ApplicationOutboxPublisher outboxPublisher;
     @Value("${local.server.port}") int port;
     String candidate,recruiter,otherCandidate,otherRecruiter;
     @BeforeEach void setup() throws Exception {
@@ -152,6 +165,7 @@ class ApplicationApiIntegrationTests {
         jdbc.update("DELETE FROM application.status_history"); jdbc.update("DELETE FROM application.applications"); jdbc.update("DELETE FROM application.outbox");
         accepting=true; jobFailure=0; remoteFailure=0; storageFailure=false; closeAfterCopy=false;
         wrongResumeOwner=false; sourceMetadataMismatch=false; profileIncomplete=false; STATUS_CALLS.set(0);
+        emptyDetails=false; detailsFailure=0;
         OBJECTS.clear(); OBJECTS.put(SOURCE,PDF.clone());
         var uploader = mock(Uploader.class);
         var api = mock(Api.class);
@@ -227,6 +241,42 @@ class ApplicationApiIntegrationTests {
         assertEquals("application.created",event.path("event_type").asText());
         assertEquals("submitted",event.path("payload").path("status").asText());
         assertEquals("1.0",event.path("event_version").asText()); UUID.fromString(event.path("event_id").asText());
+    }
+    @Test void recruiterReadsCapturedDetailsWithoutCallingCurrentProfile() throws Exception {
+        var app = submit();
+        var captured = app.path("applicantSnapshot");
+        assertEquals("University", captured.path("educations").get(0).path("school").asText());
+        assertEquals("Developer", captured.path("experiences").get(0).path("title").asText());
+        assertEquals("Java Certificate", captured.path("certificates").get(0).path("name").asText());
+        emptyDetails=true; detailsFailure=503;
+        var detail = data(request("GET",path(app),null,recruiter),200);
+        assertEquals(captured, detail.path("applicantSnapshot"));
+        error(request("GET",path(app),null,otherRecruiter),404,"APPLICATION_NOT_FOUND");
+    }
+    @Test void candidatesWithoutDetailsCanStillApply() throws Exception {
+        emptyDetails=true;
+        var snapshot = submit().path("applicantSnapshot");
+        for (String section : List.of("educations", "experiences", "certificates")) {
+            assertTrue(snapshot.path(section).isArray());
+            assertEquals(0, snapshot.path(section).size());
+        }
+    }
+    @Test void unavailableDetailsDoNotPersistOrCopyResume() throws Exception {
+        detailsFailure=503;
+        error(request("POST","/api/v1/applications",submitBody(),candidate),503,"DEPENDENCY_UNAVAILABLE");
+        assertEquals(0,count("applications")); assertEquals(0,count("outbox")); assertEquals(0,snapshots());
+    }
+    @Test void legacyDetailsAreEmptyWithoutChangingStoredSnapshot() throws Exception {
+        var app=submit();
+        jdbc.update("UPDATE application.applications SET applicant_snapshot = applicant_snapshot - 'educations' - 'experiences' - 'certificates'");
+        var before=jdbc.queryForMap("SELECT applicant_snapshot::text,version,updated_at FROM application.applications");
+        detailsFailure=503;
+        var snapshot=data(request("GET",path(app),null,recruiter),200).path("applicantSnapshot");
+        for (String section : List.of("educations", "experiences", "certificates")) {
+            assertTrue(snapshot.path(section).isArray());
+            assertEquals(0,snapshot.path(section).size());
+        }
+        assertEquals(before,jdbc.queryForMap("SELECT applicant_snapshot::text,version,updated_at FROM application.applications"));
     }
     @Test void duplicateIsStableEvenIfJobLaterCloses() throws Exception {
         submit(); accepting=false;
