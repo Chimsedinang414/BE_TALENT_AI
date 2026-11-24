@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS matching.match_results (
     cv_id UUID NOT NULL,
     job_id UUID NOT NULL,
     application_id UUID,
-    job_version INTEGER NOT NULL CHECK (job_version > 0),
+    job_version INTEGER NOT NULL CHECK (job_version >= 0),
     cv_hash TEXT NOT NULL CHECK (BTRIM(cv_hash) <> ''),
     model_version TEXT NOT NULL CHECK (BTRIM(model_version) <> ''),
     score NUMERIC(5,2) CHECK (score BETWEEN 0 AND 100),
@@ -48,6 +48,10 @@ CREATE TABLE IF NOT EXISTS matching.match_results (
     CHECK (details IS NULL OR jsonb_typeof(details) = 'object'),
     CHECK (details IS NULL OR score = (details->>'score')::NUMERIC)
 );
+
+-- Older volumes used > 0, while published jobs may have initial version 0.
+ALTER TABLE matching.match_results DROP CONSTRAINT IF EXISTS match_results_job_version_check;
+ALTER TABLE matching.match_results ADD CONSTRAINT match_results_job_version_check CHECK (job_version >= 0);
 
 -- A failed result remains for audit; a new attempt may create a new row.
 CREATE UNIQUE INDEX IF NOT EXISTS ux_match_application_current

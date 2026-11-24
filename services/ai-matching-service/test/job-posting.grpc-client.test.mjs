@@ -10,6 +10,7 @@ import { MatchResult } from "../dist/core/domain/match-result.js";
 test("gets the current job and its version over gRPC", async () => {
     const jobId = "123e4567-e89b-42d3-a456-426614174000";
     const serviceToken = "job-grpc-test-token-at-least-32-characters";
+    let currentVersion = 7;
     const protoPath = resolve("../../shared/proto/job_service.proto");
     const definition = loadPackageDefinition(loadSync(protoPath, { keepCase: true }));
     const jobService = definition.searchjob.job.v1.JobService;
@@ -24,7 +25,7 @@ test("gets the current job and its version over gRPC", async () => {
                 requirements: "Biết React",
                 required_skills: ["React", "TypeScript"],
                 location: "Hồ Chí Minh",
-                version: 7,
+                version: currentVersion,
             });
         },
     });
@@ -47,6 +48,9 @@ test("gets the current job and its version over gRPC", async () => {
         assert.match(job.jobDescription, /Xây dựng giao diện web/);
         assert.match(job.jobDescription, /Biết React/);
         assert.match(job.jobDescription, /React, TypeScript/);
+        currentVersion = 0;
+        const initialJob = await client.getCurrentJob(jobId);
+        assert.equal(initialJob.version, 0);
     } finally {
         client.onModuleDestroy();
         await new Promise((resolveShutdown) => server.tryShutdown(resolveShutdown));

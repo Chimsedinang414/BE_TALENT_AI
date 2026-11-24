@@ -62,16 +62,21 @@ test("preview reuses a score only while CV, job and model inputs match", async (
     assert.equal(scoreCalls, 1);
     assert.deepEqual(await service.get(first.matchId, "Bearer candidate-token"), first);
 
+    jobVersion = 0;
+    const initialVersion = await service.create(cvId, jobId, "Bearer candidate-token");
+    assert.equal(initialVersion.jobVersion, 0);
+    assert.equal(initialVersion.status, "SCORED");
+
     jobVersion = 4;
     const updated = await service.create(cvId, jobId, "Bearer candidate-token");
     assert.notEqual(updated.matchId, first.matchId);
     assert.equal(updated.jobVersion, 4);
-    assert.equal(scoreCalls, 2);
+    assert.equal(scoreCalls, 3);
 
     cvHash = "new-cv-hash";
     const changedCv = await service.create(cvId, jobId, "Bearer candidate-token");
     assert.notEqual(changedCv.matchId, updated.matchId);
-    assert.equal(scoreCalls, 3);
+    assert.equal(scoreCalls, 4);
 
     jobVersion = 5;
     scorer.score = async () => { throw new ScorerUnavailableError(); };

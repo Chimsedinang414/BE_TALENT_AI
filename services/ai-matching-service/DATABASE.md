@@ -15,4 +15,5 @@ docker exec searchjob-postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -
 ```
 
 The script is safe to rerun. It does not delete existing databases or tables.
-The NestJS service has database connection settings in Compose, but the PostgreSQL repository adapter has not been implemented yet.
+The matching database stores candidate preview results and retains the
+`APPLICATION` and ranking tables for future recruiter matching work.

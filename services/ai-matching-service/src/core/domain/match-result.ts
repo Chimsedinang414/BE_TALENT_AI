@@ -180,7 +180,7 @@ export class MatchResult {
     private static validateInputVersion(input: MatchInputVersion): void {
         if (
             !Number.isInteger(input.jobVersion) ||
-            input.jobVersion < 1 ||
+            input.jobVersion < 0 ||
             !input.cvHash?.trim() ||
             !input.modelVersion?.trim()
         ) {

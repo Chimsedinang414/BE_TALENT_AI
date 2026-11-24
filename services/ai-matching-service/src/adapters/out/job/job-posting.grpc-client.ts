@@ -44,6 +44,7 @@ export class JobPostingGrpcClient implements CurrentJobProvider, OnModuleDestroy
         const definition = loadPackageDefinition(loadSync(protoPath, {
             keepCase: true,
             longs: Number,
+            defaults: true,
         }));
         const searchjobPackage = definition.searchjob as Record<string, unknown>;
         const jobPackage = searchjobPackage.job as Record<string, unknown>;

@@ -30,7 +30,7 @@ export class CandidatePreviewService {
         const resumeId = resume.id;
         const originalCvId = resume.cvId ?? resumeId;
         const job = await this.jobs.getCurrentJob(jobId);
-        if (job.version < 1) throw new BadRequestException("Job version is invalid for matching");
+        if (job.version < 0) throw new BadRequestException("Job version is invalid for matching");
         const cv = await this.resumes.download(resume);
         const existing = await this.results.findPreviewByInput(
             resume.userId, jobId, resumeId, job.version, cv.hash, this.modelVersion,
