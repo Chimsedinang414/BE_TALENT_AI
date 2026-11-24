@@ -6,6 +6,7 @@ import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
+import java.io.Serializable;
 import java.util.List;
 
 @Service
@@ -13,7 +14,7 @@ import java.util.List;
 public class CatalogService {
     private final JobCategoryRepository categories;
     private final SkillRepository skills;
-    public record CategoryResponse(Long categoryId, String categoryName, String description) {}
+    public record CategoryResponse(Long categoryId, String categoryName, String description) implements Serializable {}
     public record SkillResponse(Long skillId, String skillName) {}
     public CatalogService(JobCategoryRepository categories, SkillRepository skills) { this.categories = categories; this.skills = skills; }
     @Cacheable(cacheNames = "jobCatalog", key = "'categories'")

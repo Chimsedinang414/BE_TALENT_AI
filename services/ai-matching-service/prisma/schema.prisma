@@ -1,0 +1,73 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["matching"]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model match_results {
+  id                 String               @id @db.Uuid
+  type               String
+  status             String
+  candidate_id       String?              @db.Uuid
+  cv_id              String               @db.Uuid
+  job_id             String               @db.Uuid
+  application_id     String?              @db.Uuid
+  job_version        Int
+  cv_hash            String
+  model_version      String
+  score              Decimal?             @db.Decimal(5, 2)
+  details            Json?
+  error_code         String?
+  attempt_count      Int                  @default(0)
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime             @default(now()) @db.Timestamptz(6)
+  scored_at          DateTime?            @db.Timestamptz(6)
+  ranking_task_items ranking_task_items[]
+
+  @@unique([application_id, job_version, cv_hash, model_version], map: "ux_match_application_current", where: raw("((type = 'APPLICATION'::text) AND (status <> 'FAILED'::text))"))
+  @@unique([candidate_id, cv_id, job_id, job_version, cv_hash, model_version], map: "ux_match_preview_current", where: raw("((type = 'PREVIEW'::text) AND (status <> 'FAILED'::text))"))
+  @@index([application_id, created_at(sort: Desc)], map: "ix_match_application_lookup", where: raw("(type = 'APPLICATION'::text)"))
+  @@index([created_at, id], map: "ix_match_pending", where: raw("(status = 'PENDING'::text)"))
+  @@index([candidate_id, job_id, cv_id, created_at(sort: Desc)], map: "ix_match_preview_lookup", where: raw("(type = 'PREVIEW'::text)"))
+  @@index([job_id, score(sort: Desc), id], map: "ix_match_ranking", where: raw("((type = 'APPLICATION'::text) AND (status = 'SCORED'::text))"))
+  @@schema("matching")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ranking_task_items {
+  task_id         String         @db.Uuid
+  application_id  String         @db.Uuid
+  match_result_id String?        @db.Uuid
+  rank            Int?
+  match_results   match_results? @relation(fields: [match_result_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ranking_tasks   ranking_tasks  @relation(fields: [task_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([task_id, application_id])
+  @@unique([task_id, rank], map: "ux_ranking_item_rank", where: raw("(rank IS NOT NULL)"))
+  @@index([match_result_id], map: "ix_ranking_item_result")
+  @@schema("matching")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ranking_tasks {
+  id                 String               @id @db.Uuid
+  job_id             String               @unique(map: "ux_ranking_task_active_job", where: raw("(status = ANY (ARRAY['PENDING'::text, 'RUNNING'::text]))")) @db.Uuid
+  model_version      String
+  status             String
+  total_items        Int                  @default(0)
+  requested_by       String               @db.Uuid
+  error_code         String?
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  started_at         DateTime?            @db.Timestamptz(6)
+  finished_at        DateTime?            @db.Timestamptz(6)
+  ranking_task_items ranking_task_items[]
+
+  @@index([job_id, created_at(sort: Desc), id], map: "ix_ranking_task_latest")
+  @@schema("matching")
+}

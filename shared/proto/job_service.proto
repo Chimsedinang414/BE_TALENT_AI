@@ -48,4 +48,7 @@ message GetJobSnapshotResponse {
   string experience_level = 7;
   repeated string required_skills = 8;
   string snapshot_at = 9;      // ISO 8601 — when this snapshot was taken
+  string description = 10;
+  string requirements = 11;
+  int64 version = 12;
 }
