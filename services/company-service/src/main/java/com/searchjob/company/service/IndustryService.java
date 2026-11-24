@@ -22,13 +22,15 @@ public class IndustryService {
     private final IndustryRepository industryRepository;
     private final CompanyRepository companyRepository;
     private final AuditLogService auditLogService;
+    private final CompanyEventOutbox eventOutbox;
 
     public IndustryService(IndustryRepository industryRepository,
                            CompanyRepository companyRepository,
-                           AuditLogService auditLogService) {
+                           AuditLogService auditLogService, CompanyEventOutbox eventOutbox) {
         this.industryRepository = industryRepository;
         this.companyRepository = companyRepository;
         this.auditLogService = auditLogService;
+        this.eventOutbox = eventOutbox;
     }
 
     public List<IndustryResponse> listAll() {
@@ -129,6 +131,7 @@ public class IndustryService {
 
         String oldState = "id=" + industry.getId() + ", name=" + industry.getName();
         industryRepository.delete(industry);
+        eventOutbox.recordIndustryDeleted(id);
 
         auditLogService.record(
                 adminId,
