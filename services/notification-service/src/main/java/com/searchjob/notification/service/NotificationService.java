@@ -28,11 +28,24 @@ public class NotificationService {
 
     private final NotificationRepository repository;
     private final EmailService emailService;
+    private final com.searchjob.notification.channel.NotificationChannelDispatcher channelDispatcher;
 
     @Autowired
-    public NotificationService(NotificationRepository repository, EmailService emailService) {
+    public NotificationService(
+            NotificationRepository repository,
+            EmailService emailService,
+            @Autowired(required = false) com.searchjob.notification.channel.NotificationChannelDispatcher channelDispatcher) {
         this.repository = repository;
         this.emailService = emailService;
+        this.channelDispatcher = channelDispatcher != null
+                ? channelDispatcher
+                : new com.searchjob.notification.channel.NotificationChannelDispatcher(
+                        List.of(new com.searchjob.notification.channel.EmailChannelSender(emailService))
+                );
+    }
+
+    public NotificationService(NotificationRepository repository, EmailService emailService) {
+        this(repository, emailService, null);
     }
 
     public NotificationListResponse getNotifications(String recipientId, Boolean unreadOnly, int page, int size) {
@@ -120,14 +133,8 @@ public class NotificationService {
         log.info("[Notification] Created in-app notification: id={}, recipient={}, type={}",
                 saved.id, saved.recipientId, saved.type);
 
-        // Kích hoạt gửi email nếu kênh yêu cầu email
-        String channel = saved.channel;
-        if (NotificationChannel.EMAIL.getCode().equals(channel) || NotificationChannel.IN_APP_AND_EMAIL.getCode().equals(channel)) {
-            if (saved.recipientEmail != null && !saved.recipientEmail.isBlank()) {
-                String htmlContent = buildEmailTemplate(saved.subject, saved.body, saved.actionUrl);
-                emailService.sendEmail(saved.recipientEmail, saved.subject, htmlContent);
-            }
-        }
+        // Kích hoạt phân phối thông báo qua đa kênh theo Strategy Pattern (In-App, Email...)
+        channelDispatcher.dispatch(saved);
 
         return saved;
     }
