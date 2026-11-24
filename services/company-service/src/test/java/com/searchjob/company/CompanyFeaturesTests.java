@@ -34,6 +34,7 @@ class CompanyFeaturesTests {
 
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper objectMapper;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private String token(UUID userId, String... roles) {
         var key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET));
@@ -117,6 +118,9 @@ class CompanyFeaturesTests {
         mvc.perform(delete("/api/v1/admin/industries/" + industryId)
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk());
+        org.junit.jupiter.api.Assertions.assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM company.outbox WHERE event_type='company.industry_deleted' AND aggregate_id=?",
+                Integer.class, industryId.toString()));
     }
 
     @Test

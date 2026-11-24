@@ -248,11 +248,44 @@ paths["/api/v1/job-locations"] = {"get": operation("listJobLocations", "List pro
                  "With parentId returns direct children; unknown parentId returns 400. IDs differ from Company Service locationId. "
                  "The catalog has two levels: province/city to ward/commune. Wards belong directly to provinces."))}
 
+schemas["JobCategoryUpsertRequest"] = obj({
+    "categoryName": text(minLength=1, maxLength=100, description="Trimmed; unique ignoring case."),
+    "description": text(nullable=True, maxLength=1000),
+    "industryId": integer(nullable=True, minimum=1, description="Optional company Industry ID; null/omitted removes the parent on PUT."),
+    "isActive": scalar("boolean", nullable=True, default=True),
+}, ["categoryName"])
+schemas["AdminJobCategory"] = obj({
+    "categoryId": integer(minimum=1), "categoryName": text(), "description": text(nullable=True),
+    "industryId": integer(nullable=True, minimum=1), "industryName": text(nullable=True), "isActive": scalar("boolean"),
+}, ["categoryId", "categoryName", "isActive"])
+schemas["AdminJobCategoryPage"] = page("AdminJobCategory")
+schemas["ErrorResponse"]["properties"]["error"]["properties"]["code"]["enum"].extend([
+    "CATEGORY_NOT_FOUND", "CATEGORY_ALREADY_EXISTS", "CATEGORY_IN_USE", "INDUSTRY_NOT_FOUND"])
+category_id = param("id", integer(minimum=1), True, "path")
+paths["/api/v1/admin/job-categories"] = {
+    "get": operation("listAdminJobCategories", "Search job positions including disabled positions", ref("AdminJobCategoryPage"),
+        authenticated=True, params=[param("q", text(maxLength=100, default="")), param("industryId", integer(minimum=1)),
+        param("isActive", scalar("boolean")), p("Page"), p("Size")], errors=(400, 401, 403, 503), description="Requires ADMIN role."),
+    "post": operation("createAdminJobCategory", "Create a job position with an optional company industry parent", ref("AdminJobCategory"),
+        201, True, request="JobCategoryUpsertRequest", errors=(400, 401, 403, 409, 503), description="Requires ADMIN role."),
+}
+paths["/api/v1/admin/job-categories"]["post"]["responses"]["201"]["headers"] = {
+    "Location": {"description": "Admin detail URI", "schema": text()}}
+paths["/api/v1/admin/job-categories/{id}"] = {
+    "get": operation("getAdminJobCategory", "Get a job position and its current industry name", ref("AdminJobCategory"),
+        authenticated=True, params=[category_id], errors=(400, 401, 403, 404, 503), description="Requires ADMIN role."),
+    "put": operation("updateAdminJobCategory", "Replace a job position; null industryId removes the parent", ref("AdminJobCategory"),
+        authenticated=True, params=[category_id], request="JobCategoryUpsertRequest", errors=auth_errors, description="Requires ADMIN role."),
+    "delete": operation("deleteAdminJobCategory", "Delete a position not referenced by any job", status=204,
+        authenticated=True, params=[category_id], errors=(400, 401, 403, 404, 409), description="Requires ADMIN role."),
+}
+paths["/api/v1/job-categories"]["get"]["description"] = "Only positions enabled for selection, ordered by name and ID."
+
 contract = {
     "openapi": "3.0.3",
     "info": {"title": "Job Posting REST API", "version": "0.3.0", "description": (
         "REST contract for recruiter CRUD, lifecycle, public search, saved jobs and catalogs. Payment/quota is deferred. "
-        "gRPC and Kafka/outbox are not implemented by this REST release. All time values are ISO-8601 UTC. "
+        "Admin job categories support optional company industry parents and industry-deletion events. All time values are ISO-8601 UTC. "
         "An Authorization header, if supplied on public routes, must still contain a valid access token.")},
     "paths": paths,
     "components": {"securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}},
@@ -297,7 +330,7 @@ def yaml_lines(value, depth=0):
 if __name__ == "__main__":
     validate_references(contract)
     operations = [op["operationId"] for path in paths.values() for op in path.values()]
-    assert len(operations) == len(set(operations)) == 19
+    assert len(operations) == len(set(operations)) == 24
     destination = ROOT / "openapi.yaml"
     destination.write_text("\n".join(yaml_lines(contract)) + "\n", encoding="utf-8")
     print(f"Generated {destination.name}: {len(operations)} operations; all local refs resolved")

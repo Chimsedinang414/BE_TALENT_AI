@@ -28,4 +28,10 @@ public class JobCategory {
 
     @Column(columnDefinition = "text")
     private String description;
+
+    // Reference owned by company-service; deliberately not a cross-database foreign key.
+    private Long industryId;
+
+    @Column(nullable = false)
+    private boolean isActive = true;
 }
