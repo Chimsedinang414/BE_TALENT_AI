@@ -9,7 +9,7 @@ export class AiServerScorer implements MatchScorer {
     private readonly token: string;
 
     constructor() {
-        this.endpoint = process.env.AI_SERVER_URL ?? "http://localhost:8000/api/v1/match";
+        this.endpoint = process.env.AI_SERVER_URL ?? "https://desktop-agintgj.taile09949.ts.net/api/v1/match";
         this.token = process.env.AI_SERVER_TOKEN ?? "";
         if (!this.token) throw new Error("AI_SERVER_TOKEN is required");
         if (!["http:", "https:"].includes(new URL(this.endpoint).protocol)) {

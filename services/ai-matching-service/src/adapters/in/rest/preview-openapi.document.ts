@@ -8,7 +8,7 @@ const previewResult = {
         cvId: uuid,
         resumeVersionId: uuid,
         jobId: uuid,
-        jobVersion: { type: "integer", minimum: 1 },
+        jobVersion: { type: "integer", minimum: 0 },
         status: { type: "string", enum: ["SCORED", "FAILED"] },
         score: { type: "number", minimum: 0, maximum: 100 },
         semantic_score: { type: "number", minimum: 0, maximum: 100 },
