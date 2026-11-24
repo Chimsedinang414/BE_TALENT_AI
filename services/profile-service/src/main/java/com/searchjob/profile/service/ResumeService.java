@@ -231,8 +231,10 @@ public class ResumeService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PDF and DOCX files are supported");
         }
         try {
-            byte[] signature = file.getInputStream().readNBytes(4);
-            boolean pdf = name.endsWith(".pdf") && signature.length == 4 && signature[0] == '%' && signature[1] == 'P' && signature[2] == 'D' && signature[3] == 'F';
+            byte[] signature = file.getInputStream().readNBytes(1024);
+            int offset = 0;
+            while (offset < signature.length && (signature[offset] == ' ' || signature[offset] == '\t' || signature[offset] == '\n' || signature[offset] == '\r' || signature[offset] == '\f')) offset++;
+            boolean pdf = name.endsWith(".pdf") && offset + 4 <= signature.length && signature[offset] == '%' && signature[offset + 1] == 'P' && signature[offset + 2] == 'D' && signature[offset + 3] == 'F';
             boolean docx = name.endsWith(".docx") && signature.length >= 2 && signature[0] == 'P' && signature[1] == 'K';
             if (!pdf && !docx) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File content does not match PDF or DOCX format");
