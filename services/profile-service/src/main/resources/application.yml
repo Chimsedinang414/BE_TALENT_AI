@@ -13,7 +13,7 @@ spring:
       max-request-size: 6MB
   data:
     mongodb:
-      uri: ${PROFILE_MONGO_URI:${PROFILE_MONGO_URL:${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017/searchjob_profiles}}}
+      uri: ${PROFILE_MONGO_URI:${PROFILE_MONGO_URL:${SPRING_DATA_MONGODB_URI:mongodb://${PROFILE_DB_USER:svc_profile}:${PROFILE_DB_PASSWORD:}@${PROFILE_DB_HOST:localhost}:${PROFILE_DB_PORT:27017}/${PROFILE_DB_NAME:searchjob_profiles}?authSource=${PROFILE_DB_NAME:searchjob_profiles}}}}
 
 management:
   endpoints:

@@ -92,8 +92,20 @@ docs/
 # Deployment documentation & credentials
 docs/deployment/
 
+# Local demo company import state and database backups
+infrastructure/scripts/.demo-companies-*
 # Local demo datasets and generated company assets
 /shared/img/
 /infrastructure/scripts/demo-data/
 /infrastructure/scripts/seed-demo-jobs.sql
+
+# Local database exports and backups
+/exports/
+
+# Generated files from Prisma init in AI Matching Service
+/services/ai-matching-service/src/generated/prisma/
+/services/ai-matching-service/.agents/
+/services/ai-matching-service/.claude/
+/services/ai-matching-service/.windsurf/
+/services/ai-matching-service/skills-lock.json
 

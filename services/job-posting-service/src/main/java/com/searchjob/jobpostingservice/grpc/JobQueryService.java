@@ -45,6 +45,8 @@ public class JobQueryService {
         if (company.name() == null || company.name().isBlank())
             throw Status.UNAVAILABLE.withDescription("Company name is unavailable").asRuntimeException();
         return GetJobSnapshotResponse.newBuilder().setJobId(id.toString()).setTitle(text(job.getTitle()))
+                .setDescription(text(job.getDescription())).setRequirements(text(job.getRequirements()))
+                .setVersion(job.getVersion())
                 .setCompanyId(job.getCompanyId().toString()).setCompanyName(company.name())
                 .setLocation(text(job.getLocation())).setEmploymentType(enumText(job.getJobType()))
                 .setExperienceLevel(enumText(job.getExperienceLevel()))
