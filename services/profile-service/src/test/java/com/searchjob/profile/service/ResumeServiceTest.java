@@ -56,6 +56,22 @@ class ResumeServiceTest {
     }
 
     @Test
+    @DisplayName("Should accept PDF with a leading newline")
+    void should_accept_pdf_with_leading_newline() {
+        byte[] pdf = "\n%PDF-1.7 sample".getBytes();
+        MockMultipartFile file = new MockMultipartFile("file", "resume.pdf", "application/pdf", pdf);
+        cloudinaryService.stubResult = new CloudinaryUploadResult(
+                "resumes/user-1/resume", "http://example.com/resume.pdf",
+                "https://example.com/resume.pdf", "pdf", "raw", pdf.length,
+                null, null, Instant.now());
+
+        Resume result = service.upload("user-1", file, null);
+
+        assertThat(result.fileName).isEqualTo("resume.pdf");
+        assertThat(cloudinaryService.uploadCount.get()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("Should reject files larger than 5 MB")
     void should_reject_files_larger_than_5mb() {
         byte[] bytes = new byte[5 * 1024 * 1024 + 1];
