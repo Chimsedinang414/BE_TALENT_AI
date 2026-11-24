@@ -39,6 +39,9 @@ services:
       - GATEWAY_RATE_LIMIT_MAX=${GATEWAY_RATE_LIMIT_MAX:-100}
       - CORRELATION_ID_HEADER=${CORRELATION_ID_HEADER:-X-Correlation-ID}
       - LOG_LEVEL=${LOG_LEVEL:-info}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
     deploy:
       resources:
         limits:
@@ -358,6 +361,9 @@ services:
       - VECTOR_DB_TYPE=${VECTOR_DB_TYPE:-milvus}
       - KAFKA_BROKERS=kafka:9092
       - LOG_LEVEL=${LOG_LEVEL:-info}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
     deploy:
       resources:
         limits:

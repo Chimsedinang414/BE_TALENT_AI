@@ -33,6 +33,12 @@ spring:
     schemas: ${AUTH_DB_SCHEMA:auth}
     baseline-on-migrate: true
     baseline-version: 0
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
   mail:
     host: ${MAIL_HOST:smtp.gmail.com}
     port: ${MAIL_PORT:587}
