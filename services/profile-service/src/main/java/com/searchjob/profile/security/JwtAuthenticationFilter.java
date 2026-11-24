@@ -50,9 +50,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Claims claims = Jwts.parser().verifyWith(key).build()
                         .parseSignedClaims(header.substring(7)).getPayload();
                 Object rolesClaim = claims.get("roles");
-                List<SimpleGrantedAuthority> authorities = rolesClaim instanceof Collection<?> roles
-                        ? roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList()
-                        : List.of();
+                var authorities = new java.util.ArrayList<SimpleGrantedAuthority>();
+                if (rolesClaim instanceof Collection<?> roles) {
+                    roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role))
+                            .forEach(authorities::add);
+                }
+                // Parse permissions claim into authorities for hasAuthority() checks
+                if (claims.get("permissions") instanceof Collection<?> permissions) {
+                    permissions.stream().filter(p -> p instanceof String)
+                            .map(Object::toString).map(SimpleGrantedAuthority::new)
+                            .forEach(authorities::add);
+                }
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         new ProfilePrincipal(claims.getSubject(), claims), null, authorities);
                 SecurityContextHolder.getContext().setAuthentication(authentication);
