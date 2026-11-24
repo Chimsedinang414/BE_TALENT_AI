@@ -11,6 +11,7 @@ import org.springframework.web.client.RestClientResponseException;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.UUID;
+import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @Component
@@ -22,6 +23,47 @@ public class CompanyClient {
     }
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record CompanyEnvelope(Company data) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Industry(Long id, String name) {}
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record IndustryEnvelope(Industry data) {}
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record IndustriesEnvelope(List<Industry> data) {}
+
+    public Industry getIndustry(Long id) {
+        try {
+            var response = client.get().uri("/api/v1/industries/{id}", id)
+                    .retrieve().body(IndustryEnvelope.class);
+            if (response == null || response.data() == null || !id.equals(response.data().id())
+                    || response.data().name() == null) {
+                throw unavailableIndustry();
+            }
+            return response.data();
+        } catch (RestClientResponseException exception) {
+            if (exception.getStatusCode().value() == 404) {
+                throw new JobException(HttpStatus.BAD_REQUEST, "INDUSTRY_NOT_FOUND", "Industry does not exist", "industryId");
+            }
+            throw unavailableIndustry();
+        } catch (RestClientException exception) {
+            throw unavailableIndustry();
+        }
+    }
+
+    public List<Industry> getIndustries() {
+        try {
+            var response = client.get().uri("/api/v1/industries").retrieve().body(IndustriesEnvelope.class);
+            if (response == null || response.data() == null || response.data().stream()
+                    .anyMatch(i -> i == null || i.id() == null || i.name() == null)) throw unavailableIndustry();
+            return response.data();
+        } catch (RestClientException exception) {
+            throw unavailableIndustry();
+        }
+    }
+
+    private static JobException unavailableIndustry() {
+        return new JobException(HttpStatus.SERVICE_UNAVAILABLE, "COMPANY_UNAVAILABLE", "Company Service unavailable");
+    }
 
     public CompanyClient(@Value("${clients.company.base-url}") String baseUrl,
                          @Value("${clients.company.connect-timeout}") Duration connectTimeout,

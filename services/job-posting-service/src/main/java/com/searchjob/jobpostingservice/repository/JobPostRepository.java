@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface JobPostRepository extends JpaRepository<JobPost, UUID>, JpaSpecificationExecutor<JobPost> {
+    boolean existsByCategory_CategoryId(Long categoryId);
     @EntityGraph(attributePaths = {"category", "skills", "skills.skill"})
     Optional<JobPost> findByJobPostIdAndCompanyId(UUID jobPostId, UUID companyId);
 
