@@ -132,7 +132,14 @@ public class JobPostService {
         return PageRequest.of(filter.getPage(), filter.getSize(), Sort.by(Sort.Direction.fromString(parts[1]), parts[0]).and(Sort.by("jobPostId")));
     }
     private void apply(JobPost job, JobPostCreationRequest request) {
-        job.setCategory(request.getCategoryId() == null ? null : categories.findById(request.getCategoryId()).orElseThrow(() -> invalid("categoryId", "Category does not exist")));
+        var selectedCategory = request.getCategoryId() == null ? null : categories.findById(request.getCategoryId())
+                .orElseThrow(() -> invalid("categoryId", "Category does not exist"));
+        boolean keepingCategory = job.getCategory() != null
+                && job.getCategory().getCategoryId().equals(request.getCategoryId());
+        if (selectedCategory != null && !selectedCategory.isActive() && !keepingCategory) {
+            throw invalid("categoryId", "Category is disabled and cannot be selected");
+        }
+        job.setCategory(selectedCategory);
         var ids = request.getSkillIds();
         var selected = skills.findAllById(ids);
         if (selected.size() != ids.size()) throw invalid("skillIds", "Skill IDs are missing or duplicated");

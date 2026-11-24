@@ -34,6 +34,7 @@ class JobRestApiIntegrationTests {
     static final UUID USER_B = UUID.fromString("a2000000-0000-0000-0000-000000000002");
     static final MutableClock TEST_CLOCK = new MutableClock();
     static final Map<UUID, String> verification = new ConcurrentHashMap<>();
+    static final Map<Long, String> industries = new ConcurrentHashMap<>();
     static volatile int companyHttpStatus = 200;
     static final AtomicInteger publicCompanyCalls = new AtomicInteger();
     static final HttpServer companyServer;
@@ -42,6 +43,25 @@ class JobRestApiIntegrationTests {
         try {
             companyServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             companyServer.createContext("/api/v1/", exchange -> {
+                String industryPath = exchange.getRequestURI().getPath();
+                if (industryPath.startsWith("/api/v1/industries")) {
+                    String body;
+                    int status = companyHttpStatus;
+                    if (industryPath.equals("/api/v1/industries")) {
+                        body = "{\"data\":[" + industries.entrySet().stream()
+                                .map(i -> "{\"id\":" + i.getKey() + ",\"name\":\"" + i.getValue() + "\"}")
+                                .collect(java.util.stream.Collectors.joining(",")) + "]}";
+                    } else {
+                        long id = Long.parseLong(industryPath.substring(industryPath.lastIndexOf('/') + 1));
+                        if (!industries.containsKey(id)) status = 404;
+                        body = "{\"data\":{\"id\":" + id + ",\"name\":\"" + industries.get(id) + "\"}}";
+                    }
+                    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(status, bytes.length);
+                    try (var output = exchange.getResponseBody()) { output.write(bytes); }
+                    return;
+                }
                 UUID company;
                 if (exchange.getRequestURI().getPath().equals("/api/v1/recruiter/company")) {
                     var claims = Jwts.parser().verifyWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8))).build()
@@ -85,13 +105,14 @@ class JobRestApiIntegrationTests {
     @Autowired ObjectMapper mapper;
     @Autowired CompanyClient companyClient;
     @Autowired CompanyVisibilityService visibility;
+    @Autowired com.searchjob.jobpostingservice.service.IndustryEventConsumer industryEvents;
     Long category;
     List<Long> skillIds;
     String recruiterA, recruiterB, candidateA, candidateB;
 
     @BeforeEach void setup() {
         TEST_CLOCK.now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-        verification.clear(); companyHttpStatus = 200; publicCompanyCalls.set(0);
+        verification.clear(); industries.clear(); companyHttpStatus = 200; publicCompanyCalls.set(0);
         jdbc.update("DELETE FROM jobs.job_posts WHERE company_id IN (?,?)", COMPANY_A, COMPANY_B);
         jdbc.update("DELETE FROM jobs.company_visibility WHERE company_id IN (?,?)", COMPANY_A, COMPANY_B);
         category = jdbc.queryForObject("SELECT min(category_id) FROM jobs.job_categories", Long.class);
@@ -137,6 +158,123 @@ class JobRestApiIntegrationTests {
 
     String structuredBody(String title, String addresses) {
         return fullBody(title, false).replace("\"location\":\"Da Nang\"", "\"locations\":" + addresses);
+    }
+
+    @Test void adminManagesPositionsWithOptionalIndustryAndSelectionState() throws Exception {
+        String admin = token(USER_A, "ADMIN", List.of());
+        String base = "/api/v1/admin/job-categories";
+        String name = "Position-" + UUID.randomUUID();
+        var created = data(request("POST", base, "{\"categoryName\":\"  " + name + "  \"}", admin), 201);
+        long id = created.path("categoryId").asLong();
+        String path = base + "/" + id;
+        assertEquals(name, created.path("categoryName").asText());
+        assertTrue(created.path("isActive").asBoolean());
+        assertTrue(created.path("industryId").isNull());
+        long industry = ThreadLocalRandom.current().nextLong(1000000, Long.MAX_VALUE);
+        industries.put(industry, "Information Technology");
+        var linked = data(request("PUT", path, mapper.writeValueAsString(Map.of(
+                "categoryName", name, "industryId", industry, "isActive", false)), admin), 200);
+        assertEquals(industry, linked.path("industryId").asLong());
+        assertEquals("Information Technology", linked.path("industryName").asText());
+        assertFalse(linked.path("isActive").asBoolean());
+        assertEquals(1, data(request("GET", base + "?industryId=" + industry + "&isActive=false&q=" + name,
+                null, admin), 200).path("totalElements").asLong());
+        assertEquals("Information Technology", data(request("GET", path, null, admin), 200).path("industryName").asText());
+        var catalog = data(request("GET", "/api/v1/job-categories", null, null), 200);
+        assertFalse(java.util.stream.StreamSupport.stream(catalog.spliterator(), false)
+                .anyMatch(c -> c.path("categoryId").asLong() == id));
+        var noParent = data(request("PUT", path,
+                "{\"categoryName\":\"" + name + "\",\"industryId\":null,\"isActive\":true}", admin), 200);
+        assertTrue(noParent.path("industryId").isNull());
+        assertTrue(noParent.path("industryName").isNull());
+        assertEquals(204, request("DELETE", path, null, admin).statusCode());
+        assertEquals(404, request("GET", path, null, admin).statusCode());
+        assertEquals(404, request("PUT", path, "{\"categoryName\":\"Missing\"}", admin).statusCode());
+        assertEquals(404, request("DELETE", path, null, admin).statusCode());
+    }
+
+    @Test void positionCrudEnforcesAdminValidationDuplicatesAndUsedCategory() throws Exception {
+        String admin = token(USER_A, "ADMIN", List.of());
+        String base = "/api/v1/admin/job-categories";
+        String path = base + "/" + category;
+        for (String method : List.of("GET", "POST", "PUT", "DELETE")) {
+            String target = method.equals("POST") ? base : path;
+            String body = method.equals("POST") || method.equals("PUT") ? "{\"categoryName\":\"Valid\"}" : null;
+            assertEquals(401, request(method, target, body, null).statusCode());
+            assertEquals(403, request(method, target, body, recruiterA).statusCode());
+            assertEquals(403, request(method, target, body, candidateA).statusCode());
+        }
+        assertEquals(403, request("GET", base, null, recruiterA).statusCode());
+        for (String body : List.of("{}", "{\"categoryName\":\"  \"}",
+                "{\"categoryName\":\"" + "x".repeat(101) + "\"}",
+                "{\"categoryName\":\"Valid\",\"industryId\":0}",
+                "{\"categoryName\":\"Valid\",\"industryId\":999999}")) {
+            assertEquals(400, request("POST", base, body, admin).statusCode(), body);
+            assertEquals(400, request("PUT", path, body, admin).statusCode(), body);
+        }
+        for (String query : List.of("size=0", "size=101", "page=-1", "industryId=-1", "isActive=invalid")) {
+            assertEquals(400, request("GET", base + "?" + query, null, admin).statusCode());
+        }
+        for (String invalidId : List.of("0", "-1", "abc")) {
+            assertEquals(400, request("GET", base + "/" + invalidId, null, admin).statusCode());
+        }
+        String name = "Position-" + UUID.randomUUID();
+        var created = data(request("POST", base, "{\"categoryName\":\"" + name + "\"}", admin), 201);
+        String createdPath = base + "/" + created.path("categoryId").asLong();
+        assertEquals(409, request("POST", base, "{\"categoryName\":\" " + name.toUpperCase(Locale.ROOT) + " \"}", admin).statusCode());
+        String seedName = jdbc.queryForObject("SELECT category_name FROM jobs.job_categories WHERE category_id=?", String.class, category);
+        assertEquals(409, request("PUT", createdPath, mapper.writeValueAsString(Map.of("categoryName", seedName)), admin).statusCode());
+        create(fullBody("Keep referenced category", false));
+        var blocked = request("DELETE", path, null, admin);
+        assertEquals(409, blocked.statusCode());
+        assertEquals("CATEGORY_IN_USE", mapper.readTree(blocked.body()).path("error").path("code").asText());
+        assertEquals(204, request("DELETE", createdPath, null, admin).statusCode());
+    }
+
+    @Test void disabledPositionCanBeRetainedButCannotBeNewlySelected() throws Exception {
+        String admin = token(USER_A, "ADMIN", List.of());
+        String base = "/api/v1/admin/job-categories";
+        String name = "Disabled-" + UUID.randomUUID();
+        long id = data(request("POST", base, "{\"categoryName\":\"" + name + "\"}", admin), 201).path("categoryId").asLong();
+        String body = fullBody("Old selection", false).replace("\"categoryId\":" + category, "\"categoryId\":" + id);
+        var job = command(create(body), "publish");
+        data(request("PUT", base + "/" + id, "{\"categoryName\":\"" + name + "\",\"isActive\":false}", admin), 200);
+        assertEquals(400, request("POST", "/api/v1/recruiter/jobs", body, recruiterA).statusCode());
+        var updateBody = (tools.jackson.databind.node.ObjectNode) mapper.readTree(body);
+        updateBody.put("version", job.path("version").asLong());
+        String update = mapper.writeValueAsString(updateBody);
+        data(request("PUT", "/api/v1/recruiter/jobs/" + job.path("jobPostId").asText(), update, recruiterA), 200);
+        data(request("GET", publicPath(job), null, null), 200);
+    }
+
+    @Test void industryDeletionDetachesPositionsAndPreventsStaleReassignment() throws Exception {
+        String admin = token(USER_A, "ADMIN", List.of());
+        String base = "/api/v1/admin/job-categories";
+        long industry = ThreadLocalRandom.current().nextLong(1000000, Long.MAX_VALUE);
+        industries.put(industry, "Technology");
+        String body = mapper.writeValueAsString(Map.of("categoryName", "Linked-" + UUID.randomUUID(), "industryId", industry));
+        long id = data(request("POST", base, body, admin), 201).path("categoryId").asLong();
+        industries.remove(industry);
+        var pending = data(request("GET", base + "/" + id, null, admin), 200);
+        assertTrue(pending.path("industryName").isNull());
+        String event = "{\"event_type\":\"company.industry_deleted\",\"payload\":{\"industry_id\":" + industry + "}}";
+        industryEvents.consume(event);
+        industryEvents.consume(event); // Kafka redelivery is harmless.
+        assertTrue(data(request("GET", base + "/" + id, null, admin), 200).path("industryId").isNull());
+        industries.put(industry, "Stale company response");
+        assertEquals(400, request("PUT", base + "/" + id, body, admin).statusCode());
+        assertEquals(204, request("DELETE", base + "/" + id, null, admin).statusCode());
+    }
+
+    @Test void industryLookupFailureDoesNotPreventCreatingUnparentedPositions() throws Exception {
+        String admin = token(USER_A, "ADMIN", List.of());
+        companyHttpStatus = 503;
+        String base = "/api/v1/admin/job-categories";
+        String name = "NoParent-" + UUID.randomUUID();
+        var result = data(request("POST", base, "{\"categoryName\":\"" + name + "\"}", admin), 201);
+        industries.put(999999L, "Unavailable");
+        assertEquals(503, request("POST", base, "{\"categoryName\":\"Another\",\"industryId\":999999}", admin).statusCode());
+        assertEquals(204, request("DELETE", base + "/" + result.path("categoryId").asLong(), null, admin).statusCode());
     }
 
     @Test void adminCanManageSkillsAndPublicCanReadThem() throws Exception {

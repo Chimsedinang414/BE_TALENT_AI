@@ -37,3 +37,32 @@ GET never refreshes company state or writes counters. /health has no dependency;
 ## Scope
 
 The REST contract now documents 19 operations: recruiter CRUD/lifecycle, public jobs/search, saved jobs, category/skill/location catalogs and health/readiness. A successful create returns HTTP 201 with `{code,message,data}` and a Location header whose recruiter GET route is implemented. Payment/quota is deferred by user request; gRPC, events and real FE/cross-service integration are not completed by this REST release.
+
+
+## V9: admin job categories and optional company industry
+
+V9 adds nullable industry_id, is_active default true, a normalized unique category-name index,
+and jobs.deleted_industries for durable deletion tombstones. All existing positions stay enabled and unparented.
+Resolve any existing names duplicated under lower(btrim(category_name)) before applying V9; migration fails rather
+than merging referenced data. Grant runtime DML on deleted_industries as well as job_categories.
+
+Both services use KAFKA_BROKERS (default localhost:9092) and COMPANY_KAFKA_TOPIC
+(default searchjob.company.events). Job Service uses JOBS_INDUSTRY_CONSUMER_GROUP
+(default job-posting-industry-events), auto-offset-reset earliest, record acknowledgments and unlimited retries.
+Keep the consumer group stable. Deletion and assignment serialize using PostgreSQL transaction advisory locks;
+failed transactions roll back both tombstones and detach updates. Cache eviction happens after commit.
+JOBS_INDUSTRY_EVENTS_ENABLED defaults true; set false only in tests or when explicitly disabling synchronization.
+Kafka and company-outbox messages must be retained until all consumers have processed them; rebuilding the jobs
+DB requires replaying deletion events or reconciling parents with company before reopening writes.
+
+Deploy V9 and the consumer before enabling the company industry-deletion publisher. Industry deletion detaches
+positions eventually, while an unavailable company lookup returns 503 for operations needing parent data.
+The Kafka consumer and publisher use Spring Boot's Kafka starter so template and listener auto-configuration
+are available on Spring Boot 4.
+
+Verification (24/11/2026): job-posting full suite: 57 tests, 0 failures/errors, 1 skipped
+(optional compiled Application Service client); company industry CRUD/outbox targeted suite: 3 passed.
+Job tests used isolated PostgreSQL 17, JDK 21, SPRING_CACHE_TYPE=none, JOBS_SCHEDULING_ENABLED=false
+and JOBS_INDUSTRY_EVENTS_ENABLED=false. The disposable PostgreSQL server was stopped afterward.
+HTTP company stubs and direct consumer calls verify behavior; a live Kafka broker round trip was not tested.
+An unrelated existing company tax-lookup test expects data.active while the current DTO exposes isActive.

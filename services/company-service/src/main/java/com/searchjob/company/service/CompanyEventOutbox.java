@@ -62,4 +62,20 @@ public class CompanyEventOutbox {
             throw new IllegalStateException("Could not save company verification event", e);
         }
     }
+
+    public void recordIndustryDeleted(Long industryId) {
+        try {
+            String event = objectMapper.writeValueAsString(Map.of(
+                    "event_id", UUID.randomUUID().toString(),
+                    "event_type", "company.industry_deleted",
+                    "event_version", "1.0",
+                    "timestamp", Instant.now().toString(),
+                    "source_service", "company-service",
+                    "payload", Map.of("industry_id", industryId)));
+            jdbc.update("INSERT INTO company.outbox(aggregate_id, event_type, payload) VALUES (?, ?, CAST(? AS jsonb))",
+                    industryId.toString(), "company.industry_deleted", event);
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not save industry deletion event", e);
+        }
+    }
 }

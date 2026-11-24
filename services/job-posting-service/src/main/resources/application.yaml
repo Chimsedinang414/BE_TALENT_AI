@@ -3,6 +3,17 @@ spring:
     import: optional:file:../../.env[.properties]
   application:
     name: job-posting-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    consumer:
+      group-id: ${JOBS_INDUSTRY_CONSUMER_GROUP:job-posting-industry-events}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+      auto-startup: ${JOBS_INDUSTRY_EVENTS_ENABLED:true}
   task:
     scheduling:
       pool:
@@ -69,6 +80,7 @@ springdoc:
     try-it-out-enabled: true
 
 jobs:
+  company-events-topic: ${COMPANY_KAFKA_TOPIC:searchjob.company.events}
   grpc:
     enabled: ${JOBS_GRPC_ENABLED:true}
     host: ${JOBS_GRPC_HOST:127.0.0.1}
