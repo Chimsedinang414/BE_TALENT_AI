@@ -19,7 +19,7 @@ public class CatalogService {
     public CatalogService(JobCategoryRepository categories, SkillRepository skills) { this.categories = categories; this.skills = skills; }
     @Cacheable(cacheNames = "jobCatalog", key = "'categories'")
     public List<CategoryResponse> categories() {
-        return categories.findAll(Sort.by("categoryName", "categoryId")).stream()
+        return categories.findByIsActiveTrue(Sort.by("categoryName", "categoryId")).stream()
                 .map(c -> new CategoryResponse(c.getCategoryId(), c.getCategoryName(), c.getDescription())).toList();
     }
     public PageResponse<SkillResponse> skills(String keyword, int page, int size) {
