@@ -147,3 +147,29 @@ Danh sách admin nhận page bắt đầu từ 0, size từ 1 đến 100; mặc 
 | 500 | INTERNAL_ERROR | Lỗi ngoài dự kiến |
 
 Lỗi ngoài validation có fieldErrors rỗng. /ready trả 503 và status DOWN khi database không truy cập được. GET không tạo hoặc cập nhật dữ liệu.
+
+
+## Ng?nh ngh? cha c?a v? tr? vi?c l?m (24/11/2026)
+
+D?ng l?i GET/POST `/api/v1/admin/industries` v? GET/PUT/DELETE `/api/v1/admin/industries/{id}`;
+ch? ADMIN ???c qu?n l?. GET `/api/v1/industries` cung c?p dropdown to?n b? ng?nh ngh?,
+kh?ng ch? nh?ng ng?nh ngh? ?ang c? c?ng ty. V? tr? vi?c l?m ???c qu?n l? t?i job-posting-service,
+tham chi?u t?y ch?n qua industryId.
+
+DELETE v?n tr? 409 INDUSTRY_IN_USE n?u c? c?ng ty li?n k?t. Khi x?a th?nh c?ng, ghi s? ki?n
+`company.industry_deleted` v?o company.outbox trong c?ng transaction. L?i ghi outbox l?m rollback thao t?c x?a.
+Publisher hi?n c? g?i s? ki?n l?n `${COMPANY_KAFKA_TOPIC:searchjob.company.events}`:
+
+```json
+{
+  "event_id": "<uuid>",
+  "event_type": "company.industry_deleted",
+  "event_version": "1.0",
+  "timestamp": "<ISO-8601 UTC>",
+  "source_service": "company-service",
+  "payload": { "industry_id": 42 }
+}
+```
+
+Job-posting x? l? b?t ??ng b?, gi? c?c v? tr? v? b? li?n k?t cha. Kh?ng c? transaction chung gi?a hai service;
+Kafka l?i th? outbox gi? s? ki?n ?? g?i l?i. Tri?n khai consumer job-posting tr??c khi b?t thao t?c x?a cha.
