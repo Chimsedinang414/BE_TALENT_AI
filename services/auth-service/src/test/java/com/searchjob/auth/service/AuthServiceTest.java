@@ -3,6 +3,7 @@ package com.searchjob.auth.service;
 import com.searchjob.auth.dto.request.LoginRequest;
 import com.searchjob.auth.dto.request.RegisterRequest;
 import com.searchjob.auth.dto.response.AuthResponse;
+import com.searchjob.auth.entity.RefreshToken;
 import com.searchjob.auth.entity.Role;
 import com.searchjob.auth.entity.RoleName;
 import com.searchjob.auth.entity.User;
@@ -51,6 +52,9 @@ class AuthServiceTest {
     @Mock
     private RbacService rbacService;
 
+    @Mock
+    private TokenBlacklistService tokenBlacklistService;
+
     private AuthService authService;
 
     private User sampleUser;
@@ -64,7 +68,8 @@ class AuthServiceTest {
             refreshTokenRepository,
             passwordEncoder,
             jwtTokenProvider,
-            rbacService
+            rbacService,
+            tokenBlacklistService
         );
 
         sampleRole = Role.builder()
@@ -204,5 +209,33 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.login(request))
             .isInstanceOf(AccountDisabledException.class)
             .hasMessageContaining("disabled");
+    }
+
+    @Test
+    @DisplayName("Should blacklist access token and revoke refresh token on logout")
+    void should_blacklist_access_token_on_logout() {
+        // Arrange
+        String rawAccessToken = "mock_access_token";
+        String rawRefreshToken = "mock_refresh_token";
+        String tokenHash = JwtTokenProvider.hashToken(rawRefreshToken);
+
+        RefreshToken storedToken = RefreshToken.builder()
+            .id(UUID.randomUUID())
+            .user(sampleUser)
+            .tokenHash(tokenHash)
+            .expiresAt(Instant.now().plusSeconds(3600))
+            .build();
+
+        when(jwtTokenProvider.getJtiFromToken(rawAccessToken)).thenReturn("mock-jti-123");
+        when(jwtTokenProvider.getAccessTokenExpirationSeconds()).thenReturn(900L);
+        when(refreshTokenRepository.findByTokenHash(tokenHash)).thenReturn(Optional.of(storedToken));
+
+        // Act
+        authService.logout(rawRefreshToken, rawAccessToken);
+
+        // Assert
+        verify(tokenBlacklistService).blacklistToken("mock-jti-123", 900L);
+        verify(refreshTokenRepository).save(storedToken);
+        assertThat(storedToken.isRevoked()).isTrue();
     }
 }

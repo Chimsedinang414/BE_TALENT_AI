@@ -36,6 +36,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final RbacService rbacService;
+    private final TokenBlacklistService tokenBlacklistService;
 
     public AuthService(
         UserRepository userRepository,
@@ -43,7 +44,8 @@ public class AuthService {
         RefreshTokenRepository refreshTokenRepository,
         PasswordEncoder passwordEncoder,
         JwtTokenProvider jwtTokenProvider,
-        RbacService rbacService
+        RbacService rbacService,
+        TokenBlacklistService tokenBlacklistService
     ) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -51,6 +53,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.rbacService = rbacService;
+        this.tokenBlacklistService = tokenBlacklistService;
     }
 
     @Transactional
@@ -151,7 +154,20 @@ public class AuthService {
     }
 
     @Transactional
-    public void logout(String rawRefreshToken) {
+    public void logout(String rawRefreshToken, String rawAccessToken) {
+        // Blacklist the current access token in Redis so the Gateway rejects it immediately
+        if (rawAccessToken != null && !rawAccessToken.isBlank()) {
+            try {
+                String jti = jwtTokenProvider.getJtiFromToken(rawAccessToken);
+                long ttlSeconds = jwtTokenProvider.getAccessTokenExpirationSeconds();
+                tokenBlacklistService.blacklistToken(jti, ttlSeconds);
+            } catch (Exception e) {
+                // Token may be invalid/expired — still revoke refresh token below
+                log.warn("[Logout] Could not blacklist access token: {}", e.getMessage());
+            }
+        }
+
+        // Revoke the refresh token in the database (existing behavior, unchanged)
         if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
             String tokenHash = JwtTokenProvider.hashToken(rawRefreshToken);
             refreshTokenRepository.findByTokenHash(tokenHash).ifPresent(token -> {
@@ -160,6 +176,15 @@ public class AuthService {
                 log.info("[Logout] Refresh token revoked for user: {}", token.getUser().getId());
             });
         }
+    }
+
+    /**
+     * Backward-compatible overload — delegates to the new signature.
+     * Existing callers that only pass a refresh token continue to work.
+     */
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        logout(rawRefreshToken, null);
     }
 
     @Transactional(readOnly = true)
