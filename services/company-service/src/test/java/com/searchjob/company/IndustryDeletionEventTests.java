@@ -17,7 +17,7 @@ class IndustryDeletionEventTests {
         var outbox = new CompanyEventOutbox(jdbc, mapper);
         outbox.recordIndustryDeleted(42L);
         var event = ArgumentCaptor.forClass(String.class);
-        verify(jdbc).update(contains("INSERT INTO company.outbox"), eq("42"), eq("company.industry_deleted"), event.capture());
+        verify(jdbc).update(contains("INSERT INTO company.outbox"), eq("industry"), eq("42"), eq("company.industry_deleted"), event.capture());
         var json = mapper.readTree(event.getValue());
         assertEquals("company.industry_deleted", json.path("event_type").asText());
         assertEquals(42L, json.path("payload").path("industry_id").longValue());
