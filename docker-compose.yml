@@ -45,7 +45,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 320M
     networks:
       - searchjob-network
     depends_on:
@@ -70,8 +70,8 @@ services:
     ports:
       - "${AUTH_SERVICE_PORT:-3001}:3001"
     environment:
-      # JVM Memory Optimization — giới hạn heap để tiết kiệm RAM trên VPS
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      # JVM Memory Optimization — giới hạn heap + metaspace phù hợp VPS 8GB RAM
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
       - SPRING_DATASOURCE_URL=${AUTH_DB_URL}
@@ -104,14 +104,14 @@ services:
     deploy:
       resources:
         limits:
-          memory: 400M
+          memory: 512M
     networks:
       - searchjob-network
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3001/actuator/health || exit 1"]
       interval: 30s
       timeout: 5s
-      start_period: 60s
+      start_period: 7m
       retries: 5
 
   # ============================================================
@@ -126,10 +126,10 @@ services:
     ports:
       - "${PROFILE_SERVICE_PORT:-3002}:3002"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      # Database (MongoDB Atlas)
-      - SPRING_DATA_MONGODB_URI=${PROFILE_MONGO_URL}
+      # Database (MongoDB Atlas hoặc container mongodb nội bộ)
+      - SPRING_DATA_MONGODB_URI=${PROFILE_MONGO_URI:-${PROFILE_MONGO_URL:-mongodb://${PROFILE_DB_USER:-svc_profile}:${PROFILE_DB_PASSWORD:-}@mongodb:27017/${PROFILE_DB_NAME:-searchjob_profiles}?authSource=${PROFILE_DB_NAME:-searchjob_profiles}}}
       # JWT (verify only)
       - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
@@ -149,14 +149,14 @@ services:
     deploy:
       resources:
         limits:
-          memory: 400M
+          memory: 512M
     networks:
       - searchjob-network
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3002/actuator/health || exit 1"]
       interval: 30s
       timeout: 5s
-      start_period: 60s
+      start_period: 120s
       retries: 5
 
   # ============================================================
@@ -171,7 +171,7 @@ services:
     ports:
       - "${COMPANY_SERVICE_PORT:-3003}:3003"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms192m -Xmx384m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
       - SPRING_DATASOURCE_URL=${COMPANY_DB_URL}
@@ -196,14 +196,14 @@ services:
     deploy:
       resources:
         limits:
-          memory: 400M
+          memory: 512M
     networks:
       - searchjob-network
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3003/health || exit 1"]
       interval: 30s
       timeout: 5s
-      start_period: 60s
+      start_period: 120s
       retries: 5
 
   # ============================================================
@@ -219,7 +219,7 @@ services:
       - "${JOBS_SERVICE_PORT:-3004}:3004"
     environment:
       # Tăng heap cho jobs-service vì xử lý search + Elasticsearch nhiều hơn
-      - JAVA_TOOL_OPTIONS=-Xms192m -Xmx512m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
       - SPRING_DATASOURCE_URL=${JOBS_DB_URL}
@@ -255,14 +255,14 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 640M
     networks:
       - searchjob-network
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3004/health || exit 1"]
       interval: 30s
       timeout: 5s
-      start_period: 60s
+      start_period: 120s
       retries: 5
 
   # ============================================================
@@ -277,7 +277,7 @@ services:
     ports:
       - "${APP_SERVICE_PORT:-3005}:3005"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
       - SPRING_DATASOURCE_URL=${APP_DB_URL}
@@ -313,14 +313,14 @@ services:
     deploy:
       resources:
         limits:
-          memory: 400M
+          memory: 512M
     networks:
       - searchjob-network
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3005/health || exit 1"]
       interval: 30s
       timeout: 5s
-      start_period: 60s
+      start_period: 120s
       retries: 5
 
   # ============================================================
@@ -336,6 +336,7 @@ services:
       - "${AI_SERVICE_PORT:-3006}:3006"
     environment:
       - PORT=3006
+      - NODE_OPTIONS=--max-old-space-size=384
       - MATCHING_DB_HOST=postgres
       - MATCHING_DB_PORT=5432
       - MATCHING_DB_NAME=${MATCHING_DB_NAME:-searchjob_matching}
@@ -389,10 +390,10 @@ services:
     ports:
       - "${NTF_SERVICE_PORT:-3007}:3007"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms64m -Xmx192m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      # Database (MongoDB Atlas)
-      - SPRING_DATA_MONGODB_URI=${NTF_MONGO_URL:-${PROFILE_MONGO_URL}}
+      # Database (MongoDB Atlas hoặc container mongodb nội bộ)
+      - SPRING_DATA_MONGODB_URI=${NTF_MONGO_URI:-${NTF_MONGO_URL:-${PROFILE_MONGO_URI:-${PROFILE_MONGO_URL:-mongodb://${NTF_DB_USER:-svc_notification}:${NTF_DB_PASSWORD:-}@mongodb:27017/${NTF_DB_NAME:-searchjob_notifications}?authSource=${NTF_DB_NAME:-searchjob_notifications}}}}}
       # JWT (verify only)
       - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
@@ -408,14 +409,14 @@ services:
     deploy:
       resources:
         limits:
-          memory: 300M
+          memory: 420M
     networks:
       - searchjob-network
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3007/actuator/health || exit 1"]
       interval: 30s
       timeout: 5s
-      start_period: 60s
+      start_period: 120s
       retries: 5
 
   # ============================================================
@@ -430,7 +431,7 @@ services:
     ports:
       - "${PAY_SERVICE_PORT:-3008}:3008"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
       - SPRING_DATASOURCE_URL=${PAY_DB_URL}
@@ -464,14 +465,14 @@ services:
     deploy:
       resources:
         limits:
-          memory: 400M
+          memory: 512M
     networks:
       - searchjob-network
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3008/actuator/health || exit 1"]
       interval: 30s
       timeout: 5s
-      start_period: 60s
+      start_period: 120s
       retries: 5
 
   # ============================================================
@@ -486,9 +487,9 @@ services:
     ports:
       - "${SUB_SERVICE_PORT:-3009}:3009"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms64m -Xmx192m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       # subscription-service dùng JAVA_OPTS riêng trong Dockerfile — override tại đây
-      - JAVA_OPTS=-Xms64m -Xmx192m -XX:+UseG1GC
+      - JAVA_OPTS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
       - SPRING_DATASOURCE_URL=${SUB_DB_URL}
@@ -508,14 +509,14 @@ services:
     deploy:
       resources:
         limits:
-          memory: 300M
+          memory: 420M
     networks:
       - searchjob-network
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3009/health || exit 1"]
       interval: 30s
       timeout: 5s
-      start_period: 60s
+      start_period: 120s
       retries: 5
 
 networks:
