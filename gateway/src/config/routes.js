@@ -32,6 +32,7 @@ const routes = [
   { prefix: '/api/v1/tax-lookup',        target: services.company },
   { prefix: '/api/v1/reports',           target: services.company },
   { prefix: '/api/v1/admin/companies',   target: services.company },
+  { prefix: '/api/v1/admin/documents',   target: services.company },
   { prefix: '/api/v1/admin/industries',  target: services.company },
   { prefix: '/api/v1/admin/reports',     target: services.company },
   { prefix: '/api/v1/admin/audit-logs',  target: services.company },
