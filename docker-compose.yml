@@ -360,6 +360,7 @@ services:
       - JOB_GRPC_ALLOW_PLAINTEXT=true
       - JOB_GRPC_PROTO_PATH=/app/proto/job_service.proto
       - PROFILE_SERVICE_URL=http://profile-service:3002
+      - SUBSCRIPTION_SERVICE_URL=http://subscription-service:3009
       - AI_SERVER_URL=${AI_SERVER_URL:?Set AI_SERVER_URL in .env}
       - AI_SERVER_TOKEN=${AI_SERVER_TOKEN:?Set AI_SERVER_TOKEN in .env}
       - MATCHING_MODEL_VERSION=${MATCHING_MODEL_VERSION:-v1}

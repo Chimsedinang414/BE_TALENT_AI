@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaClientProvider } from "../../adapters/out/persistence/prisma-client.provider.js";
 import { RecruiterAccessClient } from "../../adapters/out/application/recruiter-access.client.js";
+import { SubscriptionAccessClient } from "../../adapters/out/subscription/subscription-access.client.js";
 
 export interface ApplicationResult {
     applicationId: string;
@@ -13,23 +14,27 @@ export interface ApplicationResult {
 
 @Injectable()
 export class RecruiterResultsService {
-    constructor(private readonly db: PrismaClientProvider, private readonly access: RecruiterAccessClient) {}
+    constructor(private readonly db: PrismaClientProvider, private readonly access: RecruiterAccessClient,
+        private readonly subscriptions: SubscriptionAccessClient) {}
 
     async one(applicationId: string, bearer: string): Promise<ApplicationResult> {
         const jobId = await this.access.applicationJob(applicationId, bearer);
         await this.access.requireJobAccess(jobId, bearer);
+        await this.subscriptions.requireAiMatching(bearer);
         const result = await this.latestForJob(jobId, [applicationId]);
         return result.get(applicationId) ?? this.notScored(applicationId, jobId);
     }
 
     async batch(jobId: string, applicationIds: string[], bearer: string): Promise<ApplicationResult[]> {
         await this.access.requireJobAccess(jobId, bearer);
+        await this.subscriptions.requireAiMatching(bearer);
         const results = await this.latestForJob(jobId, applicationIds);
         return applicationIds.map(id => results.get(id) ?? this.notScored(id, jobId));
     }
 
     async rankings(jobId: string, page: number, size: number, bearer: string) {
         await this.access.requireJobAccess(jobId, bearer);
+        await this.subscriptions.requireAiMatching(bearer);
         const rows = await this.db.$queryRaw<Array<{
             application_id: string; score: unknown; scored_at: Date; rank: bigint; total: bigint;
         }>>`

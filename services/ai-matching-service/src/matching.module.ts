@@ -17,6 +17,7 @@ import { MatchingScoringService } from "./core/application/matching-scoring.serv
 import { RecruiterResultsController } from "./adapters/in/rest/recruiter-results.controller.js";
 import { RecruiterResultsService } from "./core/application/recruiter-results.service.js";
 import { RecruiterAccessClient } from "./adapters/out/application/recruiter-access.client.js";
+import { SubscriptionAccessClient } from "./adapters/out/subscription/subscription-access.client.js";
 import { CANDIDATE_RESUME_PROVIDER, CURRENT_JOB_PROVIDER, MATCH_RESULT_REPOSITORY, MATCH_SCORER } from "./core/ports/tokens.js";
 
 @Module({
@@ -26,7 +27,7 @@ import { CANDIDATE_RESUME_PROVIDER, CURRENT_JOB_PROVIDER, MATCH_RESULT_REPOSITOR
         JobPostingGrpcClient, ApplicationMatchInputProvider, CandidateResumeClient,
         AiServerScorer, CandidatePreviewService, MatchingScoringService,
         ApplicationEventMatchingService, ApplicationEventConsumer,
-        RecruiterResultsService, RecruiterAccessClient,
+        RecruiterResultsService, RecruiterAccessClient, SubscriptionAccessClient,
         { provide: MATCH_RESULT_REPOSITORY, useExisting: PrismaMatchResultRepository },
         { provide: CANDIDATE_RESUME_PROVIDER, useExisting: CandidateResumeClient },
         { provide: CURRENT_JOB_PROVIDER, useExisting: JobPostingGrpcClient },

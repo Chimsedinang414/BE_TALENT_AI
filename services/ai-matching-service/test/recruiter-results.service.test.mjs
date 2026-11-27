@@ -16,7 +16,9 @@ test("batch preserves application order and returns an explicit missing score", 
         application_id: applicationId, score: { toString: () => "82.50" },
         details: { explanation: "Relevant experience" }, scored_at: new Date("2026-01-01T00:00:00Z"),
     }]; } } };
-    const service = new RecruiterResultsService(db, access);
+    const service = new RecruiterResultsService(db, access, { async requireAiMatching(token) {
+        assert.equal(token, "Bearer recruiter");
+    } });
     const results = await service.batch(jobId, [otherId, applicationId], "Bearer recruiter");
     assert.deepEqual(results.map(result => result.applicationId), [otherId, applicationId]);
     assert.equal(results[0].status, "NOT_SCORED");
