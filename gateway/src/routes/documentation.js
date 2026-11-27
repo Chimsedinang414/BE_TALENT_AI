@@ -3,6 +3,7 @@
 const express = require('express');
 const swaggerUi = require('swagger-ui-dist');
 const { services } = require('../config/routes');
+const { attachSwaggerAuth, isSwaggerAuthEnabled, LOGOUT_PATH } = require('../middleware/swaggerAuth');
 
 const documents = [
   { key: 'auth', name: 'Auth Service' },
@@ -17,13 +18,29 @@ const documents = [
 ];
 
 // Dependency injection lets transport behavior be checked against a local upstream.
-function createDocumentationRouter(upstreams = services) {
+function createDocumentationRouter(upstreams = services, options = {}) {
   const router = express.Router({ strict: true });
+  const docsEnabled = options.enabled ?? (String(process.env.SWAGGER_ENABLED || 'true').toLowerCase() !== 'false');
+  if (!docsEnabled) {
+    return router;
+  }
+
+  const authEnabled = isSwaggerAuthEnabled(options);
+  if (authEnabled) {
+    attachSwaggerAuth(router, upstreams, options);
+  }
+
+  const logoutControl = authEnabled
+    ? `<form method="POST" action="${LOGOUT_PATH}" style="position:fixed;bottom:14px;right:18px;z-index:9999;">`
+      + '<button type="submit" style="padding:7px 12px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;font-size:12px;">'
+      + 'Đăng xuất Swagger</button></form>'
+    : '';
+
   router.get(['/docs', '/swagger-ui.html', '/swagger-ui/index.html'], (_req, res) => res.redirect('/docs/'));
   router.get('/docs/', (_req, res) => res.send(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TalentAI API Documentation</title><link rel="stylesheet" href="/docs/assets/swagger-ui.css"></head>
-<body><div id="swagger-ui"></div><script src="/docs/assets/swagger-ui-bundle.js"></script>
+<body>${logoutControl}<div id="swagger-ui"></div><script src="/docs/assets/swagger-ui-bundle.js"></script>
 <script src="/docs/assets/swagger-ui-standalone-preset.js"></script><script src="/docs/initializer.js"></script></body></html>`));
   router.get('/docs/initializer.js', (_req, res) => {
     const options = {
