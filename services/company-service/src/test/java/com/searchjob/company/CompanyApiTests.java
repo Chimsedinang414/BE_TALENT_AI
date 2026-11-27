@@ -1,11 +1,11 @@
 package com.searchjob.company;
 
 import com.jayway.jsonpath.JsonPath;
-import com.searchjob.company.entity.Industry;
-import com.searchjob.company.entity.Location;
-import com.searchjob.company.repository.CompanyRepository;
-import com.searchjob.company.repository.IndustryRepository;
-import com.searchjob.company.repository.LocationRepository;
+import com.searchjob.company.adapter.out.persistence.entity.Industry;
+import com.searchjob.company.adapter.out.persistence.entity.Location;
+import com.searchjob.company.adapter.out.persistence.repository.CompanyRepository;
+import com.searchjob.company.adapter.out.persistence.repository.IndustryRepository;
+import com.searchjob.company.adapter.out.persistence.repository.LocationRepository;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
