@@ -1,11 +1,11 @@
 package com.searchjob.company;
 
-import com.searchjob.company.entity.Company;
-import com.searchjob.company.entity.CompanyAsset;
-import com.searchjob.company.entity.CompanyAssetKind;
-import com.searchjob.company.entity.Industry;
-import com.searchjob.company.entity.Location;
-import com.searchjob.company.entity.VerificationStatus;
+import com.searchjob.company.adapter.out.persistence.entity.Company;
+import com.searchjob.company.adapter.out.persistence.entity.CompanyAsset;
+import com.searchjob.company.domain.model.CompanyAssetKind;
+import com.searchjob.company.adapter.out.persistence.entity.Industry;
+import com.searchjob.company.adapter.out.persistence.entity.Location;
+import com.searchjob.company.domain.model.VerificationStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import jakarta.validation.Validator;
