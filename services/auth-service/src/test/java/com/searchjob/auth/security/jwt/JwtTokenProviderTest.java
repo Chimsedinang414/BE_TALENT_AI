@@ -49,6 +49,10 @@ class JwtTokenProviderTest {
 
         UUID extractedUserId = jwtTokenProvider.getUserIdFromToken(token);
         assertThat(extractedUserId).isEqualTo(userId);
+
+        String jti = jwtTokenProvider.getJtiFromToken(token);
+        assertThat(jti).isNotBlank();
+        assertThat(claims.getId()).isEqualTo(jti);
     }
 
     @Test

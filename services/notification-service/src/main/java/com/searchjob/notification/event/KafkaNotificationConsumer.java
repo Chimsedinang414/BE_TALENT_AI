@@ -170,6 +170,30 @@ public class KafkaNotificationConsumer {
                         "/orders/" + orderId,
                         metadata
                 ));
+            } else if ("payment.refunded".equalsIgnoreCase(eventType)) {
+                metadata.put("paymentEventType", eventType);
+                notificationService.create(new CreateNotificationRequest(
+                        userId,
+                        userEmail,
+                        NotificationType.SYSTEM.getCode(),
+                        NotificationChannel.IN_APP_AND_EMAIL.getCode(),
+                        "Hoàn tiền đơn hàng thành công",
+                        String.format("Đơn hàng #%s (%,d VNĐ) đã được hoàn tiền thành công.", orderId, amount),
+                        "/orders/" + orderId,
+                        metadata
+                ));
+            } else if ("payment.refund_requested".equalsIgnoreCase(eventType)) {
+                metadata.put("paymentEventType", eventType);
+                notificationService.create(new CreateNotificationRequest(
+                        userId,
+                        userEmail,
+                        NotificationType.SYSTEM.getCode(),
+                        NotificationChannel.IN_APP_AND_EMAIL.getCode(),
+                        "Yêu cầu hoàn tiền đang được xử lý",
+                        String.format("Đơn hàng #%s (%,d VNĐ) đã được ghi nhận yêu cầu hoàn tiền và đang chờ đối soát.", orderId, amount),
+                        "/orders/" + orderId,
+                        metadata
+                ));
             }
         } catch (Exception ex) {
             log.error("[Kafka] Failed to process payment event", ex);

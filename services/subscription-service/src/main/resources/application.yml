@@ -62,6 +62,7 @@ jwt:
 subscription:
   kafka:
     payment-topic: ${PAYMENT_KAFKA_TOPIC:searchjob.payment.events}
+    payment-dlq-topic: ${PAYMENT_KAFKA_DLQ_TOPIC:searchjob.payment.events.DLQ}
     subscription-topic: ${SUBSCRIPTION_KAFKA_TOPIC:searchjob.subscription.events}
   outbox:
     poll-interval-ms: ${SUBSCRIPTION_OUTBOX_POLL_INTERVAL_MS:1000}

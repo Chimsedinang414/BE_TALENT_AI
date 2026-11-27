@@ -43,5 +43,9 @@ payment:
     webhook-secret: test-secret
     base-url: https://img.vietqr.io
   order-expiry-minutes: 15
+  pricing:
+    subscription-service-url: ""
   kafka:
     topic: searchjob.payment.events
+    subscription-topic: searchjob.subscription.events
+    subscription-dlq-topic: searchjob.subscription.events.DLQ

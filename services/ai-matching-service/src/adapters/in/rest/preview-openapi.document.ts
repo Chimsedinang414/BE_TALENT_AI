@@ -81,7 +81,11 @@ export const previewOpenApiDocument = {
             "Ứng viên chọn CV và job để nhận điểm phù hợp. CV được lấy từ Profile Service; JD hiện tại được lấy từ Job Posting Service.",
     },
     servers: [{ url: "/", description: "Current origin" }],
-    tags: [{ name: "Candidate previews" }, { name: "Recruiter results" }],
+    tags: [
+        { name: "Candidate previews", description: "Chấm điểm độ phù hợp CV – JD cho ứng viên" },
+        { name: "Recruiter results", description: "Kết quả chấm điểm và xếp hạng hồ sơ ứng tuyển" },
+        { name: "Health", description: "Kiểm tra tình trạng hoạt động của AI Matching Service" },
+    ],
     components: {
         securitySchemes: {
             bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
@@ -180,6 +184,26 @@ export const previewOpenApiDocument = {
                     "400": { description: "Invalid pagination or job ID" },
                     "401": { description: "Missing or invalid token" },
                     "403": { description: "Recruiter cannot access this job" } },
+            },
+        },
+        "/health": {
+            get: {
+                tags: ["Health"],
+                summary: "Kiểm tra trạng thái hoạt động của service",
+                operationId: "healthCheck",
+                responses: {
+                    "200": {
+                        description: "Service đang hoạt động bình thường",
+                        content: {
+                            "application/json": {
+                                schema: {
+                                    type: "object",
+                                    properties: { status: { type: "string", example: "ok" } },
+                                },
+                            },
+                        },
+                    },
+                },
             },
         },
         "/api/v1/matching/previews": {

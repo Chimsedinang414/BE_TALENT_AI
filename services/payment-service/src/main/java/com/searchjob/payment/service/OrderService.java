@@ -297,6 +297,8 @@ public class OrderService implements OrderUseCases {
         long pendingOrders = orderRepository.countOrdersByStatus(OrderStatus.PENDING);
         long cancelledOrders = orderRepository.countOrdersByStatus(OrderStatus.CANCELLED);
         long failedOrders = orderRepository.countOrdersByStatus(OrderStatus.FAILED);
+        long refundedOrders = orderRepository.countOrdersByStatus(OrderStatus.REFUNDED);
+        long refundPendingOrders = orderRepository.countOrdersByStatus(OrderStatus.REFUND_PENDING);
 
         Map<String, BigDecimal> revenueByProvider = new HashMap<>();
         List<Object[]> rows = orderRepository.sumRevenueByProvider();
@@ -315,6 +317,8 @@ public class OrderService implements OrderUseCases {
                 pendingOrders,
                 cancelledOrders,
                 failedOrders,
+                refundedOrders,
+                refundPendingOrders,
                 revenueByProvider
         );
     }

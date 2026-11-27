@@ -10,6 +10,9 @@ import com.searchjob.payment.gateway.PaymentLinkCommand;
 import com.searchjob.payment.gateway.PaymentLinkResult;
 import com.searchjob.payment.gateway.PaymentSignatureUtils;
 import com.searchjob.payment.gateway.PaymentWebhookNotification;
+import com.searchjob.payment.gateway.RefundCommand;
+import com.searchjob.payment.gateway.RefundResult;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -28,13 +31,22 @@ public class MomoAdapter implements PaymentGatewayPort {
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
 
+    @Autowired
     public MomoAdapter(MomoProperties properties, ObjectMapper objectMapper) {
+        this(properties, objectMapper, buildDefaultRestClient(properties));
+    }
+
+    MomoAdapter(MomoProperties properties, ObjectMapper objectMapper, RestClient restClient) {
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.restClient = restClient;
+    }
+
+    private static RestClient buildDefaultRestClient(MomoProperties properties) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(5));
         requestFactory.setReadTimeout(Duration.ofSeconds(10));
-        this.restClient = RestClient.builder()
+        return RestClient.builder()
                 .requestFactory(requestFactory)
                 .baseUrl(properties.getBaseUrl())
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
@@ -168,6 +180,65 @@ public class MomoAdapter implements PaymentGatewayPort {
     @Override
     public boolean cancelPaymentLink(Long orderCode, String cancellationReason) {
         return false;
+    }
+
+    @Override
+    public RefundResult refundPayment(RefundCommand command) {
+        requireCredentials();
+        if (command.providerTransactionId() == null || command.providerTransactionId().isBlank()) {
+            throw new PaymentGatewayException("MoMo transId is required to process refund");
+        }
+        long transId;
+        try {
+            transId = Long.parseLong(command.providerTransactionId().trim());
+        } catch (NumberFormatException e) {
+            throw new PaymentGatewayException("Invalid MoMo transId for refund: " + command.providerTransactionId(), e);
+        }
+
+        long amount = command.amount().longValueExact();
+        String refundOrderId = command.refundReference() != null && !command.refundReference().isBlank()
+                ? command.refundReference()
+                : "refund-" + command.orderCode() + "-" + System.currentTimeMillis();
+        String requestId = refundOrderId;
+        String description = command.reason() == null ? "Hoan tien don hang " + command.orderCode() : command.reason();
+
+        String signatureData = "accessKey=" + properties.getAccessKey()
+                + "&amount=" + amount
+                + "&description=" + description
+                + "&orderId=" + refundOrderId
+                + "&partnerCode=" + properties.getPartnerCode()
+                + "&requestId=" + requestId
+                + "&transId=" + transId;
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("partnerCode", properties.getPartnerCode());
+        body.put("orderId", refundOrderId);
+        body.put("requestId", requestId);
+        body.put("amount", amount);
+        body.put("transId", transId);
+        body.put("lang", "vi");
+        body.put("description", description);
+        body.put("signature", PaymentSignatureUtils.hmacSha256(signatureData, properties.getSecretKey()));
+
+        try {
+            String raw = restClient.post()
+                    .uri("/v2/gateway/api/refund")
+                    .body(body)
+                    .retrieve()
+                    .body(String.class);
+            JsonNode root = objectMapper.readTree(raw);
+            int resultCode = root.path("resultCode").asInt(-1);
+            String message = root.path("message").asText("unknown provider error");
+            if (resultCode != 0) {
+                throw new PaymentGatewayException("MoMo refund failed: " + message);
+            }
+            String providerRefundId = root.path("transId").asText(refundOrderId);
+            return RefundResult.completed(providerRefundId, message, raw);
+        } catch (PaymentGatewayException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new PaymentGatewayException("Failed to refund MoMo payment: " + e.getMessage(), e);
+        }
     }
 
     private String momoCallbackData(JsonNode payload) {

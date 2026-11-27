@@ -1,44 +1,72 @@
 package com.searchjob.payment.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.payment.entity.ItemType;
 import com.searchjob.payment.exception.PaymentException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 @Service
 public class PricingService {
 
+    private static final Logger log = LoggerFactory.getLogger(PricingService.class);
+    private static final Duration ON_DEMAND_SYNC_COOLDOWN = Duration.ofSeconds(30);
+
     private final Map<String, BigDecimal> catalog = new ConcurrentHashMap<>();
+    private final AtomicReference<Instant> lastSyncAttemptAt = new AtomicReference<>();
+    private final String subscriptionServiceUrl;
+    private final ObjectMapper objectMapper;
+    private final RestClient restClient;
 
     public PricingService() {
+        this("", new ObjectMapper().findAndRegisterModules());
+    }
+
+    @Autowired
+    public PricingService(
+            @Value("${payment.pricing.subscription-service-url:}") String subscriptionServiceUrl,
+            @Autowired(required = false) ObjectMapper objectMapper) {
+        this(subscriptionServiceUrl, objectMapper, buildDefaultRestClient());
+    }
+
+    PricingService(String subscriptionServiceUrl, ObjectMapper objectMapper, RestClient restClient) {
+        this.subscriptionServiceUrl = subscriptionServiceUrl == null ? "" : subscriptionServiceUrl.trim();
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper().findAndRegisterModules();
+        this.restClient = restClient;
         initDefaultCatalog();
     }
 
-    private void initDefaultCatalog() {
-        // SUBSCRIPTION packages
-        register(ItemType.SUBSCRIPTION, "BASIC", new BigDecimal("499000"));
-        register(ItemType.SUBSCRIPTION, "PRO", new BigDecimal("1499000"));
-        register(ItemType.SUBSCRIPTION, "ENTERPRISE", new BigDecimal("4999000"));
+    private static RestClient buildDefaultRestClient() {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(2));
+        requestFactory.setReadTimeout(Duration.ofSeconds(3));
+        return RestClient.builder()
+                .requestFactory(requestFactory)
+                .build();
+    }
 
-        // Common aliases & IDs for subscription
-        register(ItemType.SUBSCRIPTION, "plan-basic", new BigDecimal("499000"));
-        register(ItemType.SUBSCRIPTION, "plan-basic-uuid", new BigDecimal("499000"));
-        register(ItemType.SUBSCRIPTION, "plan-uuid-1", new BigDecimal("499000"));
-        register(ItemType.SUBSCRIPTION, "plan-1", new BigDecimal("499000"));
-        register(ItemType.SUBSCRIPTION, "sub-basic", new BigDecimal("499000"));
+    private void initDefaultCatalog() {
+        // Đồng bộ 1:1 với các gói trả phí mặc định trong subscription-service (V1__initial_subscription_schema.sql)
+        register(ItemType.SUBSCRIPTION, "BASIC", new BigDecimal("499000"));
         register(ItemType.SUBSCRIPTION, "4a7f01c8-8924-42b7-a38f-9a489d81d290", new BigDecimal("499000"));
 
-        register(ItemType.SUBSCRIPTION, "plan-pro", new BigDecimal("1499000"));
-        register(ItemType.SUBSCRIPTION, "plan-pro-uuid", new BigDecimal("1499000"));
-        register(ItemType.SUBSCRIPTION, "sub-pro", new BigDecimal("1499000"));
-
-        register(ItemType.SUBSCRIPTION, "plan-enterprise", new BigDecimal("4999000"));
-        register(ItemType.SUBSCRIPTION, "plan-enterprise-uuid", new BigDecimal("4999000"));
-        register(ItemType.SUBSCRIPTION, "sub-enterprise", new BigDecimal("4999000"));
+        register(ItemType.SUBSCRIPTION, "PRO", new BigDecimal("1499000"));
+        register(ItemType.SUBSCRIPTION, "7b8c9d0e-1f2a-3b4c-5d6e-7f8a9b0c1d2e", new BigDecimal("1499000"));
 
         // CV_VIEW_CREDITS packages
         register(ItemType.CV_VIEW_CREDITS, "CREDIT_10", new BigDecimal("100000"));
@@ -74,7 +102,72 @@ public class PricingService {
     }
 
     public void register(ItemType itemType, String itemId, BigDecimal price) {
+        if (itemType == null || itemId == null || itemId.isBlank() || price == null) {
+            return;
+        }
         catalog.put(key(itemType, itemId), price);
+    }
+
+    /**
+     * Đồng bộ định kỳ danh mục gói trả phí từ subscription-service (GET /api/v1/plans)
+     * để giá bán và mã gói luôn khớp trước khi tạo đơn hàng.
+     */
+    @Scheduled(fixedDelayString = "${payment.pricing.sync-interval-ms:300000}")
+    public boolean syncPlansFromSubscriptionService() {
+        if (subscriptionServiceUrl.isBlank()) {
+            return false;
+        }
+        lastSyncAttemptAt.set(Instant.now());
+        String baseUrl = subscriptionServiceUrl.endsWith("/")
+                ? subscriptionServiceUrl.substring(0, subscriptionServiceUrl.length() - 1)
+                : subscriptionServiceUrl;
+        try {
+            String body = restClient.get()
+                    .uri(baseUrl + "/api/v1/plans")
+                    .retrieve()
+                    .body(String.class);
+            if (body == null || body.isBlank()) {
+                return false;
+            }
+            JsonNode plans = objectMapper.readTree(body);
+            if (!plans.isArray()) {
+                return false;
+            }
+            int synced = 0;
+            for (JsonNode plan : plans) {
+                String id = plan.path("id").asText("").trim();
+                String code = plan.path("code").asText("").trim();
+                if (!plan.hasNonNull("price")) {
+                    continue;
+                }
+                BigDecimal price = new BigDecimal(plan.get("price").asText());
+                if (price.compareTo(BigDecimal.ZERO) <= 0) {
+                    // Không đưa gói FREE (0 VND) vào danh mục thanh toán
+                    continue;
+                }
+                if (!id.isBlank()) {
+                    register(ItemType.SUBSCRIPTION, id, price);
+                }
+                if (!code.isBlank()) {
+                    register(ItemType.SUBSCRIPTION, code, price);
+                }
+                synced++;
+            }
+            log.debug("Synced {} purchasable subscription plans from {}", synced, baseUrl);
+            return synced > 0;
+        } catch (Exception e) {
+            log.warn("Unable to sync plans from subscription-service ({}): {}", baseUrl, e.getMessage());
+            return false;
+        }
+    }
+
+    private boolean syncOnDemandIfDue() {
+        Instant lastAttempt = lastSyncAttemptAt.get();
+        if (lastAttempt != null
+                && Duration.between(lastAttempt, Instant.now()).compareTo(ON_DEMAND_SYNC_COOLDOWN) < 0) {
+            return false;
+        }
+        return syncPlansFromSubscriptionService();
     }
 
     public BigDecimal resolvePrice(ItemType itemType, String itemId) {
@@ -86,14 +179,19 @@ public class PricingService {
             return price;
         }
 
-        // Fallback for custom or unrecognized itemIds
-        return switch (itemType) {
-            case SUBSCRIPTION -> {
-                String lower = itemId.toLowerCase(Locale.ROOT);
-                if (lower.contains("enterprise")) yield new BigDecimal("4999000");
-                if (lower.contains("pro")) yield new BigDecimal("1499000");
-                yield new BigDecimal("499000");
+        if (itemType == ItemType.SUBSCRIPTION) {
+            // Avoid repeated blocking HTTP sync calls on consecutive unknown plan lookups
+            if (syncOnDemandIfDue()) {
+                price = catalog.get(key(itemType, itemId));
+                if (price != null) {
+                    return price;
+                }
             }
+            throw new PaymentException("PLAN_NOT_FOUND",
+                    "Subscription plan is not found or not purchasable: " + itemId);
+        }
+
+        return switch (itemType) {
             case CV_VIEW_CREDITS -> {
                 try {
                     long credits = Long.parseLong(itemId.replaceAll("[^0-9]", ""));
@@ -105,6 +203,7 @@ public class PricingService {
                 yield new BigDecimal("100000");
             }
             case JOB_BOOST -> new BigDecimal("250000");
+            case SUBSCRIPTION -> throw new IllegalStateException("Unreachable");
         };
     }
 

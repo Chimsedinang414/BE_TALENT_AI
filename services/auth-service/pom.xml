@@ -93,6 +93,12 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Spring Boot Data Redis — Token blacklist for JWT revocation -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
         <!-- Spring Boot Actuator -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

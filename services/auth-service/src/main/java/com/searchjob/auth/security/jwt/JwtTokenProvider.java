@@ -59,7 +59,10 @@ public class JwtTokenProvider {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + accessTokenExpirationMs);
 
+        String jti = UUID.randomUUID().toString();
+
         Map<String, Object> claims = new HashMap<>();
+        claims.put("jti", jti);
         claims.put("email", email);
         claims.put("displayName", displayName);
         claims.put("roles", new ArrayList<>(roles));
@@ -67,6 +70,7 @@ public class JwtTokenProvider {
 
         return Jwts.builder()
             .claims(claims)
+            .id(jti)
             .subject(userId.toString())
             .issuedAt(now)
             .expiration(expiryDate)
@@ -124,6 +128,19 @@ public class JwtTokenProvider {
 
     public long getRefreshTokenExpirationMs() {
         return refreshTokenExpirationMs;
+    }
+
+    public long getAccessTokenExpirationMs() {
+        return accessTokenExpirationMs;
+    }
+
+    /**
+     * Extract JTI (JWT ID) claim from an access token.
+     * Used by logout flow to blacklist the specific token.
+     */
+    public String getJtiFromToken(String token) {
+        Claims claims = getClaimsFromToken(token);
+        return claims.getId();
     }
 
     public static String hashToken(String token) {

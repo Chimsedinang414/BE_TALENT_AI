@@ -38,7 +38,11 @@ test('serves local Swagger assets and fetches service specs with gateway servers
     await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
     const app = express();
     app.use(helmet());
-    app.use(createDocumentationRouter({ auth: `http://127.0.0.1:${upstream.address().port}`, pay: 'http://127.0.0.1:1' }));
+    app.use(createDocumentationRouter({
+      auth: `http://127.0.0.1:${upstream.address().port}`,
+      pay: 'http://127.0.0.1:1',
+      ai: 'http://127.0.0.1:1',
+    }));
     gateway = app.listen(0, '127.0.0.1');
     await new Promise(resolve => gateway.once('listening', resolve));
     const base = `http://127.0.0.1:${gateway.address().port}`;
@@ -48,13 +52,14 @@ test('serves local Swagger assets and fetches service specs with gateway servers
     expect(await page.text()).toContain('/docs/initializer.js');
     expect((await fetch(`${base}/docs/assets/swagger-ui-bundle.js`)).status).toBe(200);
     const initializer = await (await fetch(`${base}/docs/initializer.js`)).text();
-    expect(initializer.match(/\/docs\/openapi\//g)).toHaveLength(8);
+    expect(initializer.match(/\/docs\/openapi\//g)).toHaveLength(9);
     const spec = await (await fetch(`${base}/docs/openapi/auth`)).json();
     expect(spec.servers).toEqual([{ url: '/', description: 'TalentAI API Gateway' }]);
     expect(spec.paths['/api/v1/auth/login'].servers).toBeUndefined();
     expect(spec.paths['/api/v1/auth/login'].post.servers).toBeUndefined();
     expect((await fetch(`${base}/docs/openapi/unknown`)).status).toBe(404);
     expect((await fetch(`${base}/docs/openapi/pay`)).status).toBe(503);
+    expect((await fetch(`${base}/docs/openapi/ai`)).status).toBe(503);
   } finally {
     for (const server of [gateway, upstream]) {
       if (!server) continue;
