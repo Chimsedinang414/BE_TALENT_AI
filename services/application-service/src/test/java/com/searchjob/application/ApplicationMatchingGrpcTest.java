@@ -1,13 +1,12 @@
 package com.searchjob.application;
 
-import com.searchjob.application.entity.JobApplication;
-import com.searchjob.application.grpc.ApplicationMatchingGrpcService;
-import com.searchjob.application.grpc.MatchingServiceAuthInterceptor;
+import com.searchjob.application.domain.JobApplication;
+import com.searchjob.application.adapter.in.grpc.ApplicationMatchingGrpcService;
+import com.searchjob.application.adapter.in.grpc.MatchingServiceAuthInterceptor;
 import com.searchjob.application.matching.grpc.ApplicationMatchingServiceGrpc;
 import com.searchjob.application.matching.grpc.ApplicationMatchingProto.GetApplicationMatchInputRequest;
-import com.searchjob.application.repository.ApplicationRepository;
-import com.searchjob.application.service.ResumeStorage;
-import com.searchjob.application.dto.Responses.Download;
+import com.searchjob.application.application.port.in.ApplicationUseCases;
+import com.searchjob.application.application.model.Responses.Download;
 import io.grpc.*;
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
 import io.grpc.stub.MetadataUtils;
@@ -16,7 +15,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -40,14 +38,13 @@ class ApplicationMatchingGrpcTest {
         application.setResumeContentType("application/pdf");
         application.setJobSnapshot(Map.of("title", "Java Developer"));
         application.setApplicantSnapshot(Map.of("fullName", "Candidate"));
-        var repository = mock(ApplicationRepository.class);
-        var storage = mock(ResumeStorage.class);
-        when(repository.findById(applicationId)).thenReturn(Optional.of(application));
-        when(storage.download(application)).thenReturn(new Download("https://example.com/signed-cv", Instant.now().plusSeconds(300)));
+        var useCases = mock(ApplicationUseCases.class);
+        when(useCases.matchingInput(applicationId)).thenReturn(new ApplicationUseCases.MatchingInput(application,
+                new Download("https://example.com/signed-cv", Instant.now().plusSeconds(300))));
 
         Server server = NettyServerBuilder.forPort(0)
                 .addService(ServerInterceptors.intercept(
-                        new ApplicationMatchingGrpcService(repository, storage, new ObjectMapper()),
+                        new ApplicationMatchingGrpcService(useCases, new ObjectMapper()),
                         new MatchingServiceAuthInterceptor(token)))
                 .build().start();
         ManagedChannel channel = ManagedChannelBuilder.forAddress("127.0.0.1", server.getPort()).usePlaintext().build();
@@ -69,7 +66,7 @@ class ApplicationMatchingGrpcTest {
             assertEquals("application/pdf", response.getResumeContentType());
             assertTrue(response.getJobSnapshotJson().contains("Java Developer"));
             assertEquals("https://example.com/signed-cv", response.getResumeDownloadUrl());
-            verify(storage).download(application);
+            verify(useCases).matchingInput(applicationId);
         } finally {
             channel.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);
             server.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);

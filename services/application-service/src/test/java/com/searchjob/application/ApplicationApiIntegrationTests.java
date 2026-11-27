@@ -3,7 +3,7 @@ package com.searchjob.application;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
 import com.cloudinary.Api;
-import com.searchjob.application.service.ApplicationOutboxPublisher;
+import com.searchjob.application.adapter.out.messaging.ApplicationOutboxPublisher;
 import com.cloudinary.api.ApiResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.io.IOException;
@@ -226,6 +226,17 @@ class ApplicationApiIntegrationTests {
     }
     long count(String table) { return jdbc.queryForObject("SELECT count(*) FROM application."+table,Long.class); }
     long snapshots() { return OBJECTS.keySet().stream().filter(p->p.startsWith("searchjob/applications/")).count(); }
+
+    @Test void openApiPreservesApplicationRoutesAndSnapshotDocumentation() throws Exception {
+        var response = request("GET", "/v3/api-docs", null, null);
+        assertEquals(200, response.statusCode(), response.body());
+        var document = mapper.readTree(response.body());
+        assertTrue(document.path("paths").path("/api/v1/applications").has("post"));
+        assertTrue(document.path("paths").path("/api/v1/applications/{id}/status").has("patch"));
+        assertTrue(document.path("components").path("schemas").path("ApplicationView")
+                .path("properties").path("applicantSnapshot").path("description").asText()
+                .contains("current profile data is never substituted"));
+    }
 
     @Test void submitSnapshotsAndDownloadSurviveOriginalDeletion() throws Exception {
         var app=submit(); assertEquals("submitted",app.path("status").asText()); assertEquals(0,app.path("version").asLong());
