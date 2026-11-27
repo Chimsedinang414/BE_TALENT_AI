@@ -1,10 +1,8 @@
 import type { MatchResult } from "../domain/match-result.js";
 import type { MatchInputProvider } from "../ports/match-input.provider.js";
 import type { MatchResultRepository } from "../ports/match-result.repository.js";
-import {
-    ScorerUnavailableError,
-    type MatchScorer,
-} from "../ports/match-scorer.js";
+import type { MatchScorer } from "../ports/match-scorer.js";
+import { scoreAndFinalize } from "./matching-scoring.service.js";
 
 export class ScoreMatchHandler {
     constructor(
@@ -28,15 +26,8 @@ export class ScoreMatchHandler {
             throw new Error("Job version changed; create a new match result before scoring");
         }
 
-        try {
-            const details = await this.matchScorer.score(input);
-            matchResult.markScored(details);
-        } catch (error) {
-            if (!(error instanceof ScorerUnavailableError)) {
-                throw error;
-            }
-            matchResult.markFailed("AI_UNAVAILABLE");
-        }
+        const details = await scoreAndFinalize(this.matchScorer, input);
+        matchResult.markScored(details);
 
         await this.matchResultRepository.save(matchResult);
         return matchResult;

@@ -80,7 +80,9 @@ test("preview reuses a score only while CV, job and model inputs match", async (
 
     jobVersion = 5;
     scorer.score = async () => { throw new ScorerUnavailableError(); };
-    const failed = await service.create(cvId, jobId, "Bearer candidate-token");
+    await assert.rejects(service.create(cvId, jobId, "Bearer candidate-token"), error => error.status === 503);
+    const failed = saved.find(item => item.jobVersion === 5 && item.status === "FAILED");
+    assert.ok(failed);
     assert.equal(failed.status, "FAILED");
     assert.equal(failed.errorCode, "AI_UNAVAILABLE");
     scorer.score = async () => { scoreCalls++; return details; };
