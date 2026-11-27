@@ -1,18 +1,30 @@
 package com.searchjob.payment.dto.response;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.time.Instant;
 import java.util.List;
 
-public record ErrorResponse(ErrorDetails error) {
+@Schema(description = "Cấu trúc phản hồi lỗi chuẩn của TalentAI")
+public record ErrorResponse(
+        @Schema(description = "Chi tiết lỗi")
+        ErrorDetails error
+) {
 
-    public record FieldError(String field, String code, String message) {
+    @Schema(description = "Thông tin lỗi cụ thể theo từng trường dữ liệu")
+    public record FieldError(
+            @Schema(description = "Tên trường bị lỗi", example = "amount") String field,
+            @Schema(description = "Mã lỗi validation", example = "VALIDATION_FAILED") String code,
+            @Schema(description = "Thông điệp lỗi", example = "amount must be greater than 0") String message
+    ) {
     }
 
+    @Schema(description = "Nội dung chi tiết lỗi nghiệp vụ")
     public record ErrorDetails(
-            String code,
-            String message,
-            Instant timestamp,
-            List<FieldError> fieldErrors
+            @Schema(description = "Mã lỗi nghiệp vụ chuẩn", example = "ORDER_NOT_FOUND") String code,
+            @Schema(description = "Mô tả lỗi", example = "Không tìm thấy đơn hàng") String message,
+            @Schema(description = "Thời điểm phát sinh lỗi (ISO-8601 UTC)") Instant timestamp,
+            @Schema(description = "Danh sách lỗi theo từng trường (nếu có)") List<FieldError> fieldErrors
     ) {
     }
 

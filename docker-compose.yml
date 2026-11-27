@@ -454,6 +454,8 @@ services:
       - ZALOPAY_BASE_URL=${ZALOPAY_BASE_URL:-https://sb-openapi.zalopay.vn}
       - ZALOPAY_APP_USER=${ZALOPAY_APP_USER:-talentai}
       - ZALOPAY_CALLBACK_URL=${ZALOPAY_CALLBACK_URL:-}
+      # Upstream Subscription Service (sync plans catalog)
+      - SUBSCRIPTION_SERVICE_URL=http://subscription-service:3009
       # Redis Cache
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
