@@ -55,9 +55,15 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("http://localhost:[*]", "https://*.talentai.vn", "https://talentai.vn"));
+        config.setAllowedOriginPatterns(List.of(
+                "http://localhost:[*]",
+                "https://*.talentai.vn",
+                "https://talentai.vn",
+                "https://*.talentai.me",
+                "https://talentai.me"
+        ));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Internal-Secret", "X-Requested-With"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Internal-Secret", "X-Correlation-ID", "X-Requested-With"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 
