@@ -1,5 +1,13 @@
 const uuid = { type: "string", format: "uuid" };
 
+const recruiterForbidden = {
+    description: "Recruiter cannot access this resource, or the current subscription does not enable AI_MATCHING (code: UPGRADE_REQUIRED).",
+    content: { "application/json": { example: {
+        statusCode: 403, code: "UPGRADE_REQUIRED", feature: "AI_MATCHING",
+        message: "Gói dịch vụ hiện tại không hỗ trợ AI Matching. Vui lòng nâng cấp tài khoản.",
+    } } },
+};
+
 const previewResult = {
     type: "object",
     required: [
@@ -144,7 +152,8 @@ export const previewOpenApiDocument = {
                 } },
                     "400": { description: "Invalid application ID" },
                     "401": { description: "Missing or invalid token" },
-                    "403": { description: "Recruiter cannot access this application" } },
+                    "403": recruiterForbidden,
+                    "502": { description: "Application or Subscription Service unavailable or returned invalid data" } },
             },
         },
         "/api/v1/matching/applications/results:batch": {
@@ -160,7 +169,8 @@ export const previewOpenApiDocument = {
                     "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/ApplicationMatchResult" } } },
                 } },
                     "400": { description: "Invalid request" }, "401": { description: "Missing or invalid token" },
-                    "403": { description: "Recruiter cannot access this job" } },
+                    "403": recruiterForbidden,
+                    "502": { description: "Application or Subscription Service unavailable or returned invalid data" } },
             },
         },
         "/api/v1/matching/jobs/{jobId}/rankings": {
@@ -183,7 +193,8 @@ export const previewOpenApiDocument = {
                 } },
                     "400": { description: "Invalid pagination or job ID" },
                     "401": { description: "Missing or invalid token" },
-                    "403": { description: "Recruiter cannot access this job" } },
+                    "403": recruiterForbidden,
+                    "502": { description: "Application or Subscription Service unavailable or returned invalid data" } },
             },
         },
         "/health": {
