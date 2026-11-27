@@ -25,6 +25,22 @@ public record PaymentStatisticsResponse(
         @Schema(description = "Số đơn thanh toán thất bại", example = "10")
         long failedOrders,
 
+        @Schema(description = "Số đơn đã hoàn tiền", example = "3")
+        long refundedOrders,
+
+        @Schema(description = "Số đơn đang chờ xử lý hoàn tiền", example = "2")
+        long refundPendingOrders,
+
         @Schema(description = "Phân bổ doanh thu theo từng cổng thanh toán")
         Map<String, BigDecimal> revenueByProvider
-) {}
+) {
+    public PaymentStatisticsResponse(BigDecimal totalRevenue,
+                                     long totalOrders,
+                                     long paidOrders,
+                                     long pendingOrders,
+                                     long cancelledOrders,
+                                     long failedOrders,
+                                     Map<String, BigDecimal> revenueByProvider) {
+        this(totalRevenue, totalOrders, paidOrders, pendingOrders, cancelledOrders, failedOrders, 0L, 0L, revenueByProvider);
+    }
+}

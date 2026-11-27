@@ -76,10 +76,44 @@ class PaymentCompletedConsumerTest {
         assertThat(subscriptionService.activatedUserId).isNull();
     }
 
+    @Test
+    @DisplayName("should ignore non-completion events such as payment.refunded even if itemType is SUBSCRIPTION")
+    void should_ignore_payment_refunded_event() throws Exception {
+        String refundedJson = """
+                {
+                  "eventId": "%s",
+                  "eventType": "payment.refunded",
+                  "orderId": "%s",
+                  "userId": "%s",
+                  "itemType": "SUBSCRIPTION",
+                  "itemId": "BASIC"
+                }
+                """.formatted(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+
+        consumer.onPaymentCompleted(refundedJson);
+
+        assertThat(subscriptionService.activatedUserId).isNull();
+    }
+
+    @Test
+    @DisplayName("should rethrow PlanNotFoundException directly so Kafka error handler routes to DLQ immediately")
+    void should_rethrow_plan_not_found_exception() {
+        subscriptionService.throwPlanNotFound = true;
+        PaymentCompletedEvent event = new PaymentCompletedEvent(
+                UUID.randomUUID(), 123L, UUID.randomUUID(), "SUBSCRIPTION", "UNKNOWN_PLAN",
+                BigDecimal.valueOf(499000), "VND", UUID.randomUUID(), "MOMO", "TXN-3", Instant.now()
+        );
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                        consumer.onPaymentCompleted(objectMapper.writeValueAsString(event)))
+                .isInstanceOf(com.searchjob.subscription.exception.PlanNotFoundException.class);
+    }
+
     private static class StubSubscriptionService extends SubscriptionService {
         UUID activatedUserId;
         String activatedPlanIdOrCode;
         UUID activatedOrderId;
+        boolean throwPlanNotFound = false;
 
         public StubSubscriptionService() {
             super(null, null, null, null);
@@ -88,6 +122,9 @@ class PaymentCompletedConsumerTest {
         @Override
         public com.searchjob.subscription.entity.Subscription activateSubscription(
                 UUID userId, String planIdOrCode, UUID orderId, Instant paymentTime) {
+            if (throwPlanNotFound) {
+                throw new com.searchjob.subscription.exception.PlanNotFoundException("Not found: " + planIdOrCode);
+            }
             this.activatedUserId = userId;
             this.activatedPlanIdOrCode = planIdOrCode;
             this.activatedOrderId = orderId;

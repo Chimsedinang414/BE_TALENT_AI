@@ -28,16 +28,79 @@ class PricingServiceTest {
                 .isEqualByComparingTo(new BigDecimal("499000"));
         assertThat(pricingService.resolvePrice(ItemType.SUBSCRIPTION, "PRO"))
                 .isEqualByComparingTo(new BigDecimal("1499000"));
-        assertThat(pricingService.resolvePrice(ItemType.SUBSCRIPTION, "ENTERPRISE"))
-                .isEqualByComparingTo(new BigDecimal("4999000"));
-
-        // Aliases
-        assertThat(pricingService.resolvePrice(ItemType.SUBSCRIPTION, "plan-basic"))
+        assertThat(pricingService.resolvePrice(ItemType.SUBSCRIPTION, "4a7f01c8-8924-42b7-a38f-9a489d81d290"))
                 .isEqualByComparingTo(new BigDecimal("499000"));
-        assertThat(pricingService.resolvePrice(ItemType.SUBSCRIPTION, "plan-pro"))
+        assertThat(pricingService.resolvePrice(ItemType.SUBSCRIPTION, "7b8c9d0e-1f2a-3b4c-5d6e-7f8a9b0c1d2e"))
                 .isEqualByComparingTo(new BigDecimal("1499000"));
-        assertThat(pricingService.resolvePrice(ItemType.SUBSCRIPTION, "plan-enterprise"))
+    }
+
+    @Test
+    @DisplayName("should reject unknown or unsynced subscription plans with PLAN_NOT_FOUND")
+    void should_reject_unknown_subscription_plan() {
+        assertThatThrownBy(() -> pricingService.resolvePrice(ItemType.SUBSCRIPTION, "plan-basic"))
+                .isInstanceOf(PaymentException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "PLAN_NOT_FOUND");
+        assertThatThrownBy(() -> pricingService.resolvePrice(ItemType.SUBSCRIPTION, "ENTERPRISE"))
+                .isInstanceOf(PaymentException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "PLAN_NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("should dynamically sync plans from subscription-service and skip free 0-VND plans")
+    void should_sync_plans_from_subscription_service() {
+        org.springframework.web.client.RestClient.Builder builder = org.springframework.web.client.RestClient.builder();
+        org.springframework.test.web.client.MockRestServiceServer server =
+                org.springframework.test.web.client.MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo("http://subscription-service:3009/api/v1/plans"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(
+                        """
+                        [
+                          {"id":"11111111-0000-0000-0000-000000000001","code":"FREE","price":0},
+                          {"id":"aaaaaaaa-0000-0000-0000-000000000009","code":"ENTERPRISE","price":4999000}
+                        ]
+                        """,
+                        org.springframework.http.MediaType.APPLICATION_JSON));
+
+        PricingService syncedService = new PricingService(
+                "http://subscription-service:3009",
+                new com.fasterxml.jackson.databind.ObjectMapper(),
+                builder.build());
+
+        assertThat(syncedService.resolvePrice(ItemType.SUBSCRIPTION, "ENTERPRISE"))
                 .isEqualByComparingTo(new BigDecimal("4999000"));
+        assertThat(syncedService.resolvePrice(ItemType.SUBSCRIPTION, "aaaaaaaa-0000-0000-0000-000000000009"))
+                .isEqualByComparingTo(new BigDecimal("4999000"));
+        assertThatThrownBy(() -> syncedService.resolvePrice(ItemType.SUBSCRIPTION, "FREE"))
+                .isInstanceOf(PaymentException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "PLAN_NOT_FOUND");
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("should keep default catalog and throttle repeated syncs when subscription-service fails")
+    void should_throttle_sync_when_subscription_service_unavailable() {
+        org.springframework.web.client.RestClient.Builder builder = org.springframework.web.client.RestClient.builder();
+        org.springframework.test.web.client.MockRestServiceServer server =
+                org.springframework.test.web.client.MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo("http://subscription-service:3009/api/v1/plans"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withServerError());
+
+        PricingService degradedService = new PricingService(
+                "http://subscription-service:3009",
+                new com.fasterxml.jackson.databind.ObjectMapper(),
+                builder.build());
+
+        assertThatThrownBy(() -> degradedService.resolvePrice(ItemType.SUBSCRIPTION, "UNKNOWN_1"))
+                .isInstanceOf(PaymentException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "PLAN_NOT_FOUND");
+        assertThatThrownBy(() -> degradedService.resolvePrice(ItemType.SUBSCRIPTION, "UNKNOWN_2"))
+                .isInstanceOf(PaymentException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "PLAN_NOT_FOUND");
+        assertThat(degradedService.resolvePrice(ItemType.SUBSCRIPTION, "BASIC"))
+                .isEqualByComparingTo(new BigDecimal("499000"));
+        server.verify();
     }
 
     @Test
