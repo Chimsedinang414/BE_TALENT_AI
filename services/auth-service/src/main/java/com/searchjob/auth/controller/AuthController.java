@@ -148,8 +148,16 @@ public class AuthController {
         @ApiResponse(responseCode = "200", description = "Đăng xuất thành công")
     })
     @PostMapping("/logout")
-    public ResponseEntity<Map<String, Object>> logout(@Valid @RequestBody RefreshTokenRequest request) {
-        authService.logout(request.getRefreshToken());
+    public ResponseEntity<Map<String, Object>> logout(
+        @Valid @RequestBody RefreshTokenRequest request,
+        @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        // Extract access token from Authorization header for Redis blacklisting
+        String accessToken = null;
+        if (authorization != null && authorization.startsWith("Bearer ")) {
+            accessToken = authorization.substring(7).trim();
+        }
+        authService.logout(request.getRefreshToken(), accessToken);
         return ResponseEntity.ok(Map.of(
             "success", true,
             "message", "Logged out successfully"

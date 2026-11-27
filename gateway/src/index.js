@@ -9,6 +9,7 @@ const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
 
 const correlationId = require('./middleware/correlationId');
+const tokenBlacklist = require('./middleware/tokenBlacklist');
 const errorHandler = require('./middleware/errorHandler');
 const apiRoutes = require('./routes/index');
 const documentationRoutes = require('./routes/documentation');
@@ -23,7 +24,15 @@ const PORT = parseInt(process.env.PORT || '3000', 10);
 app.use(helmet());
 
 // ---- CORS ----
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',');
+const rawOrigins = [process.env.FRONTEND_URL, process.env.CORS_ORIGINS]
+  .filter(Boolean)
+  .join(',') || 'http://localhost:3000';
+const allowedOrigins = [...new Set(
+  rawOrigins
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+)];
 app.use(cors({
   origin: allowedOrigins,
   credentials: true,
@@ -62,6 +71,11 @@ app.get('/health', (_req, res) => {
 });
 
 // ============================================================
+// Token Blacklist — reject revoked JWTs before proxying
+// ============================================================
+app.use('/api/', tokenBlacklist);
+
+// ============================================================
 // Proxy Routes
 // ============================================================
 app.use(documentationRoutes);
@@ -87,8 +101,10 @@ if (require.main === module) {
   });
 
   // Graceful shutdown
-  process.on('SIGTERM', () => {
+  process.on('SIGTERM', async () => {
     console.log(JSON.stringify({ level: 'info', message: 'SIGTERM received — shutting down gracefully' }));
+    const { closeRedisConnection } = require('./middleware/tokenBlacklist');
+    await closeRedisConnection();
     process.exit(0);
   });
 }

@@ -27,6 +27,7 @@ public class CompanyEventOutbox {
             jdbc.execute("""
                     CREATE TABLE IF NOT EXISTS company.outbox (
                         id BIGSERIAL PRIMARY KEY,
+                        aggregate_type VARCHAR(100) NOT NULL,
                         aggregate_id VARCHAR(100) NOT NULL,
                         event_type VARCHAR(100) NOT NULL,
                         payload JSONB NOT NULL,
@@ -35,6 +36,7 @@ public class CompanyEventOutbox {
                         retry_count INTEGER NOT NULL DEFAULT 0
                     )
                     """);
+            jdbc.execute("ALTER TABLE company.outbox ADD COLUMN IF NOT EXISTS aggregate_type VARCHAR(100) NOT NULL DEFAULT 'company'");
             jdbc.execute("CREATE INDEX IF NOT EXISTS idx_company_outbox_unpublished ON company.outbox(created_at) WHERE published_at IS NULL");
         } catch (Exception e) {
             // Ignored if H2 memory test db does not support raw PostgreSQL syntax
@@ -56,8 +58,8 @@ public class CompanyEventOutbox {
                             "company_name", company.getName() == null ? "Doanh nghiệp" : company.getName(),
                             "contact_email", company.getContactEmail() == null ? "" : company.getContactEmail(),
                             "verification_status", company.getVerificationStatus().name())));
-            jdbc.update("INSERT INTO company.outbox(aggregate_id, event_type, payload) VALUES (?, ?, CAST(? AS jsonb))",
-                    company.getId().toString(), "company.verification_updated", event);
+            jdbc.update("INSERT INTO company.outbox(aggregate_type, aggregate_id, event_type, payload) VALUES (?, ?, ?, CAST(? AS jsonb))",
+                    "company", company.getId().toString(), "company.verification_updated", event);
         } catch (Exception e) {
             throw new IllegalStateException("Could not save company verification event", e);
         }
@@ -72,8 +74,8 @@ public class CompanyEventOutbox {
                     "timestamp", Instant.now().toString(),
                     "source_service", "company-service",
                     "payload", Map.of("industry_id", industryId)));
-            jdbc.update("INSERT INTO company.outbox(aggregate_id, event_type, payload) VALUES (?, ?, CAST(? AS jsonb))",
-                    industryId.toString(), "company.industry_deleted", event);
+            jdbc.update("INSERT INTO company.outbox(aggregate_type, aggregate_id, event_type, payload) VALUES (?, ?, ?, CAST(? AS jsonb))",
+                    "industry", industryId.toString(), "company.industry_deleted", event);
         } catch (Exception e) {
             throw new IllegalStateException("Could not save industry deletion event", e);
         }

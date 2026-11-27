@@ -29,6 +29,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 256M
     networks:
       - searchjob-network
 
@@ -39,6 +43,7 @@ services:
     restart: unless-stopped
     ports:
       - "27017:27017"
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD:?Set MONGO_ADMIN_PASSWORD in .env}
@@ -48,6 +53,10 @@ services:
       - mongodb_data:/data/db
       - ./infrastructure/scripts/db-init:/docker-entrypoint-initdb.d:ro
       - ./infrastructure/scripts/db-init:/migrations:ro
+    deploy:
+      resources:
+        limits:
+          memory: 512M
     healthcheck:
       test: ["CMD-SHELL", "mongosh --quiet --username \"$${MONGO_INITDB_ROOT_USERNAME}\" --password \"$${MONGO_INITDB_ROOT_PASSWORD}\" --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok'"]
       interval: 10s
@@ -136,7 +145,7 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_LOG_DIRS: /var/lib/kafka/data
       # Giới hạn JVM heap của Kafka để tiết kiệm RAM trên VPS
-      KAFKA_HEAP_OPTS: "-Xms256m -Xmx384m"
+      KAFKA_HEAP_OPTS: "-Xms192m -Xmx320m"
     volumes:
       - kafka_data:/var/lib/kafka/data
     deploy:
@@ -166,6 +175,12 @@ services:
       - "14250:14250"
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
+      SPAN_STORAGE_TYPE: memory
+      MEMORY_MAX_TRACES: 5000
+    deploy:
+      resources:
+        limits:
+          memory: 256M
     networks:
       - searchjob-network
 

@@ -73,7 +73,7 @@ class OrderServiceTest {
         UUID userId = UUID.randomUUID();
         CreateOrderRequest request = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION,
-                "plan-basic",
+                "BASIC",
                 BigDecimal.valueOf(499000),
                 "Gói dịch vụ Basic",
                 "VIETQR",
@@ -104,7 +104,7 @@ class OrderServiceTest {
                 new PaymentGatewayRegistry(List.of(vietqr, momo)), pricingService, 15);
         CreateOrderRequest request = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION,
-                "plan-basic",
+                "BASIC",
                 BigDecimal.valueOf(499000),
                 "Subscription",
                 "MOMO",
@@ -126,7 +126,7 @@ class OrderServiceTest {
         UUID userId = UUID.randomUUID();
         CreateOrderRequest tamperedRequest = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION,
-                "plan-basic",
+                "BASIC",
                 BigDecimal.valueOf(1000), // Tampered price instead of 499000
                 "Gói Basic giá rẻ bất thường",
                 "VIETQR",
@@ -196,7 +196,7 @@ class OrderServiceTest {
         String idempotencyKey = UUID.randomUUID().toString();
         CreateOrderRequest request = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION,
-                "plan-basic",
+                "BASIC",
                 BigDecimal.valueOf(499000),
                 "Gói dịch vụ Basic",
                 "VIETQR",
@@ -221,7 +221,7 @@ class OrderServiceTest {
         String idempotencyKey = UUID.randomUUID().toString();
         CreateOrderRequest request1 = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION,
-                "plan-basic",
+                "BASIC",
                 BigDecimal.valueOf(499000),
                 "Gói dịch vụ Basic",
                 "VIETQR",
@@ -230,7 +230,7 @@ class OrderServiceTest {
         );
         CreateOrderRequest request2 = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION,
-                "plan-pro",
+                "PRO",
                 BigDecimal.valueOf(1499000),
                 "Gói khác",
                 "VIETQR",

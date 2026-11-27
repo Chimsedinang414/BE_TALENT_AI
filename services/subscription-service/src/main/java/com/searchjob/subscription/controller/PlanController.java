@@ -4,6 +4,7 @@ import com.searchjob.subscription.dto.response.ErrorResponse;
 import com.searchjob.subscription.dto.response.PlanResponse;
 import com.searchjob.subscription.service.PlanService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -47,7 +48,9 @@ public class PlanController {
             @ApiResponse(responseCode = "404", description = "Không tìm thấy mã gói",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    public ResponseEntity<PlanResponse> getPlanByCode(@PathVariable String code) {
+    public ResponseEntity<PlanResponse> getPlanByCode(
+            @Parameter(description = "Mã gói dịch vụ (ví dụ: FREE, BASIC, PRO)", example = "BASIC")
+            @PathVariable String code) {
         return ResponseEntity.ok(planService.getPlanByCode(code));
     }
 }

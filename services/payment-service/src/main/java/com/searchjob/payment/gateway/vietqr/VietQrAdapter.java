@@ -10,6 +10,8 @@ import com.searchjob.payment.gateway.PaymentLinkCommand;
 import com.searchjob.payment.gateway.PaymentLinkResult;
 import com.searchjob.payment.gateway.PaymentSignatureUtils;
 import com.searchjob.payment.gateway.PaymentWebhookNotification;
+import com.searchjob.payment.gateway.RefundCommand;
+import com.searchjob.payment.gateway.RefundResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -139,6 +141,16 @@ public class VietQrAdapter implements PaymentGatewayPort {
     public boolean cancelPaymentLink(Long orderCode, String cancellationReason) {
         log.info("Cancelled VietQR payment link for orderCode: {}, reason: {}", orderCode, cancellationReason);
         return true;
+    }
+
+    @Override
+    public RefundResult refundPayment(RefundCommand command) {
+        log.info("VietQR orderCode={} requires manual bank transfer refund. Reason: {}",
+                command.orderCode(), command.reason());
+        return RefundResult.manualRequired(
+                "MANUAL-VIETQR-" + command.orderCode(),
+                "VietQR không hỗ trợ hoàn tiền tự động qua API; cần kế toán chuyển khoản hoàn thủ công và xác nhận."
+        );
     }
 
     private String buildQuickLinkUrl(Long orderCode, long amount) {

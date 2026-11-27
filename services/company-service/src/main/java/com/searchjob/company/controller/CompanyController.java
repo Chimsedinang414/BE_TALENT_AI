@@ -46,14 +46,44 @@ public class CompanyController {
     }
 
     @PostMapping(value = "/recruiter/company/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    ApiResponse<CompanyResponse> uploadLogo(@AuthenticationPrincipal UUID userId,
-                                            @RequestParam("file") MultipartFile file) {
+    @Operation(
+            summary = "Tải lên logo công ty",
+            description = "Nhà tuyển dụng tải ảnh logo cho hồ sơ công ty hiện tại (multipart/form-data)",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Cập nhật logo thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "File ảnh không hợp lệ hoặc vượt quá kích thước",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa đăng nhập",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Yêu cầu quyền ROLE_RECRUITER",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ApiResponse<CompanyResponse> uploadLogo(
+            @AuthenticationPrincipal UUID userId,
+            @Parameter(description = "File ảnh logo công ty", required = true) @RequestParam("file") MultipartFile file) {
         return ApiResponse.success(imageService.uploadLogo(userId, file));
     }
 
     @PostMapping(value = "/recruiter/company/cover", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    ApiResponse<CompanyResponse> uploadCover(@AuthenticationPrincipal UUID userId,
-                                             @RequestParam("file") MultipartFile file) {
+    @Operation(
+            summary = "Tải lên ảnh bìa (cover) công ty",
+            description = "Nhà tuyển dụng tải ảnh bìa cho hồ sơ công ty hiện tại (multipart/form-data)",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Cập nhật ảnh bìa thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "File ảnh không hợp lệ hoặc vượt quá kích thước",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa đăng nhập",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Yêu cầu quyền ROLE_RECRUITER",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ApiResponse<CompanyResponse> uploadCover(
+            @AuthenticationPrincipal UUID userId,
+            @Parameter(description = "File ảnh bìa công ty", required = true) @RequestParam("file") MultipartFile file) {
         return ApiResponse.success(imageService.uploadCover(userId, file));
     }
 

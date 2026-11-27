@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.payment.dto.response.ErrorResponse;
 import com.searchjob.payment.application.port.in.PaymentWebhookUseCase;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -40,15 +41,18 @@ public class WebhookController {
 
     @PostMapping("/{provider}")
     @Operation(summary = "Tiếp nhận webhook từ cổng thanh toán",
-            description = "Các endpoint hỗ trợ: /payos, /momo và /zalopay. Chữ ký được kiểm tra theo từng nhà cung cấp.")
+            description = "Các endpoint hỗ trợ: /vietqr, /momo, /zalopay và /payos. Chữ ký được kiểm tra theo từng nhà cung cấp.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Webhook được xử lý thành công"),
             @ApiResponse(responseCode = "400", description = "Chữ ký webhook không hợp lệ (INVALID_WEBHOOK_SIGNATURE)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    public ResponseEntity<Map<String, Object>> handleWebhook(@PathVariable String provider,
-                                                            @RequestBody String rawPayload,
-                                                            HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> handleWebhook(
+            @Parameter(description = "Nhà cung cấp cổng thanh toán (vietqr, momo, zalopay, payos)", example = "zalopay")
+            @PathVariable String provider,
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Payload JSON gốc từ cổng thanh toán để xác thực chữ ký")
+            @RequestBody String rawPayload,
+            HttpServletRequest request) {
         String clientIp = resolveClientIp(request);
         String headersJson = extractHeadersAsJson(request);
 

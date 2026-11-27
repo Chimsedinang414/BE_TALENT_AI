@@ -45,10 +45,19 @@ public class JwtAuthenticator {
             throw new JwtException("An access token with expiration and roles is required");
         }
         UUID userId = UUID.fromString(claims.getSubject());
-        var authorities = roles.stream().map(Object::toString)
+        // Parse roles into ROLE_* authorities (existing behavior)
+        var authorities = new java.util.ArrayList<>(roles.stream().map(Object::toString)
                 .map(role -> role.toUpperCase(Locale.ROOT))
                 .map(role -> role.startsWith("ROLE_") ? role : "ROLE_" + role)
-                .map(SimpleGrantedAuthority::new).toList();
+                .map(SimpleGrantedAuthority::new).toList());
+        // Parse permissions claim into authorities for hasAuthority() checks
+        if (claims.get("permissions") instanceof Collection<?> permissions) {
+            if (permissions.stream().anyMatch(p -> !(p instanceof String))) {
+                throw new JwtException("Invalid permissions claim in access token");
+            }
+            permissions.stream().map(Object::toString)
+                    .map(SimpleGrantedAuthority::new).forEach(authorities::add);
+        }
         return new UsernamePasswordAuthenticationToken(userId, null, authorities);
     }
 }
