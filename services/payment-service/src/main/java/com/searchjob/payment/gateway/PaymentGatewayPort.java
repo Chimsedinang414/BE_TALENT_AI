@@ -14,5 +14,12 @@ public interface PaymentGatewayPort {
 
     boolean cancelPaymentLink(Long orderCode, String cancellationReason);
 
+    default RefundResult refundPayment(RefundCommand command) {
+        return RefundResult.manualRequired(
+                "MANUAL-" + command.orderCode(),
+                "Provider " + getProviderName() + " requires manual refund confirmation"
+        );
+    }
+
     String getProviderName();
 }

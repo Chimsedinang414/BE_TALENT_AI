@@ -13,6 +13,7 @@ const documents = [
   { key: 'ntf', name: 'Notification Service' },
   { key: 'pay', name: 'Payment Service' },
   { key: 'sub', name: 'Subscription Service' },
+  { key: 'ai', name: 'AI Matching Service' },
 ];
 
 // Dependency injection lets transport behavior be checked against a local upstream.
@@ -44,7 +45,7 @@ function createDocumentationRouter(upstreams = services) {
     if (!document) return res.status(404).json({ error: { code: 'DOCUMENTATION_NOT_FOUND' } });
     try {
       const response = await fetch(`${upstreams[document.key].replace(/\/$/, '')}/v3/api-docs`, {
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(30000),
         headers: { Accept: 'application/json' },
       });
       if (!response.ok) throw new Error(`OpenAPI upstream returned ${response.status}`);

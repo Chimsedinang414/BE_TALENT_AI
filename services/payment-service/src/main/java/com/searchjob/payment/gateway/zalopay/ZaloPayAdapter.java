@@ -10,6 +10,9 @@ import com.searchjob.payment.gateway.PaymentLinkCommand;
 import com.searchjob.payment.gateway.PaymentLinkResult;
 import com.searchjob.payment.gateway.PaymentSignatureUtils;
 import com.searchjob.payment.gateway.PaymentWebhookNotification;
+import com.searchjob.payment.gateway.RefundCommand;
+import com.searchjob.payment.gateway.RefundResult;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -34,13 +37,22 @@ public class ZaloPayAdapter implements PaymentGatewayPort {
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
 
+    @Autowired
     public ZaloPayAdapter(ZaloPayProperties properties, ObjectMapper objectMapper) {
+        this(properties, objectMapper, buildDefaultRestClient(properties));
+    }
+
+    ZaloPayAdapter(ZaloPayProperties properties, ObjectMapper objectMapper, RestClient restClient) {
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.restClient = restClient;
+    }
+
+    private static RestClient buildDefaultRestClient(ZaloPayProperties properties) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(5));
         requestFactory.setReadTimeout(Duration.ofSeconds(10));
-        this.restClient = RestClient.builder()
+        return RestClient.builder()
                 .requestFactory(requestFactory)
                 .baseUrl(properties.getBaseUrl())
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
@@ -94,8 +106,7 @@ public class ZaloPayAdapter implements PaymentGatewayPort {
                     .retrieve()
                     .body(String.class));
             if (root.path("return_code").asInt(-1) != 1) {
-                throw new PaymentGatewayException("ZaloPay create payment failed: "
-                        + root.path("return_message").asText("unknown provider error"));
+                throw new PaymentGatewayException("ZaloPay create payment failed: " + formatGatewayError(root));
             }
             return new PaymentLinkResult(
                     command.orderCode(),
@@ -177,6 +188,68 @@ public class ZaloPayAdapter implements PaymentGatewayPort {
     @Override
     public boolean cancelPaymentLink(Long orderCode, String cancellationReason) {
         return false;
+    }
+
+    @Override
+    public RefundResult refundPayment(RefundCommand command) {
+        requireCredentials();
+        if (command.providerTransactionId() == null || command.providerTransactionId().isBlank()) {
+            throw new PaymentGatewayException("ZaloPay zp_trans_id is required to process refund");
+        }
+        String appId = getAppId();
+        long amount = command.amount().longValueExact();
+        long timestamp = System.currentTimeMillis();
+        String uid = timestamp + "" + command.orderCode();
+        String mRefundId = TRANSACTION_DATE.format(LocalDate.now(VIETNAM_TIME_ZONE))
+                + "_" + appId + "_" + uid.substring(Math.max(0, uid.length() - 10));
+        String description = command.reason() == null
+                ? "Hoan tien don hang " + command.orderCode()
+                : command.reason().substring(0, Math.min(command.reason().length(), 100));
+        String zpTransId = command.providerTransactionId().trim();
+
+        String hmacInput = appId + "|" + zpTransId + "|" + amount + "|" + description + "|" + timestamp;
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("app_id", Integer.parseInt(appId));
+        body.put("m_refund_id", mRefundId);
+        body.put("zp_trans_id", zpTransId);
+        body.put("amount", amount);
+        body.put("timestamp", timestamp);
+        body.put("description", description);
+        body.put("mac", PaymentSignatureUtils.hmacSha256(hmacInput, properties.getKey1()));
+
+        try {
+            String raw = restClient.post()
+                    .uri("/v2/refund")
+                    .body(body)
+                    .retrieve()
+                    .body(String.class);
+            JsonNode root = objectMapper.readTree(raw);
+            int returnCode = root.path("return_code").asInt(-1);
+            String returnMessage = root.path("return_message").asText("unknown provider error");
+            String refundId = root.path("refund_id").asText(mRefundId);
+            if (returnCode == 1) {
+                return RefundResult.completed(refundId, returnMessage, raw);
+            }
+            if (returnCode == 3) {
+                return RefundResult.pendingProvider(refundId, returnMessage, raw);
+            }
+            throw new PaymentGatewayException("ZaloPay refund failed: " + formatGatewayError(root));
+        } catch (PaymentGatewayException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new PaymentGatewayException("Failed to refund ZaloPay payment: " + e.getMessage(), e);
+        }
+    }
+
+    private static String formatGatewayError(JsonNode root) {
+        String message = root.path("return_message").asText("unknown provider error");
+        String subMessage = root.path("sub_return_message").asText("");
+        if (!subMessage.isBlank()) {
+            int subCode = root.path("sub_return_code").asInt(0);
+            return message + " (sub_return_code=" + subCode + ": " + subMessage + ")";
+        }
+        return message;
     }
 
     private void requireCredentials() {

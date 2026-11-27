@@ -89,8 +89,13 @@ payment:
     base-url: ${ZALOPAY_BASE_URL:https://sb-openapi.zalopay.vn}
     callback-url: ${ZALOPAY_CALLBACK_URL:}
   order-expiry-minutes: ${PAYMENT_ORDER_EXPIRY_MINUTES:15}
+  pricing:
+    subscription-service-url: ${SUBSCRIPTION_SERVICE_URL:http://subscription-service:3009}
+    sync-interval-ms: ${PAYMENT_PRICING_SYNC_INTERVAL_MS:300000}
   kafka:
     topic: ${PAYMENT_KAFKA_TOPIC:searchjob.payment.events}
+    subscription-topic: ${SUBSCRIPTION_KAFKA_TOPIC:searchjob.subscription.events}
+    subscription-dlq-topic: ${SUBSCRIPTION_KAFKA_DLQ_TOPIC:searchjob.subscription.events.DLQ}
 
 logging:
   level:
