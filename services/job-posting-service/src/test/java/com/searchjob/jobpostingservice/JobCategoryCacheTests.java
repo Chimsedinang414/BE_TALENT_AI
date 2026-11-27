@@ -1,11 +1,13 @@
 package com.searchjob.jobpostingservice;
 
-import com.searchjob.jobpostingservice.client.CompanyClient;
-import com.searchjob.jobpostingservice.dto.request.JobCategoryUpsertRequest;
-import com.searchjob.jobpostingservice.entity.JobCategory;
-import com.searchjob.jobpostingservice.repository.JobCategoryRepository;
-import com.searchjob.jobpostingservice.repository.JobPostRepository;
-import com.searchjob.jobpostingservice.service.JobCategoryService;
+import com.searchjob.jobpostingservice.infrastructure.client.CompanyClient;
+import com.searchjob.jobpostingservice.application.command.JobCategoryUpsertRequest;
+import com.searchjob.jobpostingservice.domain.model.JobCategory;
+import com.searchjob.jobpostingservice.application.port.JobCategoryRepository;
+import com.searchjob.jobpostingservice.application.port.JobPostRepository;
+import com.searchjob.jobpostingservice.application.port.IndustryStatePort;
+import com.searchjob.jobpostingservice.infrastructure.cache.SpringCacheInvalidationAdapter;
+import com.searchjob.jobpostingservice.application.service.JobCategoryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -25,7 +27,7 @@ class JobCategoryCacheTests {
         when(manager.getCache("jobCatalog")).thenReturn(catalog);
         when(manager.getCache("jobSearch")).thenReturn(search);
         var service = new JobCategoryService(repository, mock(JobPostRepository.class), mock(CompanyClient.class),
-                mock(JdbcTemplate.class), manager);
+                mock(IndustryStatePort.class), new SpringCacheInvalidationAdapter(manager));
         TransactionSynchronizationManager.initSynchronization();
         try {
             service.create(new JobCategoryUpsertRequest("Engineer", null, null, null));

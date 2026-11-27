@@ -1,6 +1,9 @@
 package com.searchjob.jobpostingservice;
 
-import com.searchjob.jobpostingservice.grpc.*;
+import com.searchjob.jobpostingservice.infrastructure.configuration.GrpcServerConfig;
+import com.searchjob.jobpostingservice.application.service.JobQueryService;
+
+import com.searchjob.jobpostingservice.presentation.grpc.*;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;

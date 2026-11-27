@@ -1,4 +1,4 @@
-package com.searchjob.jobpostingservice.config;
+package com.searchjob.jobpostingservice.infrastructure.configuration;
 
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.security.SecurityScheme;

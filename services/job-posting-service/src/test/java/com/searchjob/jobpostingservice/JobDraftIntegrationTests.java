@@ -1,10 +1,10 @@
 package com.searchjob.jobpostingservice;
 
-import com.searchjob.jobpostingservice.client.CompanyClient;
-import com.searchjob.jobpostingservice.dto.request.JobPostCreationRequest;
-import com.searchjob.jobpostingservice.service.JobPostService;
-import com.searchjob.jobpostingservice.entity.*;
-import com.searchjob.jobpostingservice.repository.*;
+import com.searchjob.jobpostingservice.infrastructure.client.CompanyClient;
+import com.searchjob.jobpostingservice.application.command.JobPostCreationRequest;
+import com.searchjob.jobpostingservice.application.service.JobPostService;
+import com.searchjob.jobpostingservice.infrastructure.persistence.entity.*;
+import com.searchjob.jobpostingservice.infrastructure.persistence.repository.*;
 import com.sun.net.httpserver.HttpServer;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
