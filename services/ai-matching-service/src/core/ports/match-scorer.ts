@@ -7,6 +7,12 @@ export class ScorerUnavailableError extends Error {
         this.name = "ScorerUnavailableError";
     }
 }
+export class ScorerPermanentError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = "ScorerPermanentError";
+    }
+}
 
 export interface MatchScorer {
     score(input: MatchInput): Promise<MatchDetails>;

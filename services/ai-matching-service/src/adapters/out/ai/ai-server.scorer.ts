@@ -1,12 +1,17 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { isValidMatchDetails, type MatchDetails } from "../../../core/domain/match-details.js";
 import type { MatchInput } from "../../../core/ports/match-input.provider.js";
-import { ScorerUnavailableError, type MatchScorer } from "../../../core/ports/match-scorer.js";
+import { ScorerPermanentError, ScorerUnavailableError, type MatchScorer } from "../../../core/ports/match-scorer.js";
 
 @Injectable()
 export class AiServerScorer implements MatchScorer {
+    private readonly log = new Logger(AiServerScorer.name);
     private readonly endpoint: string;
     private readonly token: string;
+    private failures = 0;
+    private openUntil = 0;
+    readonly metrics = { failures: 0, calls: 0 };
+    get breakerState(): "open" | "closed" { return Date.now() < this.openUntil ? "open" : "closed"; }
 
     constructor() {
         this.endpoint = process.env.AI_SERVER_URL ?? "https://desktop-agintgj.taile09949.ts.net/api/v1/match";
@@ -18,33 +23,56 @@ export class AiServerScorer implements MatchScorer {
     }
 
     async score(input: MatchInput): Promise<MatchDetails> {
+        if (this.breakerState === "open") throw new ScorerUnavailableError("AI circuit breaker is open");
         const form = new FormData();
         form.append("cv", new Blob([new Uint8Array(input.cvDocument)], {
             type: input.cvContentType,
         }), input.cvFileName);
         form.append("jd_text", input.jobDescription);
 
-        let response: Response;
-        try {
-            response = await fetch(this.endpoint, {
-                method: "POST",
-                headers: { authorization: `Bearer ${this.token}` },
-                body: form,
-                signal: AbortSignal.timeout(60000),
-            });
-        } catch {
-            throw new ScorerUnavailableError();
+        let response: Response | undefined;
+        for (let attempt = 0; attempt < 3; attempt++) {
+            this.metrics.calls++;
+            const startedAt = Date.now();
+            try {
+                response = await fetch(this.endpoint, {
+                    method: "POST",
+                    headers: { authorization: `Bearer ${this.token}` },
+                    body: form,
+                    signal: AbortSignal.timeout(Number(process.env.AI_TIMEOUT_MS ?? 60000)),
+                });
+                this.log.log(`stage=ai_http_response attempt=${attempt + 1} status=${response.status} duration_ms=${Date.now() - startedAt}`);
+                if (response.ok) break;
+                if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+                    this.failures = 0;
+                    throw new ScorerPermanentError(`AI server returned ${response.status}`);
+                }
+            } catch (error) {
+                if (error instanceof ScorerPermanentError) throw error;
+                const cause = error instanceof Error && "cause" in error ? error.cause : undefined;
+                const causeCode = cause && typeof cause === "object" && "code" in cause ? String(cause.code) : "none";
+                this.log.warn(`stage=ai_http_error attempt=${attempt + 1} duration_ms=${Date.now() - startedAt} name=${error instanceof Error ? error.name : "unknown"} cause_code=${causeCode} message=${error instanceof Error ? error.message : String(error)}`);
+                response = undefined;
+            }
+            this.metrics.failures++;
+            this.failures++;
+            if (this.failures >= 5) {
+                this.openUntil = Date.now() + 30000;
+                throw new ScorerUnavailableError("AI circuit breaker is open");
+            }
+            if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 250 * 2 ** attempt));
         }
-        if (!response.ok) throw new ScorerUnavailableError(`AI server returned ${response.status}`);
+        if (!response?.ok) throw new ScorerUnavailableError(`AI server returned ${response?.status ?? "no response"}`);
+        this.failures = 0;
 
         let body: unknown;
         try {
             body = await response.json();
         } catch {
-            throw new ScorerUnavailableError("AI server returned no JSON result");
+            throw new ScorerPermanentError("AI server returned no JSON result");
         }
         if (!body || typeof body !== "object") {
-            throw new ScorerUnavailableError("AI server returned an invalid result");
+            throw new ScorerPermanentError("AI server returned an invalid result");
         }
         const result = body as MatchDetails;
         const details: MatchDetails = {
@@ -57,7 +85,7 @@ export class AiServerScorer implements MatchScorer {
             field_scores: result.field_scores,
         };
         if (!isValidMatchDetails(details)) {
-            throw new ScorerUnavailableError("AI server returned an invalid result");
+            throw new ScorerPermanentError("AI server returned an invalid result");
         }
         return details;
     }

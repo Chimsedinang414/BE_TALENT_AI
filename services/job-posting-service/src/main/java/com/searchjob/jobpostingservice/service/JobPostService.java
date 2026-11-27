@@ -57,8 +57,13 @@ public class JobPostService {
     public JobPostResponse update(UUID id, CompanyClient.Company company, JobPostUpdateRequest request) {
         var job = owned(id, company.id(), false);
         version(job, request.getVersion());
+        boolean expired = effectiveStatus(job) == PostStatus.EXPIRED;
         requireEditable(job);
+        if (expired && (request.getDeadline() == null || !request.getDeadline().isAfter(clock.instant())))
+            throw invalid("deadline", "A future deadline is required to edit an expired job");
         apply(job, request);
+        // Extending an expired posting saves it as paused; the recruiter must explicitly resume it.
+        if (expired) job.setStatus(PostStatus.PAUSED);
         if (job.getStatus() == PostStatus.ACTIVE) {
             requireVerified(company);
             validatePublish(job);
@@ -191,7 +196,7 @@ public class JobPostService {
         return JobEligibilityPolicy.effectiveStatus(job, clock.instant());
     }
     private void requireEditable(JobPost job) {
-        if (effectiveStatus(job) == PostStatus.CLOSED || effectiveStatus(job) == PostStatus.EXPIRED) throw transition();
+        if (effectiveStatus(job) == PostStatus.CLOSED) throw transition();
     }
     private static void version(JobPost job, Long expected) {
         if (!Objects.equals(job.getVersion(), expected)) throw new JobException(HttpStatus.CONFLICT, "STALE_VERSION", "Job changed; reload before retrying");

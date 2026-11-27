@@ -13,6 +13,11 @@ GRANT CONNECT ON DATABASE searchjob_matching TO svc_matching;
 \connect searchjob_matching
 
 CREATE SCHEMA IF NOT EXISTS matching;
+CREATE TABLE IF NOT EXISTS matching.processed_events (
+    event_id UUID PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    processed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 GRANT USAGE ON SCHEMA matching TO svc_matching;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA matching TO svc_matching;
 ALTER DEFAULT PRIVILEGES IN SCHEMA matching

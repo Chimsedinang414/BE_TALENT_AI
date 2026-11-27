@@ -2,7 +2,14 @@ const uuid = { type: "string", format: "uuid" };
 
 const previewResult = {
     type: "object",
-    required: ["matchId", "cvId", "resumeVersionId", "jobId", "jobVersion", "status"],
+    required: [
+        "matchId",
+        "cvId",
+        "resumeVersionId",
+        "jobId",
+        "jobVersion",
+        "status",
+    ],
     properties: {
         matchId: uuid,
         cvId: uuid,
@@ -68,17 +75,29 @@ const resultResponse = {
 export const previewOpenApiDocument = {
     openapi: "3.0.3",
     info: {
-        title: "AI Matching Service — Candidate Preview",
+        title: "AI Matching Service API",
         version: "1.0.0",
-        description: "Ứng viên chọn CV và job để nhận điểm phù hợp. CV được lấy từ Profile Service; JD hiện tại được lấy từ Job Posting Service.",
+        description:
+            "Ứng viên chọn CV và job để nhận điểm phù hợp. CV được lấy từ Profile Service; JD hiện tại được lấy từ Job Posting Service.",
     },
     servers: [{ url: "/", description: "Current origin" }],
-    tags: [{ name: "Candidate previews" }],
+    tags: [{ name: "Candidate previews" }, { name: "Recruiter results" }],
     components: {
         securitySchemes: {
             bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
         },
         schemas: {
+            ApplicationMatchResult: {
+                type: "object",
+                required: ["applicationId", "jobId", "status", "score", "details", "scoredAt"],
+                properties: {
+                    applicationId: uuid, jobId: uuid,
+                    status: { type: "string", enum: ["SCORED", "NOT_SCORED"] },
+                    score: { type: "number", nullable: true, minimum: 0, maximum: 100 },
+                    details: { type: "object", nullable: true, description: "AI score components and explanation" },
+                    scoredAt: { type: "string", format: "date-time", nullable: true },
+                },
+            },
             PreviewRequest: {
                 type: "object",
                 required: ["cvId", "jobId"],
@@ -91,7 +110,14 @@ export const previewOpenApiDocument = {
             PreviewResult: previewResult,
             FieldScore: {
                 type: "object",
-                required: ["score", "status", "evidence", "requirement", "reason", "model"],
+                required: [
+                    "score",
+                    "status",
+                    "evidence",
+                    "requirement",
+                    "reason",
+                    "model",
+                ],
                 properties: {
                     score: { type: "number", minimum: 0, maximum: 100 },
                     status: { type: "string" },
@@ -104,18 +130,73 @@ export const previewOpenApiDocument = {
         },
     },
     paths: {
+        "/api/v1/matching/applications/{applicationId}": {
+            get: {
+                tags: ["Recruiter results"], summary: "Read one application match result",
+                security: [{ bearerAuth: [] }],
+                parameters: [{ name: "applicationId", in: "path", required: true, schema: uuid }],
+                responses: { "200": { description: "SCORED or NOT_SCORED result", content: {
+                    "application/json": { schema: { $ref: "#/components/schemas/ApplicationMatchResult" } },
+                } },
+                    "400": { description: "Invalid application ID" },
+                    "401": { description: "Missing or invalid token" },
+                    "403": { description: "Recruiter cannot access this application" } },
+            },
+        },
+        "/api/v1/matching/applications/results:batch": {
+            post: {
+                tags: ["Recruiter results"], summary: "Read results for up to 100 applications in one job",
+                security: [{ bearerAuth: [] }],
+                requestBody: { required: true, content: { "application/json": { schema: {
+                    type: "object", required: ["jobId", "applicationIds"],
+                    properties: { jobId: uuid, applicationIds: { type: "array", minItems: 1,
+                        maxItems: 100, uniqueItems: true, items: uuid } },
+                } } } },
+                responses: { "200": { description: "Results in the same order as applicationIds", content: {
+                    "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/ApplicationMatchResult" } } },
+                } },
+                    "400": { description: "Invalid request" }, "401": { description: "Missing or invalid token" },
+                    "403": { description: "Recruiter cannot access this job" } },
+            },
+        },
+        "/api/v1/matching/jobs/{jobId}/rankings": {
+            get: {
+                tags: ["Recruiter results"], summary: "Rank scored applications by score",
+                security: [{ bearerAuth: [] }],
+                parameters: [
+                    { name: "jobId", in: "path", required: true, schema: uuid },
+                    { name: "page", in: "query", schema: { type: "integer", minimum: 0, default: 0 } },
+                    { name: "size", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 20 } },
+                ],
+                responses: { "200": { description: "Ranked page with applicationId, score, and rank", content: {
+                    "application/json": { schema: { type: "object", properties: {
+                        jobId: uuid, page: { type: "integer" }, size: { type: "integer" }, total: { type: "integer" },
+                        items: { type: "array", items: { type: "object", properties: {
+                            rank: { type: "integer" }, applicationId: uuid,
+                            score: { type: "number" }, scoredAt: { type: "string", format: "date-time" },
+                        } } },
+                    } } },
+                } },
+                    "400": { description: "Invalid pagination or job ID" },
+                    "401": { description: "Missing or invalid token" },
+                    "403": { description: "Recruiter cannot access this job" } },
+            },
+        },
         "/api/v1/matching/previews": {
             post: {
                 tags: ["Candidate previews"],
                 summary: "Chấm độ phù hợp của CV với job hiện tại",
-                description: "Chỉ ứng viên sở hữu CV được gọi. Cùng nội dung CV, version job và version model thì dùng lại kết quả đã lưu. Request chấm đồng bộ và có thể chờ AI tối đa 60 giây.",
+                description:
+                    "Chỉ ứng viên sở hữu CV được gọi. Cùng nội dung CV, version job và version model thì dùng lại kết quả đã lưu. Request chấm đồng bộ và có thể chờ AI tối đa 60 giây.",
                 operationId: "createCandidatePreview",
                 security: [{ bearerAuth: [] }],
                 requestBody: {
                     required: true,
                     content: {
                         "application/json": {
-                            schema: { $ref: "#/components/schemas/PreviewRequest" },
+                            schema: {
+                                $ref: "#/components/schemas/PreviewRequest",
+                            },
                         },
                     },
                 },
@@ -125,7 +206,10 @@ export const previewOpenApiDocument = {
                     "401": { description: "Thiếu hoặc sai bearer token" },
                     "403": { description: "CV không thuộc ứng viên" },
                     "404": { description: "Job không tồn tại" },
-                    "502": { description: "Profile Service hoặc Job Posting Service không khả dụng" },
+                    "502": {
+                        description:
+                            "Profile Service hoặc Job Posting Service không khả dụng",
+                    },
                 },
             },
         },
@@ -135,7 +219,14 @@ export const previewOpenApiDocument = {
                 summary: "Xem lại kết quả preview",
                 operationId: "getCandidatePreview",
                 security: [{ bearerAuth: [] }],
-                parameters: [{ name: "matchId", in: "path", required: true, schema: uuid }],
+                parameters: [
+                    {
+                        name: "matchId",
+                        in: "path",
+                        required: true,
+                        schema: uuid,
+                    },
+                ],
                 responses: {
                     "200": resultResponse,
                     "400": { description: "matchId không hợp lệ" },
