@@ -73,7 +73,10 @@ export const previewOpenApiDocument = {
         description: "Ứng viên chọn CV và job để nhận điểm phù hợp. CV được lấy từ Profile Service; JD hiện tại được lấy từ Job Posting Service.",
     },
     servers: [{ url: "/", description: "Current origin" }],
-    tags: [{ name: "Candidate previews" }],
+    tags: [
+        { name: "Candidate previews", description: "Chấm điểm độ phù hợp CV – JD cho ứng viên" },
+        { name: "Health", description: "Kiểm tra tình trạng hoạt động của AI Matching Service" },
+    ],
     components: {
         securitySchemes: {
             bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
@@ -104,6 +107,26 @@ export const previewOpenApiDocument = {
         },
     },
     paths: {
+        "/health": {
+            get: {
+                tags: ["Health"],
+                summary: "Kiểm tra trạng thái hoạt động của service",
+                operationId: "healthCheck",
+                responses: {
+                    "200": {
+                        description: "Service đang hoạt động bình thường",
+                        content: {
+                            "application/json": {
+                                schema: {
+                                    type: "object",
+                                    properties: { status: { type: "string", example: "ok" } },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
         "/api/v1/matching/previews": {
             post: {
                 tags: ["Candidate previews"],

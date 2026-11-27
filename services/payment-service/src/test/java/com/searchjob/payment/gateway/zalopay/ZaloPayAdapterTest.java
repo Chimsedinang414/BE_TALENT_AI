@@ -4,10 +4,20 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.payment.config.ZaloPayProperties;
 import com.searchjob.payment.exception.InvalidSignatureException;
 import com.searchjob.payment.gateway.PaymentSignatureUtils;
+import com.searchjob.payment.gateway.RefundCommand;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+
+import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class ZaloPayAdapterTest {
 
@@ -45,5 +55,30 @@ class ZaloPayAdapterTest {
         assertThatThrownBy(() -> adapter.parseAndVerifyWebhook(
                 "{\"data\":\"{}\",\"mac\":\"bad\"}"))
                 .isInstanceOf(InvalidSignatureException.class);
+    }
+
+    @Test
+    void processes_zalopay_refund_successfully() {
+        ZaloPayProperties properties = new ZaloPayProperties();
+        properties.setAppId("2553");
+        properties.setKey1("key1");
+        properties.setKey2("key2");
+        properties.setBaseUrl("https://sb-openapi.zalopay.vn");
+
+        RestClient.Builder builder = RestClient.builder().baseUrl(properties.getBaseUrl());
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://sb-openapi.zalopay.vn/v2/refund"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(
+                        "{\"return_code\":1,\"return_message\":\"Giao dịch thành công\",\"refund_id\":\"261127_2553_999\"}",
+                        MediaType.APPLICATION_JSON));
+
+        ZaloPayAdapter adapter = new ZaloPayAdapter(properties, new ObjectMapper(), builder.build());
+        var result = adapter.refundPayment(new RefundCommand(
+                123456L, "987654", "261127_123456", BigDecimal.valueOf(499000), "Admin refund", "ref-1"));
+
+        assertThat(result.success()).isTrue();
+        assertThat(result.providerRefundId()).isEqualTo("261127_2553_999");
+        server.verify();
     }
 }

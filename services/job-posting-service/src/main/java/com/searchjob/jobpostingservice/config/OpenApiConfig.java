@@ -61,7 +61,8 @@ public class OpenApiConfig {
                         new Tag().name("Public Job Postings").description("Tìm kiếm, lọc theo nhiều tiêu chí và xem chi tiết tin tuyển dụng công khai"),
                         new Tag().name("Recruiter Job Postings").description("Tạo mới, chỉnh sửa, xuất bản, tạm dừng hoặc đóng tin tuyển dụng dành cho Recruiter"),
                         new Tag().name("Candidate Saved Jobs").description("Lưu, xem danh sách và xóa việc làm đã lưu dành cho Candidate"),
-                        new Tag().name("Job Catalog & Skills").description("Tra cứu danh mục ngành nghề tuyển dụng và gợi ý kỹ năng chuyên môn"),
+                        new Tag().name("Job Catalog & Skills").description("Tra cứu danh mục ngành nghề, địa điểm làm việc và quản lý kỹ năng chuyên môn"),
+                        new Tag().name("Admin Job Categories").description("Quản trị danh mục vị trí công việc gắn với ngành nghề (Admin)"),
                         new Tag().name("Health & Readiness").description("Endpoints kiểm tra sức khỏe và độ sẵn sàng của service")
                 ))
                 .components(new Components()

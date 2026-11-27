@@ -8,6 +8,7 @@ import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import io.swagger.v3.oas.models.tags.Tag;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,8 +28,8 @@ public class OpenApiConfig {
                         .description(
                                 "Microservice quản lý gói cước, quyền lợi dịch vụ và hạn mức sử dụng (Quotas) "
                                 + "dành cho nhà tuyển dụng trên nền tảng TalentAI. "
-                                + "Tự động kích hoạt gói khi tiêu thụ event payment.completed từ Kafka, "
-                                + "và cung cấp API nội bộ cho job-posting-service kiểm tra hạn mức."
+                                + "Tự động kích hoạt gói khi tiêu thụ event payment.completed từ Kafka (kèm DLQ & Saga Compensation "
+                                + "subscription.activation_failed khi lỗi), và cung cấp API nội bộ cho job-posting-service kiểm tra hạn mức."
                         )
                         .version("1.0.0")
                         .contact(new Contact()
@@ -47,6 +48,12 @@ public class OpenApiConfig {
                         new Server()
                                 .url("http://localhost:3000")
                                 .description("API Gateway Routing")
+                ))
+                .tags(List.of(
+                        new Tag().name("Plans").description("Tra cứu danh mục gói dịch vụ và đơn giá chính thức"),
+                        new Tag().name("Subscriptions").description("Quản lý gói thuê bao và hạn mức còn lại của nhà tuyển dụng"),
+                        new Tag().name("Internal Quotas").description("Endpoints nội bộ giữa các microservices để kiểm tra và trừ hạn mức"),
+                        new Tag().name("Health & Readiness").description("Endpoints kiểm tra trạng thái hoạt động của subscription-service")
                 ))
                 .components(new Components()
                         .addSecuritySchemes(SECURITY_SCHEME_NAME, new SecurityScheme()
