@@ -24,7 +24,15 @@ const PORT = parseInt(process.env.PORT || '3000', 10);
 app.use(helmet());
 
 // ---- CORS ----
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',');
+const rawOrigins = [process.env.FRONTEND_URL, process.env.CORS_ORIGINS]
+  .filter(Boolean)
+  .join(',') || 'http://localhost:3000';
+const allowedOrigins = [...new Set(
+  rawOrigins
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+)];
 app.use(cors({
   origin: allowedOrigins,
   credentials: true,
