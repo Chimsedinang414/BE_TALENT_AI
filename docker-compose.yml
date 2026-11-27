@@ -38,6 +38,8 @@ services:
       - GATEWAY_RATE_LIMIT_WINDOW_MS=${GATEWAY_RATE_LIMIT_WINDOW_MS:-60000}
       - GATEWAY_RATE_LIMIT_MAX=${GATEWAY_RATE_LIMIT_MAX:-100}
       - CORRELATION_ID_HEADER=${CORRELATION_ID_HEADER:-X-Correlation-ID}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+      - CORS_ORIGINS=${CORS_ORIGINS:-https://talentai.me,https://www.talentai.me}
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
