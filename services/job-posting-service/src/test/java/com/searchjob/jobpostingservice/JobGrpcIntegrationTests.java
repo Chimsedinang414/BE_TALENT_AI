@@ -2,7 +2,7 @@ package com.searchjob.jobpostingservice;
 
 import com.searchjob.job.grpc.JobServiceGrpc;
 import com.searchjob.job.grpc.JobServiceOuterClass.*;
-import com.searchjob.jobpostingservice.grpc.GrpcServerConfig;
+import com.searchjob.jobpostingservice.infrastructure.configuration.GrpcServerConfig;
 import com.sun.net.httpserver.HttpServer;
 import io.grpc.*;
 import io.grpc.netty.shaded.io.grpc.netty.*;
