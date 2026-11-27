@@ -1,10 +1,11 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { scoreAndFinalize } from "./matching-scoring.service.js";
 import { MatchResult } from "../domain/match-result.js";
 import type { CandidateResumeProvider } from "../ports/candidate-resume.provider.js";
 import type { CurrentJobProvider } from "../ports/current-job.provider.js";
 import type { MatchResultRepository } from "../ports/match-result.repository.js";
-import { ScorerUnavailableError, type MatchScorer } from "../ports/match-scorer.js";
+import { ScorerPermanentError, ScorerUnavailableError, type MatchScorer } from "../ports/match-scorer.js";
 import { CANDIDATE_RESUME_PROVIDER, CURRENT_JOB_PROVIDER, MATCH_RESULT_REPOSITORY, MATCH_SCORER } from "../ports/tokens.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,8 +52,9 @@ export class CandidatePreviewService {
             cvHash: cv.hash,
             modelVersion: this.modelVersion,
         });
+        let aiUnavailable = false;
         try {
-            const details = await this.scorer.score({
+            const details = await scoreAndFinalize(this.scorer, {
                 cvDocument: cv.document,
                 cvFileName: resume.fileName,
                 cvContentType: resume.contentType,
@@ -61,8 +63,9 @@ export class CandidatePreviewService {
             });
             result.markScored(details);
         } catch (error) {
-            if (!(error instanceof ScorerUnavailableError)) throw error;
+            if (error instanceof ScorerPermanentError || !(error instanceof ScorerUnavailableError)) throw error;
             result.markFailed("AI_UNAVAILABLE");
+            aiUnavailable = true;
         }
 
         try {
@@ -74,6 +77,7 @@ export class CandidatePreviewService {
             if (concurrentResult) return this.toResponse(concurrentResult, originalCvId);
             throw error;
         }
+        if (aiUnavailable) throw new ServiceUnavailableException({ code: "AI_UNAVAILABLE", matchId: result.id });
         return this.toResponse(result, originalCvId);
     }
 
