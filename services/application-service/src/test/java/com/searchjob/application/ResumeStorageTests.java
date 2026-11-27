@@ -2,10 +2,10 @@ package com.searchjob.application;
 
 import com.cloudinary.*;
 import com.cloudinary.api.ApiResponse;
-import com.searchjob.application.client.ProfileCompanyClient.Resume;
-import com.searchjob.application.entity.JobApplication;
-import com.searchjob.application.exception.ApplicationException;
-import com.searchjob.application.service.ResumeStorage;
+import com.searchjob.application.application.model.Resume;
+import com.searchjob.application.domain.JobApplication;
+import com.searchjob.application.domain.ApplicationException;
+import com.searchjob.application.adapter.out.storage.ResumeStorage;
 import org.junit.jupiter.api.*;
 import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;

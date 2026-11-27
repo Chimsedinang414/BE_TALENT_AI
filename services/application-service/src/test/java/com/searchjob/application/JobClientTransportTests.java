@@ -1,7 +1,7 @@
 package com.searchjob.application;
 
-import com.searchjob.application.client.JobClient;
-import com.searchjob.application.exception.ApplicationException;
+import com.searchjob.application.adapter.out.client.JobClient;
+import com.searchjob.application.domain.ApplicationException;
 import com.searchjob.job.grpc.JobServiceGrpc;
 import com.searchjob.job.grpc.JobServiceOuterClass.*;
 import io.grpc.*;
