@@ -18,10 +18,15 @@ export class ApplicationMatchInputProvider implements MatchInputProvider {
             throw new Error("An application result is required");
         }
 
-        const applicationInput = await this.applicationClient.getApplicationMatchInput(matchResult.applicationId);
-        if (applicationInput.application_id !== matchResult.applicationId ||
-            applicationInput.job_id !== matchResult.jobId ||
-            applicationInput.resume_id !== matchResult.cvId) {
+        const prepared = await this.getApplicationInput(matchResult.applicationId, matchResult.jobId);
+        if (prepared.cvId !== matchResult.cvId) throw new Error("Application CV does not match the requested result");
+        return prepared.input;
+    }
+
+    async getApplicationInput(applicationId: string, jobId: string): Promise<{ input: MatchInput; cvId: string; applicantId: string }> {
+        const applicationInput = await this.applicationClient.getApplicationMatchInput(applicationId);
+        if (applicationInput.application_id !== applicationId ||
+            applicationInput.job_id !== jobId) {
             throw new Error("Application input does not match the requested result");
         }
         if (!applicationInput.resume_file_name?.trim() ||
@@ -29,7 +34,7 @@ export class ApplicationMatchInputProvider implements MatchInputProvider {
             throw new Error("Application CV file metadata is missing");
         }
 
-        const currentJob = await this.jobPostingClient.getCurrentJob(matchResult.jobId);
+        const currentJob = await this.jobPostingClient.getCurrentJob(jobId);
 
         const downloadUrl = new URL(applicationInput.resume_download_url);
         if (downloadUrl.protocol !== "https:" ||
@@ -68,11 +73,15 @@ export class ApplicationMatchInputProvider implements MatchInputProvider {
         }
 
         return {
-            cvDocument,
-            cvFileName: applicationInput.resume_file_name,
-            cvContentType: applicationInput.resume_content_type,
-            jobDescription: currentJob.jobDescription,
-            jobVersion: currentJob.version,
+            cvId: applicationInput.resume_id,
+            applicantId: applicationInput.applicant_id,
+            input: {
+                cvDocument,
+                cvFileName: applicationInput.resume_file_name,
+                cvContentType: applicationInput.resume_content_type,
+                jobDescription: currentJob.jobDescription,
+                jobVersion: currentJob.version,
+            },
         };
     }
 }

@@ -674,7 +674,19 @@ class JobRestApiIntegrationTests {
         assertEquals(409, request("POST", jobPath(active) + "/publish", "{\"version\":" + active.path("version").asLong() + "}", recruiterA).statusCode());
         UUID id = UUID.fromString(active.path("jobPostId").asText());
         jdbc.update("UPDATE jobs.job_posts SET deadline=? WHERE job_post_id=?", Timestamp.from(TEST_CLOCK.instant()), id);
-        assertEquals(409, request("PUT", jobPath(active), "{\"version\":" + active.path("version").asLong() + "}", recruiterA).statusCode());
+        assertEquals(400, request("PUT", jobPath(active), "{\"version\":" + active.path("version").asLong() + "}", recruiterA).statusCode());
+    }
+    @Test void extendingExpiredJobSavesPausedUntilRecruiterResumes() throws Exception {
+        var active = published("Extend deadline", false);
+        UUID id = UUID.fromString(active.path("jobPostId").asText());
+        jdbc.update("UPDATE jobs.job_posts SET deadline=? WHERE job_post_id=?", Timestamp.from(TEST_CLOCK.instant()), id);
+        var update = (tools.jackson.databind.node.ObjectNode) mapper.readTree(fullBody("Extended deadline", false));
+        update.put("version", active.path("version").asLong());
+        var paused = data(request("PUT", jobPath(active), mapper.writeValueAsString(update), recruiterA), 200);
+        assertEquals("PAUSED", paused.path("status").asText());
+        assertEquals("Extended deadline", paused.path("title").asText());
+        assertEquals("PAUSED", data(request("GET", jobPath(active), null, recruiterA), 200).path("status").asText());
+        assertEquals("ACTIVE", command(paused, "resume").path("status").asText());
     }
     @Test void publishesNegotiableSalaryWithoutRangeAndRequiresRangeOtherwise() throws Exception {
         var body = (tools.jackson.databind.node.ObjectNode) mapper.readTree(fullBody("Negotiable", true));

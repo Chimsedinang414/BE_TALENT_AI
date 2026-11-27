@@ -27,23 +27,24 @@ public class ApplicationOutboxPublisher {
     @Scheduled(fixedDelayString = "${application.outbox.poll-interval-ms:1000}")
     public void publishPending() {
         List<OutboxRow> rows = jdbc.query("""
-                SELECT id, aggregate_id, payload::text
+                SELECT id, aggregate_id, payload::text, payload->>'event_id' AS event_id
                 FROM application.outbox
                 WHERE published_at IS NULL
                 ORDER BY id
                 LIMIT 50
-                """, (rs, rowNum) -> new OutboxRow(rs.getLong("id"), rs.getString("aggregate_id"), rs.getString("payload")));
+                """, (rs, rowNum) -> new OutboxRow(rs.getLong("id"), rs.getString("aggregate_id"), rs.getString("payload"), rs.getString("event_id")));
 
         for (OutboxRow row : rows) {
             try {
                 kafka.send(topic, row.aggregateId(), row.payload()).get();
                 jdbc.update("UPDATE application.outbox SET published_at = now() WHERE id = ? AND published_at IS NULL", row.id());
+                log.info("stage=published event_id={} application_id={} outbox_id={} topic={}", row.eventId(), row.aggregateId(), row.id(), topic);
             } catch (Exception e) {
                 jdbc.update("UPDATE application.outbox SET retry_count = retry_count + 1 WHERE id = ?", row.id());
-                log.error("Could not publish application outbox event {} to {}", row.id(), topic, e);
+                log.error("stage=publish_failed event_id={} application_id={} outbox_id={} topic={}", row.eventId(), row.aggregateId(), row.id(), topic, e);
             }
         }
     }
 
-    private record OutboxRow(long id, String aggregateId, String payload) {}
+    private record OutboxRow(long id, String aggregateId, String payload, String eventId) {}
 }
