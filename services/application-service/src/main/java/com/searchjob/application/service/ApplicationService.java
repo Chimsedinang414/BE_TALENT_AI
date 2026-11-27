@@ -75,6 +75,7 @@ public class ApplicationService {
                 var candidate = new LinkedHashMap<String,Object>();
                 candidate.put("userId", user.toString()); candidate.put("fullName", profile.fullName()); candidate.put("email", profile.email());
                 candidate.put("phone", profile.phone()); candidate.put("headline", profile.headline());
+                candidate.put("avatarUrl", profile.avatarUrl());
                 candidate.put("skills", profile.skills() == null ? List.of() : profile.skills()); candidate.put("yearsOfExperience", profile.yearsOfExperience());
                 // Store plain JSON values so Hibernate's JSONB dirty check survives a serialization round trip.
                 candidate.put("educations", mapper.convertValue(details.educations(), List.class));

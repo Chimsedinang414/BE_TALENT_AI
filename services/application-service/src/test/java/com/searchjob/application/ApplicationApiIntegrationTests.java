@@ -74,7 +74,7 @@ class ApplicationApiIntegrationTests {
                     body = "{\"data\":{\"id\":\"" + company + "\"}}";
                 } else if (path.equals("/api/v1/candidate/profile")) {
                     body = "{\"success\":true,\"data\":{\"userId\":\"" + actor + "\",\"fullName\":\"" + (profileIncomplete ? "" : "Candidate")
-                            + "\",\"email\":\"candidate@example.com\",\"phone\":\"0900000000\",\"skills\":[\"Java\"],\"yearsOfExperience\":2}}";
+                            + "\",\"email\":\"candidate@example.com\",\"phone\":\"0900000000\",\"avatarUrl\":\"https://res.cloudinary.com/test-cloud/image/upload/avatar.jpg\",\"skills\":[\"Java\"],\"yearsOfExperience\":2}}";
                 } else if (List.of("/api/v1/candidate/education", "/api/v1/candidate/experience", "/api/v1/candidate/certificates").contains(path)) {
                     if (detailsFailure != 0) { send(exchange, detailsFailure, "application/json", "{}".getBytes(StandardCharsets.UTF_8)); return; }
                     String item = switch (path) {
@@ -245,12 +245,15 @@ class ApplicationApiIntegrationTests {
     @Test void recruiterReadsCapturedDetailsWithoutCallingCurrentProfile() throws Exception {
         var app = submit();
         var captured = app.path("applicantSnapshot");
+        assertEquals("https://res.cloudinary.com/test-cloud/image/upload/avatar.jpg", captured.path("avatarUrl").asText());
         assertEquals("University", captured.path("educations").get(0).path("school").asText());
         assertEquals("Developer", captured.path("experiences").get(0).path("title").asText());
         assertEquals("Java Certificate", captured.path("certificates").get(0).path("name").asText());
         emptyDetails=true; detailsFailure=503;
         var detail = data(request("GET",path(app),null,recruiter),200);
         assertEquals(captured, detail.path("applicantSnapshot"));
+        var listed = data(request("GET", "/api/v1/recruiter/jobs/" + JOB + "/applications", null, recruiter), 200);
+        assertEquals(captured, listed.path("items").get(0).path("applicantSnapshot"));
         error(request("GET",path(app),null,otherRecruiter),404,"APPLICATION_NOT_FOUND");
     }
     @Test void candidatesWithoutDetailsCanStillApply() throws Exception {
@@ -268,10 +271,12 @@ class ApplicationApiIntegrationTests {
     }
     @Test void legacyDetailsAreEmptyWithoutChangingStoredSnapshot() throws Exception {
         var app=submit();
-        jdbc.update("UPDATE application.applications SET applicant_snapshot = applicant_snapshot - 'educations' - 'experiences' - 'certificates'");
+        jdbc.update("UPDATE application.applications SET applicant_snapshot = applicant_snapshot - 'avatarUrl' - 'educations' - 'experiences' - 'certificates'");
         var before=jdbc.queryForMap("SELECT applicant_snapshot::text,version,updated_at FROM application.applications");
         detailsFailure=503;
         var snapshot=data(request("GET",path(app),null,recruiter),200).path("applicantSnapshot");
+        assertTrue(snapshot.has("avatarUrl"));
+        assertTrue(snapshot.path("avatarUrl").isNull());
         for (String section : List.of("educations", "experiences", "certificates")) {
             assertTrue(snapshot.path(section).isArray());
             assertEquals(0,snapshot.path(section).size());
