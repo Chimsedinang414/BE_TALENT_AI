@@ -28,7 +28,7 @@ public class JobApplication {
     public void withdraw(Long expectedVersion, Instant now) {
         requireVersion(expectedVersion);
         if (!status.canWithdraw())
-            throw new ApplicationException(409, "INVALID_TRANSITION", "This application cannot be withdrawn");
+            throw new ApplicationException(ApplicationException.Kind.CONFLICT, "INVALID_TRANSITION", "This application cannot be withdrawn");
         status = ApplicationStatus.withdrawn;
         updatedAt = now;
     }
@@ -36,14 +36,14 @@ public class JobApplication {
     public void transitionTo(ApplicationStatus next, Long expectedVersion, Instant now) {
         requireVersion(expectedVersion);
         if (!status.canTransitionTo(next))
-            throw new ApplicationException(409, "INVALID_TRANSITION", "Invalid application status transition");
+            throw new ApplicationException(ApplicationException.Kind.CONFLICT, "INVALID_TRANSITION", "Invalid application status transition");
         status = next;
         updatedAt = now;
     }
 
     private void requireVersion(Long expected) {
         if (!Objects.equals(version, expected))
-            throw new ApplicationException(409, "STALE_VERSION", "Application changed; reload before retrying");
+            throw new ApplicationException(ApplicationException.Kind.CONFLICT, "STALE_VERSION", "Application changed; reload before retrying");
     }
 
     public UUID getId() { return id; }

@@ -1,13 +1,18 @@
 package com.searchjob.application.domain;
 
 public class ApplicationException extends RuntimeException {
-    private final int status;
+    public enum Kind { INVALID_INPUT, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, UNAVAILABLE }
+    private final Kind kind;
     private final String code;
-    public ApplicationException(int status, String code, String message) { super(message); this.status = status; this.code = code; }
-    public int status() { return status; }
+    public ApplicationException(Kind kind, String code, String message) {
+        super(message); this.kind = kind; this.code = code;
+    }
+    public Kind kind() { return kind; }
     public String code() { return code; }
     public static ApplicationException unavailable(String dependency) {
-        return new ApplicationException(503, "DEPENDENCY_UNAVAILABLE", dependency + " is unavailable");
+        return new ApplicationException(Kind.UNAVAILABLE, "DEPENDENCY_UNAVAILABLE", dependency + " is unavailable");
     }
-    public static ApplicationException notFound() { return new ApplicationException(404, "APPLICATION_NOT_FOUND", "Application not found"); }
+    public static ApplicationException notFound() {
+        return new ApplicationException(Kind.NOT_FOUND, "APPLICATION_NOT_FOUND", "Application not found");
+    }
 }

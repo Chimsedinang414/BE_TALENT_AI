@@ -1,8 +1,8 @@
 package com.searchjob.application.config;
 
 import com.cloudinary.Cloudinary;
-import com.searchjob.application.configuration.StorageConfig;
-import com.searchjob.application.adapter.out.storage.ResumeStorage;
+import com.searchjob.application.infrastructure.configuration.StorageConfig;
+import com.searchjob.application.infrastructure.storage.ResumeStorage;
 import java.time.Clock;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
