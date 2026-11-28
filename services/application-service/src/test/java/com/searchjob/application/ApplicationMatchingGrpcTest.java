@@ -1,12 +1,16 @@
 package com.searchjob.application;
 
 import com.searchjob.application.domain.JobApplication;
-import com.searchjob.application.adapter.in.grpc.ApplicationMatchingGrpcService;
-import com.searchjob.application.adapter.in.grpc.MatchingServiceAuthInterceptor;
+import com.searchjob.application.interfaceadapter.controller.grpc.ApplicationMatchingGrpcService;
+import com.searchjob.application.infrastructure.grpc.MatchingServiceAuthInterceptor;
 import com.searchjob.application.matching.grpc.ApplicationMatchingServiceGrpc;
 import com.searchjob.application.matching.grpc.ApplicationMatchingProto.GetApplicationMatchInputRequest;
-import com.searchjob.application.application.port.in.ApplicationUseCases;
-import com.searchjob.application.application.model.Responses.Download;
+import com.searchjob.application.usecase.gateway.ApplicationStore;
+import com.searchjob.application.usecase.gateway.ResumeSnapshotGateway;
+import com.searchjob.application.usecase.interactor.GetApplicationMatchInputInteractor;
+import com.searchjob.application.interfaceadapter.presenter.grpc.MatchingInputPresenter;
+import java.util.Optional;
+import com.searchjob.application.usecase.model.UseCaseResults.Download;
 import io.grpc.*;
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
 import io.grpc.stub.MetadataUtils;
@@ -33,18 +37,21 @@ class ApplicationMatchingGrpcTest {
         application.setJobId(jobId);
         application.setApplicantId(applicantId);
         application.setResumeId(resumeId);
+        application.setVersion(0L);
         application.setResumeVersion(3);
         application.setResumeFileName("candidate.pdf");
         application.setResumeContentType("application/pdf");
         application.setJobSnapshot(Map.of("title", "Java Developer"));
         application.setApplicantSnapshot(Map.of("fullName", "Candidate"));
-        var useCases = mock(ApplicationUseCases.class);
-        when(useCases.matchingInput(applicationId)).thenReturn(new ApplicationUseCases.MatchingInput(application,
-                new Download("https://example.com/signed-cv", Instant.now().plusSeconds(300))));
+        var store = mock(ApplicationStore.class);
+        var storage = mock(ResumeSnapshotGateway.class);
+        when(store.findById(applicationId)).thenReturn(Optional.of(application));
+        when(storage.download(application)).thenReturn(new Download("https://example.com/signed-cv", Instant.now().plusSeconds(300)));
+        var useCase = new GetApplicationMatchInputInteractor(store, storage);
 
         Server server = NettyServerBuilder.forPort(0)
                 .addService(ServerInterceptors.intercept(
-                        new ApplicationMatchingGrpcService(useCases, new ObjectMapper()),
+                        new ApplicationMatchingGrpcService(useCase, new MatchingInputPresenter(new ObjectMapper())),
                         new MatchingServiceAuthInterceptor(token)))
                 .build().start();
         ManagedChannel channel = ManagedChannelBuilder.forAddress("127.0.0.1", server.getPort()).usePlaintext().build();
@@ -66,7 +73,7 @@ class ApplicationMatchingGrpcTest {
             assertEquals("application/pdf", response.getResumeContentType());
             assertTrue(response.getJobSnapshotJson().contains("Java Developer"));
             assertEquals("https://example.com/signed-cv", response.getResumeDownloadUrl());
-            verify(useCases).matchingInput(applicationId);
+            verify(storage).download(application);
         } finally {
             channel.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);
             server.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);

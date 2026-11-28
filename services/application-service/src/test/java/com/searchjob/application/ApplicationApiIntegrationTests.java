@@ -3,7 +3,7 @@ package com.searchjob.application;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
 import com.cloudinary.Api;
-import com.searchjob.application.adapter.out.messaging.ApplicationOutboxPublisher;
+import com.searchjob.application.infrastructure.messaging.ApplicationOutboxPublisher;
 import com.cloudinary.api.ApiResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.io.IOException;

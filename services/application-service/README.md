@@ -1,53 +1,79 @@
 # Application service
 
-This Spring Boot service uses Clean Architecture. The refactor preserves the existing REST API, PostgreSQL schema, gRPC protocol, Kafka events and runtime configuration.
+The service follows the four Clean Architecture layers. Each workflow has a focused input boundary and interactor. Presenters implement an output boundary owned by the use-case layer. Infrastructure implements the data-access and external-service interfaces required by use cases.
 
 ```text
 com.searchjob.application
-├── domain                     Application aggregate, status rules and business errors
-├── application
-│   ├── model                  Plain commands, caller context and results
-│   ├── port/in                REST/gRPC-facing use-case interface
-│   ├── port/out               Persistence, clients, storage, audit and transaction interfaces
-│   └── service                Framework-independent use-case implementation
-├── adapter
-│   ├── in/rest                HTTP validation, authentication mapping and error responses
-│   ├── in/grpc                Matching protocol and service authentication
-│   ├── out/persistence        JPA entities, domain mapping, JDBC audit/history and transactions
-│   ├── out/client             Job gRPC and Profile/Company HTTP integration
-│   ├── out/storage            Private Cloudinary resume snapshots
-│   └── out/messaging          Scheduled Kafka outbox publishing
-└── configuration              Spring composition, security, storage and OpenAPI
+|-- domain                         Entities and business rules
+|   |-- JobApplication             Status transitions and version checks
+|   |-- ApplicationStatus
+|   `-- ApplicationException       Failure categories; no HTTP status codes
+|-- usecase                        Application-specific business rules
+|   |-- boundary                   Per-workflow input boundaries and OutputBoundary
+|   |-- interactor                 One implementation per workflow; shared access policy
+|   |-- model                      Plain input commands and output data
+|   `-- gateway                    Persistence, services, audit and transaction interfaces
+|-- interfaceadapter               Controllers and presenters
+|   |-- controller/rest            Request validation and caller-to-input translation
+|   |-- controller/grpc            Matching request translation
+|   |-- presenter/rest             HTTP views, envelopes, legacy defaults and failure mapping
+|   `-- presenter/grpc             Use-case output to protobuf response
+`-- infrastructure                 Frameworks, drivers and composition
+    |-- configuration              Spring wiring, security and OpenAPI
+    |-- persistence                JPA/JDBC, entity mapping and transactions
+    |-- client                     HTTP/gRPC clients and gateway implementations
+    |-- storage                    Cloudinary resume snapshot driver
+    |-- messaging                  Kafka outbox publisher
+    |-- grpc                       Server lifecycle, TLS and service authentication
+    `-- web                        Operational health/readiness endpoints
 ```
 
-The domain and application layers depend only on the JDK. Adapters implement outbound ports and call inbound use cases. `UseCaseConfiguration` wires the implementation into Spring. HTTP DTOs translate validated requests into plain application commands; Spring `Authentication` is translated into an `Actor` before entering a use case.
+## Workflows and dependency direction
 
-`JobApplication` is a plain domain aggregate. `JobApplicationEntity` retains the existing JPA table/column mappings and `@Version`. `JpaApplicationStore` maps between them and copies the flushed version back to the aggregate before history and event creation.
+The nine input boundaries are `SubmitApplication`, `ListCandidateApplications`, `ListRecruiterApplications`, `GetApplicationDetail`, `GetApplicationHistory`, `DownloadApplicationResume`, `WithdrawApplication`, `UpdateApplicationStatus` and `GetApplicationMatchInput`. Each has its own `Input` data and a corresponding `*Interactor`; there is no combined `ApplicationService` or `ApplicationUseCases` facade.
+
+Submission follows this call flow:
+
+```text
+ApplicationController
+    -> SubmitApplication.execute(Input, OutputBoundary)
+        -> SubmitApplicationInteractor
+            -> JobApplication + usecase.gateway interfaces
+        -> OutputBoundary.present(ApplicationData)
+            -> ApplicationPresenter
+                -> Envelope<ApplicationView>
+```
+
+The controller knows the input boundary, not its implementation. The interactor knows the output boundary, not the REST/gRPC presenter. A synchronous generic output boundary lets presenters return their transport views without mutable request state in singleton beans. Presentation happens after the operation and any transaction finish.
+
+`domain` depends only on the JDK. `usecase` depends on `domain` and the JDK. `interfaceadapter` depends inward and does not import `infrastructure`. The Spring composition root constructs each interactor. Controller/presenter classes use Spring and protocol libraries at the external boundary; entities and use cases are framework independent.
+
+Gateway interfaces are retained for dependency inversion: business policy still needs separation from databases and external services. The earlier ports/adapters layout has been replaced with explicit workflow orchestration, input/output boundaries, separate output data and transport presenters.
 
 ## Compatibility and transactions
 
-- REST paths, methods, JSON fields, pagination, permissions and business error codes are preserved.
-- The Flyway V1 migration is unchanged. No database reset or data migration is needed.
-- Submission, withdrawal and status changes write the application, status history and outbox in the same `UnitOfWork`. `SpringUnitOfWork` uses the same transaction manager as JPA/JDBC.
-- A failed submission cleans up its copied CV after rollback. An unknown transaction outcome logs the asset for reconciliation without deleting it. Failures before callback registration clean up immediately.
-- CV copies and dependent-service calls retain their ordering; job acceptance is checked again after copying the CV.
-- Kafka event envelopes/payloads and matching gRPC messages remain compatible. Matching reads use `ApplicationUseCases`, without accessing JPA from the gRPC adapter.
-- Stored candidate/job snapshots remain historical data. Missing fields on older applications use the existing response defaults rather than fetching current profile data.
+- REST paths, methods, JSON fields, pagination, permissions and error codes remain unchanged. `FailurePresenter` maps failure categories to HTTP status codes.
+- REST records and `{ success, data }` envelopes belong to presenters. Legacy snapshot defaults are applied there, without changing stored snapshots or gRPC snapshot data.
+- Use-case output contains plain values, without exposing a domain aggregate or persistence entity to controllers.
+- The Flyway V1 migration and runtime configuration are unchanged. No database reset or schema migration is required.
+- Submission, withdrawal and status changes write application/history/outbox in one `UnitOfWork`. The JPA driver retains `@Version` and copies the flushed version back before audit/event creation.
+- Submission retains both job checks, CV copy ordering, rollback cleanup, and reconciliation logging for an unknown transaction outcome.
+- Matching gRPC messages and Kafka event envelopes/payloads remain compatible.
 
 ## Validation
 
-Use JDK 21 and Maven, or the bundled Maven wrapper:
+Use JDK 21 and Maven or the bundled wrapper:
 
 ```sh
-./mvnw test
+./mvnw clean test
 ```
 
 The REST integration suite requires a disposable PostgreSQL database. Set `APP_TEST_DB_URL`, `APP_TEST_DB_USER` and `APP_TEST_DB_PASSWORD`. The database name must start with `application_qa`; create its `application` schema before running tests. Fixtures truncate tables in that schema. Never point these variables at a shared or production database.
 
-To run the tests that do not need PostgreSQL:
+To run without PostgreSQL:
 
 ```sh
 ./mvnw -Dtest='!ApplicationApiIntegrationTests' test
 ```
 
-`CoreArchitectureTests` compiles all domain/application sources with an empty dependency classpath. It fails if these layers acquire Spring, persistence, transport or adapter dependencies. Domain tests cover status transitions, stale versions and withdrawal restrictions. Existing integration tests cover REST behavior, concurrent writes, atomic audit/outbox persistence and CV cleanup; transport/storage tests exercise gRPC authentication, TLS and Cloudinary handling.
+Architecture tests compile the domain independently, compile domain/use cases with only the JDK, and check that interface adapters do not import infrastructure. Interactor tests exercise presentation after transaction completion, stale-version rejection, caller isolation and CV cleanup after rollback. Existing REST, gRPC, TLS and storage tests verify external compatibility, concurrent writes and atomic persistence.
