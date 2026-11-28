@@ -114,6 +114,9 @@ public class KafkaNotificationConsumer {
                 }
                 default -> log.debug("[Kafka] Unhandled application event type: {}", eventType);
             }
+        } catch (IllegalArgumentException ex) {
+            log.error("[Kafka] Malformed or invalid application event payload: {}", ex.getMessage());
+            throw ex;
         } catch (Exception ex) {
             log.error("[Kafka] Failed to process application event", ex);
             throw new IllegalStateException("Failed to process application event", ex);
@@ -142,7 +145,10 @@ public class KafkaNotificationConsumer {
             metadata.put("orderId", orderId);
             metadata.put("amount", amount);
             String eventId = text(root, "event_id", text(root, "eventId"));
-            metadata.put("eventId", eventId.isBlank() && !orderId.isBlank() ? eventType + ":" + orderId : eventId);
+            if (eventId.isBlank() && !orderId.isBlank()) {
+                eventId = eventType + ":" + orderId;
+            }
+            putEventIdIfPresent(metadata, eventId);
 
             if (userId.isBlank()) {
                 log.warn("[Kafka] Payment event without user_id: {}", message);
@@ -196,6 +202,9 @@ public class KafkaNotificationConsumer {
                         metadata
                 ));
             }
+        } catch (IllegalArgumentException ex) {
+            log.error("[Kafka] Malformed or invalid payment event payload: {}", ex.getMessage());
+            throw ex;
         } catch (Exception ex) {
             log.error("[Kafka] Failed to process payment event", ex);
             throw new IllegalStateException("Failed to process payment event", ex);
