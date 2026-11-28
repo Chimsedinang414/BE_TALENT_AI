@@ -2,7 +2,12 @@ package com.searchjob.payment.application.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.payment.adapter.out.gateway.PaymentGatewayRegistry;
+import com.searchjob.payment.adapter.out.gateway.PaymentSignatureUtils;
+import com.searchjob.payment.adapter.out.gateway.casso.CassoAdapter;
+import com.searchjob.payment.adapter.out.gateway.vietqr.VietQrAdapter;
 import com.searchjob.payment.adapter.out.messaging.JacksonEventPayloadSerializerAdapter;
+import com.searchjob.payment.config.CassoProperties;
+import com.searchjob.payment.config.VietQrProperties;
 import com.searchjob.payment.application.port.out.OrderPersistencePort;
 import com.searchjob.payment.application.port.out.OutboxPersistencePort;
 import com.searchjob.payment.application.port.out.PaymentGatewayPort;
@@ -127,6 +132,58 @@ class PaymentWebhookApplicationServiceTest {
         assertThat(outbox.getEventType()).isEqualTo("payment.completed");
         assertThat(outbox.getAggregateType()).isEqualTo("Order");
         assertThat(outbox.getPayload()).contains(orderId.toString());
+    }
+
+    @Test
+    @DisplayName("processes a signed Casso transfer for an existing VietQR order")
+    void should_process_casso_transfer_for_vietqr_order() throws Exception {
+        long orderCode = 1729482103948L;
+        UUID orderId = UUID.randomUUID();
+        Order order = new Order(
+                orderId, orderCode, UUID.randomUUID(), ItemType.SUBSCRIPTION, "plan-basic",
+                BigDecimal.valueOf(100000), "VND", "Test", OrderStatus.PENDING,
+                "http://pay", "qr", Instant.now().plusSeconds(600));
+        order.setPaymentProvider("VIETQR");
+        orderRepo.saveOrder(order);
+
+        String payload = """
+                {"error":0,"data":{"id":6785,"reference":"BANK-REF-01","description":"DH1729482103948","amount":100000,"accountNumber":"0123456789"}}
+                """;
+        long timestamp = System.currentTimeMillis();
+        String canonicalPayload = """
+                {"data":{"accountNumber":"0123456789","amount":100000,"description":"DH1729482103948","id":6785,"reference":"BANK-REF-01"},"error":0}
+                """.trim();
+        String signature = PaymentSignatureUtils.hmacSha512(
+                timestamp + "." + canonicalPayload, "casso-test-signing-key");
+        String headers = new ObjectMapper().writeValueAsString(
+                Map.of("X-Casso-Signature", "t=" + timestamp + ",v1=" + signature));
+
+        CassoProperties cassoProperties = new CassoProperties();
+        cassoProperties.setWebhookSecret("casso-test-signing-key");
+        VietQrProperties vietQrProperties = new VietQrProperties();
+        CassoAdapter cassoAdapter = new CassoAdapter(
+                cassoProperties,
+                new VietQrAdapter(vietQrProperties, new ObjectMapper().findAndRegisterModules()),
+                vietQrProperties,
+                new ObjectMapper().findAndRegisterModules());
+        PaymentWebhookApplicationService cassoWebhookService = new PaymentWebhookApplicationService(
+                orderRepo,
+                transactionRepo,
+                outboxRepo,
+                new WebhookAuditApplicationService(webhookLogRepo, TransactionPort.direct()),
+                new PaymentGatewayRegistry(List.of(paymentGateway, cassoAdapter)),
+                new JacksonEventPayloadSerializerAdapter(new ObjectMapper().findAndRegisterModules()),
+                TransactionPort.direct()
+        );
+
+        cassoWebhookService.processWebhook("CASSO", payload, headers, "127.0.0.1");
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(transactionRepo.transactions).hasSize(1);
+        assertThat(transactionRepo.transactions.get(0).getProvider()).isEqualTo("CASSO");
+        assertThat(transactionRepo.transactions.get(0).getProviderTxnId()).isEqualTo("CASSO-6785");
+        assertThat(outboxRepo.events).hasSize(1);
+        assertThat(outboxRepo.events.get(0).getEventType()).isEqualTo("payment.completed");
     }
 
     @Test

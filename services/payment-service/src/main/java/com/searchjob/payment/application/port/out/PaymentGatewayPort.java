@@ -13,6 +13,10 @@ public interface PaymentGatewayPort {
 
     PaymentWebhookNotification parseAndVerifyWebhook(String rawPayload);
 
+    default PaymentWebhookNotification parseAndVerifyWebhook(String rawPayload, String headersJson) {
+        return parseAndVerifyWebhook(rawPayload);
+    }
+
     PaymentLinkResult getPaymentLinkInfo(Long orderCode);
 
     default PaymentLinkResult getPaymentLinkInfo(Long orderCode, String providerOrderId) {

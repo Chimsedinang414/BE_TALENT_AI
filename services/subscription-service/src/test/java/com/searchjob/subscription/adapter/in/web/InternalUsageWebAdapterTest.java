@@ -1,11 +1,11 @@
-package com.searchjob.subscription.controller;
+package com.searchjob.subscription.adapter.in.web;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.subscription.domain.model.UsageResult;
+import com.searchjob.subscription.domain.port.in.UsageUseCase;
 import com.searchjob.subscription.dto.request.UsageConsumeRequest;
-import com.searchjob.subscription.dto.response.UsageConsumeResponse;
 import com.searchjob.subscription.exception.GlobalExceptionHandler;
 import com.searchjob.subscription.exception.QuotaExceededException;
-import com.searchjob.subscription.service.SubscriptionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,17 +19,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class InternalUsageControllerTest {
+class InternalUsageWebAdapterTest {
 
     private MockMvc mockMvc;
-    private StubSubscriptionService subscriptionService;
+    private StubUsageUseCase usageUseCase;
     private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
-        subscriptionService = new StubSubscriptionService();
+        usageUseCase = new StubUsageUseCase();
         objectMapper = new ObjectMapper().findAndRegisterModules();
-        InternalUsageController controller = new InternalUsageController(subscriptionService);
+        InternalUsageWebAdapter controller = new InternalUsageWebAdapter(usageUseCase);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -53,10 +53,27 @@ class InternalUsageControllerTest {
     }
 
     @Test
+    @DisplayName("POST /api/v1/internal/subscriptions/usage/consume returns actual usage when UNLIMITED")
+    void should_return_actual_usage_when_unlimited() throws Exception {
+        UUID userId = UUID.randomUUID();
+        usageUseCase.simulateUnlimited = true;
+        UsageConsumeRequest request = new UsageConsumeRequest(userId, "UNLIMITED_SEARCH", 2);
+
+        mockMvc.perform(post("/api/v1/internal/subscriptions/usage/consume")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.allowed").value(true))
+                .andExpect(jsonPath("$.currentUsage").value(12))
+                .andExpect(jsonPath("$.limit").value(-1))
+                .andExpect(jsonPath("$.remaining").value(-1));
+    }
+
+    @Test
     @DisplayName("POST /api/v1/internal/subscriptions/usage/consume returns 403 QUOTA_EXCEEDED when quota exhausted")
     void should_return_403_when_quota_exhausted() throws Exception {
         UUID userId = UUID.randomUUID();
-        subscriptionService.simulateExceeded = true;
+        usageUseCase.simulateExceeded = true;
         UsageConsumeRequest request = new UsageConsumeRequest(userId, "MAX_POSTS", 1);
 
         mockMvc.perform(post("/api/v1/internal/subscriptions/usage/consume")
@@ -86,20 +103,19 @@ class InternalUsageControllerTest {
                 .andExpect(jsonPath("$.error.fieldErrors").isArray());
     }
 
-    private static class StubSubscriptionService extends SubscriptionService {
+    private static class StubUsageUseCase implements UsageUseCase {
         boolean simulateExceeded = false;
-
-        public StubSubscriptionService() {
-            super(null, null, null, null);
-        }
+        boolean simulateUnlimited = false;
 
         @Override
-        public UsageConsumeResponse consumeUsage(UUID userId, String featureKey, int requestedQuantity) {
+        public UsageResult consumeUsage(UUID userId, String featureKey, int quantity) {
             if (simulateExceeded) {
                 throw new QuotaExceededException("Hết hạn mức " + featureKey, featureKey, 10, 10);
             }
-            return new UsageConsumeResponse(true, featureKey, 4, 10, 6);
+            if (simulateUnlimited) {
+                return new UsageResult(featureKey, 12, Integer.MAX_VALUE, Integer.MAX_VALUE, true);
+            }
+            return new UsageResult(featureKey, 4, 6, 10, false);
         }
     }
 }
-

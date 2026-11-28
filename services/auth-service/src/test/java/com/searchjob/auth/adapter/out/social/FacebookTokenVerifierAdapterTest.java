@@ -71,6 +71,19 @@ class FacebookTokenVerifierAdapterTest {
     }
 
     @Test
+    @DisplayName("Should reject Facebook login when the expected app ID is not configured")
+    void should_throwSocialAuthException_whenAppIdMissing() {
+        RestTemplate restTemplate = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
+        FacebookTokenVerifierAdapter adapter = new FacebookTokenVerifierAdapter(restTemplate);
+
+        assertThatThrownBy(() -> adapter.verify("valid-looking-token"))
+                .isInstanceOf(SocialAuthException.class)
+                .hasMessageContaining("app ID is not configured");
+        server.verify();
+    }
+
+    @Test
     @DisplayName("Should reject token when Facebook app_id mismatches configured app ID")
     void should_throwSocialAuthException_when_appIdMismatches() {
         RestTemplate restTemplate = new RestTemplate();
@@ -91,7 +104,10 @@ class FacebookTokenVerifierAdapterTest {
     void should_throwSocialAuthException_when_emailMissing() {
         RestTemplate restTemplate = new RestTemplate();
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
-        FacebookTokenVerifierAdapter adapter = new FacebookTokenVerifierAdapter(restTemplate);
+        FacebookTokenVerifierAdapter adapter = new FacebookTokenVerifierAdapter(restTemplate, "expected-app-id");
+
+        server.expect(requestTo("https://graph.facebook.com/app?fields=id&access_token=no-email"))
+                .andRespond(withSuccess("{\"id\":\"expected-app-id\"}", MediaType.APPLICATION_JSON));
 
         server.expect(requestTo("https://graph.facebook.com/me?fields=id,name,email,picture.width(250).height(250)&access_token=no-email"))
                 .andRespond(withSuccess("{\"id\":\"fb-1\",\"name\":\"No Email\"}", MediaType.APPLICATION_JSON));
@@ -107,8 +123,10 @@ class FacebookTokenVerifierAdapterTest {
     void should_wrapHttpNetworkAndMalformedErrors() {
         RestTemplate restTemplate = new RestTemplate();
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
-        FacebookTokenVerifierAdapter adapter = new FacebookTokenVerifierAdapter(restTemplate);
+        FacebookTokenVerifierAdapter adapter = new FacebookTokenVerifierAdapter(restTemplate, "expected-app-id");
 
+        server.expect(requestTo("https://graph.facebook.com/app?fields=id&access_token=no-id"))
+                .andRespond(withSuccess("{\"id\":\"expected-app-id\"}", MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://graph.facebook.com/me?fields=id,name,email,picture.width(250).height(250)&access_token=no-id"))
                 .andRespond(withSuccess("{\"email\":\"x@y.com\"}", MediaType.APPLICATION_JSON));
         assertThatThrownBy(() -> adapter.verify("no-id"))
@@ -116,6 +134,8 @@ class FacebookTokenVerifierAdapterTest {
                 .hasMessageContaining("Invalid token response");
 
         server.reset();
+        server.expect(requestTo("https://graph.facebook.com/app?fields=id&access_token=unauthorized"))
+                .andRespond(withSuccess("{\"id\":\"expected-app-id\"}", MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://graph.facebook.com/me?fields=id,name,email,picture.width(250).height(250)&access_token=unauthorized"))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED).body("{\"error\":{\"message\":\"Bad token\"}}"));
         assertThatThrownBy(() -> adapter.verify("unauthorized"))
@@ -123,6 +143,8 @@ class FacebookTokenVerifierAdapterTest {
                 .hasMessageContaining("verification failed");
 
         server.reset();
+        server.expect(requestTo("https://graph.facebook.com/app?fields=id&access_token=net-fail"))
+                .andRespond(withSuccess("{\"id\":\"expected-app-id\"}", MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://graph.facebook.com/me?fields=id,name,email,picture.width(250).height(250)&access_token=net-fail"))
                 .andRespond(withException(new IOException("Timeout")));
         assertThatThrownBy(() -> adapter.verify("net-fail"))

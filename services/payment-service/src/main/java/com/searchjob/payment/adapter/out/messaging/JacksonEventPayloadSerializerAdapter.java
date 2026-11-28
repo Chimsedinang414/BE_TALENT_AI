@@ -35,6 +35,7 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
                 order.getId(),
                 order.getOrderCode(),
                 order.getUserId(),
+                order.getUserEmail(),
                 order.getItemType().name(),
                 order.getItemId(),
                 order.getAmount(),
@@ -53,6 +54,7 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
                 order.getId(),
                 order.getOrderCode(),
                 order.getUserId(),
+                order.getUserEmail(),
                 order.getAmount(),
                 order.getCurrency(),
                 order.getPaymentProvider(),
@@ -107,6 +109,7 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
                 order.getId(),
                 order.getOrderCode(),
                 order.getUserId(),
+                order.getUserEmail(),
                 order.getItemType(),
                 order.getItemId(),
                 order.getPaymentProvider(),
@@ -147,6 +150,7 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
             );
             order.setPaymentProvider(payload.paymentProvider());
             order.setProviderOrderId(payload.providerOrderId());
+            order.setUserEmail(payload.userEmail());
             order.setCreatedAt(payload.createdAt());
             order.setUpdatedAt(payload.updatedAt());
             return Optional.of(order);
@@ -167,6 +171,7 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
             UUID orderId,
             Long orderCode,
             UUID userId,
+            String userEmail,
             ItemType itemType,
             String itemId,
             String paymentProvider,

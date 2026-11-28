@@ -116,6 +116,7 @@ public class OrderApplicationService implements OrderUseCases {
                     expiresAt
             );
             draft.setPaymentProvider(provider);
+            draft.setUserEmail(command.userEmail());
 
             pendingOrder = transactionPort.inTransaction(() -> orderRepository.saveOrder(draft));
             log.info("Created local pending order: id={}, orderCode={}, amount={}",

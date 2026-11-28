@@ -1,9 +1,9 @@
-package com.searchjob.subscription.controller;
+package com.searchjob.subscription.adapter.in.web;
 
-import com.searchjob.subscription.dto.response.QuotaInfo;
-import com.searchjob.subscription.dto.response.SubscriptionResponse;
+import com.searchjob.subscription.domain.model.SubscriptionStatus;
+import com.searchjob.subscription.domain.model.SubscriptionView;
+import com.searchjob.subscription.domain.port.in.SubscriptionUseCase;
 import com.searchjob.subscription.exception.GlobalExceptionHandler;
-import com.searchjob.subscription.service.SubscriptionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,15 +21,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class SubscriptionControllerTest {
+class SubscriptionWebAdapterTest {
 
     private MockMvc mockMvc;
-    private StubSubscriptionService subscriptionService;
 
     @BeforeEach
     void setUp() {
-        subscriptionService = new StubSubscriptionService();
-        SubscriptionController controller = new SubscriptionController(subscriptionService);
+        SubscriptionWebAdapter controller = new SubscriptionWebAdapter(new StubSubscriptionUseCase());
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -52,23 +50,28 @@ class SubscriptionControllerTest {
                 .andExpect(jsonPath("$.quotas.MAX_POSTS.remaining").value(7));
     }
 
-    private static class StubSubscriptionService extends SubscriptionService {
-        public StubSubscriptionService() {
-            super(null, null, null, null);
+    private static class StubSubscriptionUseCase implements SubscriptionUseCase {
+        @Override
+        public SubscriptionView getCurrentSubscription(UUID userId) {
+            return new SubscriptionView(
+                    UUID.randomUUID(),
+                    userId,
+                    "BASIC",
+                    "Gói Tiêu Chuẩn",
+                    SubscriptionStatus.ACTIVE,
+                    Instant.now().minusSeconds(86400),
+                    Instant.now().plusSeconds(86400 * 29),
+                    Map.of("MAX_POSTS", new SubscriptionView.QuotaDetail(10, 3, 7))
+            );
         }
 
         @Override
-        public SubscriptionResponse getCurrentSubscription(UUID userId) {
-            return new SubscriptionResponse(
-                    UUID.randomUUID(),
-                    new SubscriptionResponse.PlanSummary("BASIC", "Gói Tiêu Chuẩn"),
-                    "ACTIVE",
-                    Instant.now().minusSeconds(86400),
-                    Instant.now().plusSeconds(86400 * 29),
-                    29,
-                    Map.of("MAX_POSTS", new QuotaInfo(10, 3, 7))
-            );
+        public void activateSubscription(UUID userId, String planIdOrCode, UUID orderId, Instant paymentTime) {
+        }
+
+        @Override
+        public int expireOverdueSubscriptions() {
+            return 0;
         }
     }
 }
-

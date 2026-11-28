@@ -2,9 +2,14 @@ package com.searchjob.subscription.adapter.in.web;
 
 import com.searchjob.subscription.domain.model.SubscriptionView;
 import com.searchjob.subscription.domain.port.in.SubscriptionUseCase;
+import com.searchjob.subscription.dto.response.ErrorResponse;
+import com.searchjob.subscription.dto.response.QuotaInfo;
 import com.searchjob.subscription.dto.response.SubscriptionResponse;
-import com.searchjob.subscription.security.JwtAuthenticationFilter;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
@@ -15,12 +20,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
  * Inbound web adapter for Subscription use cases.
- * Replaces legacy {@link com.searchjob.subscription.controller.SubscriptionController}.
  */
 @RestController
 @RequestMapping("/api/v1/subscriptions")
@@ -35,7 +40,15 @@ public class SubscriptionWebAdapter {
     }
 
     @GetMapping("/me")
-    @Operation(summary = "Lấy thông tin gói dịch vụ hiện tại và hạn mức còn lại")
+    @Operation(summary = "Lấy thông tin gói dịch vụ hiện tại và hạn mức (Quotas) còn lại của nhà tuyển dụng")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Thông tin thuê bao và hạn mức",
+                    content = @Content(schema = @Schema(implementation = SubscriptionResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Chưa đăng nhập hoặc token không hợp lệ",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Yêu cầu quyền ROLE_RECRUITER hoặc ROLE_ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     public ResponseEntity<SubscriptionResponse> getMySubscription(Authentication authentication) {
         UUID userId = extractUserId(authentication);
         SubscriptionView view = subscriptionUseCase.getCurrentSubscription(userId);
@@ -53,17 +66,9 @@ public class SubscriptionWebAdapter {
                 ? Math.max(0, ChronoUnit.SECONDS.between(Instant.now(), view.expiresAt()) / 86400L)
                 : 0;
 
-        // Convert domain QuotaDetail map to response QuotaInfo map
-        Map<String, com.searchjob.subscription.dto.response.QuotaInfo> quotaInfoMap = new java.util.LinkedHashMap<>();
-        view.quotas().forEach((key, detail) -> {
-            if (Boolean.TRUE.equals(detail.limit()) || Boolean.FALSE.equals(detail.limit())) {
-                quotaInfoMap.put(key, new com.searchjob.subscription.dto.response.QuotaInfo(
-                        detail.limit(), detail.used(), detail.remaining()));
-            } else {
-                quotaInfoMap.put(key, new com.searchjob.subscription.dto.response.QuotaInfo(
-                        detail.limit(), detail.used(), detail.remaining()));
-            }
-        });
+        Map<String, QuotaInfo> quotaInfoMap = new LinkedHashMap<>();
+        view.quotas().forEach((key, detail) ->
+                quotaInfoMap.put(key, new QuotaInfo(detail.limit(), detail.used(), detail.remaining())));
 
         return new SubscriptionResponse(
                 view.id(),

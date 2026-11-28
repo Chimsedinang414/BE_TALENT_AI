@@ -32,8 +32,13 @@ import java.util.function.Function;
 public class PaymentWebMapper {
 
     public CreateOrderCommand toCommand(UUID userId, CreateOrderRequest request, String idempotencyKey) {
+        return toCommand(userId, null, request, idempotencyKey);
+    }
+
+    public CreateOrderCommand toCommand(UUID userId, String userEmail, CreateOrderRequest request, String idempotencyKey) {
         return new CreateOrderCommand(
                 userId,
+                userEmail,
                 request.itemType(),
                 request.itemId(),
                 request.amount(),

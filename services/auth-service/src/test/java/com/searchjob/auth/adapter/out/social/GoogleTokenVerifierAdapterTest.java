@@ -65,6 +65,19 @@ class GoogleTokenVerifierAdapterTest {
     }
 
     @Test
+    @DisplayName("Should reject Google login when the expected client ID is not configured")
+    void should_throwSocialAuthException_whenClientIdMissing() {
+        RestTemplate restTemplate = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
+        GoogleTokenVerifierAdapter adapter = new GoogleTokenVerifierAdapter(restTemplate);
+
+        assertThatThrownBy(() -> adapter.verify("valid-looking-token"))
+                .isInstanceOf(SocialAuthException.class)
+                .hasMessageContaining("client ID is not configured");
+        server.verify();
+    }
+
+    @Test
     @DisplayName("Should reject Google token when audience does not match configured client ID")
     void should_throwSocialAuthException_when_audienceMismatches() {
         RestTemplate restTemplate = new RestTemplate();
@@ -91,12 +104,13 @@ class GoogleTokenVerifierAdapterTest {
     void should_throwSocialAuthException_when_claimsMissing() {
         RestTemplate restTemplate = new RestTemplate();
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
-        GoogleTokenVerifierAdapter adapter = new GoogleTokenVerifierAdapter(restTemplate);
+        GoogleTokenVerifierAdapter adapter = new GoogleTokenVerifierAdapter(restTemplate, "expected-client-id");
 
         server.expect(requestTo("https://oauth2.googleapis.com/tokeninfo?id_token=no-email"))
                 .andRespond(withSuccess("""
                         {
                           "sub": "g-999",
+                          "aud": "expected-client-id",
                           "name": "No Email"
                         }
                         """, MediaType.APPLICATION_JSON));
@@ -112,7 +126,7 @@ class GoogleTokenVerifierAdapterTest {
     void should_wrapHttpAndRestClientErrors() {
         RestTemplate restTemplate = new RestTemplate();
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
-        GoogleTokenVerifierAdapter adapter = new GoogleTokenVerifierAdapter(restTemplate);
+        GoogleTokenVerifierAdapter adapter = new GoogleTokenVerifierAdapter(restTemplate, "expected-client-id");
 
         server.expect(requestTo("https://oauth2.googleapis.com/tokeninfo?id_token=invalid-jwt"))
                 .andRespond(withStatus(HttpStatus.BAD_REQUEST).body("{\"error_description\":\"Invalid Value\"}"));

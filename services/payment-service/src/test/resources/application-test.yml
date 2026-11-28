@@ -45,6 +45,8 @@ payment:
     template: compact2
     webhook-secret: test-secret
     base-url: https://img.vietqr.io
+  casso:
+    webhook-secret: casso-test-secret
   order-expiry-minutes: 15
   pricing:
     subscription-service-url: ""

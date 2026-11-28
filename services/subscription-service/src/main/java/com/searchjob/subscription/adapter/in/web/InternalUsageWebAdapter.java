@@ -3,8 +3,13 @@ package com.searchjob.subscription.adapter.in.web;
 import com.searchjob.subscription.domain.model.UsageResult;
 import com.searchjob.subscription.domain.port.in.UsageUseCase;
 import com.searchjob.subscription.dto.request.UsageConsumeRequest;
+import com.searchjob.subscription.dto.response.ErrorResponse;
 import com.searchjob.subscription.dto.response.UsageConsumeResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Inbound web adapter: internal quota consumption.
- * Replaces legacy {@link com.searchjob.subscription.controller.InternalUsageController}.
  *
  * <p>Security: protected by {@link com.searchjob.subscription.adapter.in.security.InternalApiSecretFilter}
  * which enforces the X-Internal-Secret header. [Fix C-04-sub]
@@ -32,7 +36,16 @@ public class InternalUsageWebAdapter {
     }
 
     @PostMapping("/consume")
-    @Operation(summary = "Kiểm tra và trừ hạn mức (Dành cho job-posting-service)")
+    @Operation(summary = "Kiểm tra và trừ hạn mức sử dụng tính năng (Dành cho job-posting-service / candidate search)",
+               description = "Nếu còn hạn mức, trả về 200 OK kèm số lượng còn lại. Nếu hết hạn mức, trả về 403 QUOTA_EXCEEDED.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Hạn mức hợp lệ và đã được trừ",
+                    content = @Content(schema = @Schema(implementation = UsageConsumeResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Dữ liệu đầu vào không hợp lệ",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Đã dùng hết hạn mức của gói (QUOTA_EXCEEDED)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     public ResponseEntity<UsageConsumeResponse> consumeUsage(@Valid @RequestBody UsageConsumeRequest request) {
         UsageResult result = usageUseCase.consumeUsage(
                 request.userId(), request.featureKey(), request.getEffectiveQuantity());
@@ -41,8 +54,6 @@ public class InternalUsageWebAdapter {
         int remainingInt = result.unlimited() ? -1 : result.remaining();
 
         return ResponseEntity.ok(new UsageConsumeResponse(
-                true, result.featureKey(),
-                result.unlimited() ? 0 : (result.limit() - result.remaining()),
-                limitInt, remainingInt));
+                true, result.featureKey(), result.used(), limitInt, remainingInt));
     }
 }

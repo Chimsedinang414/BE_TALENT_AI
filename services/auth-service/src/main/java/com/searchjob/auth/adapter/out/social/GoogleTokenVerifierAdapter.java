@@ -52,6 +52,9 @@ public class GoogleTokenVerifierAdapter implements SocialTokenVerifierPort {
         if (token == null || token.isBlank()) {
             throw new SocialAuthException("Google ID token cannot be empty");
         }
+        if (expectedClientId == null) {
+            throw new SocialAuthException("Google OAuth client ID is not configured");
+        }
 
         try {
             log.debug("[GoogleOAuth] Verifying token with Google tokeninfo endpoint");
@@ -68,14 +71,12 @@ public class GoogleTokenVerifierAdapter implements SocialTokenVerifierPort {
                 throw new SocialAuthException("Invalid token response from Google");
             }
 
-            if (expectedClientId != null) {
-                String aud = (String) body.get("aud");
-                if (aud == null || !aud.equals(expectedClientId)) {
-                    log.warn("[GoogleOAuth] Token audience mismatch. Expected: {}, Actual: {}",
-                            expectedClientId, aud);
-                    throw new SocialAuthException(
-                            "Google token was not issued for this application (audience mismatch)");
-                }
+            String aud = (String) body.get("aud");
+            if (aud == null || !aud.equals(expectedClientId)) {
+                log.warn("[GoogleOAuth] Token audience mismatch. Expected: {}, Actual: {}",
+                        expectedClientId, aud);
+                throw new SocialAuthException(
+                        "Google token was not issued for this application (audience mismatch)");
             }
 
             String providerUserId = (String) body.get("sub");

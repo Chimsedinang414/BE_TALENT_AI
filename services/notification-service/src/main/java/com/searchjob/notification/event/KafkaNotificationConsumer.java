@@ -2,10 +2,10 @@ package com.searchjob.notification.event;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.notification.domain.port.in.NotificationUseCase;
 import com.searchjob.notification.dto.CreateNotificationRequest;
 import com.searchjob.notification.entity.NotificationChannel;
 import com.searchjob.notification.entity.NotificationType;
-import com.searchjob.notification.service.NotificationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,11 +20,11 @@ public class KafkaNotificationConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaNotificationConsumer.class);
 
-    private final NotificationService notificationService;
+    private final NotificationUseCase notificationService;
     private final ObjectMapper objectMapper;
 
     @Autowired
-    public KafkaNotificationConsumer(NotificationService notificationService, ObjectMapper objectMapper) {
+    public KafkaNotificationConsumer(NotificationUseCase notificationService, ObjectMapper objectMapper) {
         this.notificationService = notificationService;
         this.objectMapper = objectMapper;
     }
@@ -225,10 +225,13 @@ public class KafkaNotificationConsumer {
             String subscriptionId = text(payload, "subscription_id", text(payload, "subscriptionId"));
             Map<String, Object> metadata = new HashMap<>();
             metadata.put("subscriptionId", subscriptionId);
-            metadata.put("eventId", text(root, "event_id", text(root, "eventId")));
+            putEventIdIfPresent(metadata, text(root, "event_id", text(root, "eventId")));
             notificationService.create(new CreateNotificationRequest(
                     userId, null, NotificationType.SUBSCRIPTION_EXPIRED.getCode(), NotificationChannel.IN_APP.getCode(),
                     "Gói dịch vụ đã hết hạn", "Gói " + planName + " của bạn đã hết hạn.", "/subscription", metadata));
+        } catch (IllegalArgumentException ex) {
+            log.error("[Kafka] Malformed or invalid subscription event payload: {}", ex.getMessage());
+            throw ex;
         } catch (Exception ex) {
             log.error("[Kafka] Failed to process subscription event", ex);
             throw new IllegalStateException("Failed to process subscription event", ex);
@@ -251,13 +254,16 @@ public class KafkaNotificationConsumer {
             Map<String, Object> metadata = new HashMap<>();
             metadata.put("companyId", text(payload, "company_id", text(payload, "companyId")));
             metadata.put("verificationStatus", status);
-            metadata.put("eventId", text(root, "event_id", text(root, "eventId")));
+            putEventIdIfPresent(metadata, text(root, "event_id", text(root, "eventId")));
             notificationService.create(new CreateNotificationRequest(
                     userId, recipientEmail, NotificationType.COMPANY_VERIFICATION.getCode(),
                     recipientEmail.isBlank() ? NotificationChannel.IN_APP.getCode() : NotificationChannel.IN_APP_AND_EMAIL.getCode(),
                     "Cập nhật xác minh doanh nghiệp",
                     "Hồ sơ " + companyName + " " + statusText + ".",
                     "/recruiter/company", metadata));
+        } catch (IllegalArgumentException ex) {
+            log.error("[Kafka] Malformed or invalid company event payload: {}", ex.getMessage());
+            throw ex;
         } catch (Exception ex) {
             log.error("[Kafka] Failed to process company event", ex);
             throw new IllegalStateException("Failed to process company event", ex);
@@ -295,9 +301,18 @@ public class KafkaNotificationConsumer {
                         metadata.isEmpty() ? null : metadata
                 ));
             }
+        } catch (IllegalArgumentException ex) {
+            log.error("[Kafka] Malformed or invalid notification command: {}", ex.getMessage());
+            throw ex;
         } catch (Exception ex) {
             log.error("[Kafka] Failed to process notification command", ex);
             throw new IllegalStateException("Failed to process notification command", ex);
+        }
+    }
+
+    private void putEventIdIfPresent(Map<String, Object> metadata, String eventId) {
+        if (eventId != null && !eventId.isBlank()) {
+            metadata.put("eventId", eventId.trim());
         }
     }
 

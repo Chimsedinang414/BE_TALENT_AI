@@ -75,6 +75,8 @@ payment:
     template: ${VIETQR_TEMPLATE:compact2}
     webhook-secret: ${VIETQR_WEBHOOK_SECRET:}
     base-url: ${VIETQR_BASE_URL:https://img.vietqr.io}
+  casso:
+    webhook-secret: ${CASSO_WEBHOOK_SECRET:}
   momo:
     partner-code: ${MOMO_PARTNER_CODE:}
     access-key: ${MOMO_ACCESS_KEY:}

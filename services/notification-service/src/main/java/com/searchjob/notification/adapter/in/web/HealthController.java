@@ -1,4 +1,4 @@
-package com.searchjob.notification.controller;
+package com.searchjob.notification.adapter.in.web;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,4 +24,3 @@ public class HealthController {
         return Map.of("status", "ready", "service", "notification-service", "timestamp", Instant.now().toString());
     }
 }
-

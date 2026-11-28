@@ -20,6 +20,10 @@ const documentationRoutes = require('./routes/documentation');
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
+// Trust 1 reverse-proxy hop (Nginx / Cloudflare / ALB) so express-rate-limit uses real client IP
+const trustProxyHops = parseInt(process.env.TRUST_PROXY || '1', 10);
+app.set('trust proxy', Number.isNaN(trustProxyHops) ? 1 : trustProxyHops);
+
 // ---- Security headers ----
 app.use(helmet());
 

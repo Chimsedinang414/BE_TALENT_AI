@@ -105,6 +105,17 @@ class WebhookControllerTest {
                 .andExpect(jsonPath("$.return_message").value("success"));
     }
 
+    @Test
+    @DisplayName("POST /api/v1/webhooks/casso returns the strict-mode acknowledgement")
+    void should_acknowledge_casso_callback() throws Exception {
+        mockMvc.perform(post("/api/v1/webhooks/casso")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"error\":0,\"data\":{}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Webhook processed successfully"));
+    }
+
     private static class StubWebhookService implements PaymentWebhookUseCase {
         boolean shouldFailSignature = false;
 

@@ -70,6 +70,26 @@ class OrderControllerTest {
     }
 
     @Test
+    @DisplayName("POST /api/v1/orders accepts CASSO confirmation for VietQR")
+    void should_create_order_with_casso_confirmation() throws Exception {
+        UUID userId = UUID.randomUUID();
+        var auth = new UsernamePasswordAuthenticationToken(
+                userId, null, List.of(new SimpleGrantedAuthority("ROLE_RECRUITER")));
+        CreateOrderRequest request = new CreateOrderRequest(
+                ItemType.SUBSCRIPTION, "plan-basic", BigDecimal.valueOf(499000),
+                "Thanh toan goi Basic", "CASSO",
+                "http://localhost:3000/success", "http://localhost:3000/cancel");
+
+        mockMvc.perform(post("/api/v1/orders")
+                        .principal(auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.paymentProvider").value("CASSO"))
+                .andExpect(jsonPath("$.paymentUrl").value("https://img.vietqr.io/image/test.png"));
+    }
+
+    @Test
     @DisplayName("POST /api/v1/payments alias creates order and returns 201 Created")
     void should_create_order_via_payments_alias() throws Exception {
         UUID userId = UUID.randomUUID();

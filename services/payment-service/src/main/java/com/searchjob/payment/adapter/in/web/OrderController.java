@@ -76,7 +76,8 @@ public class OrderController {
             @Valid @RequestBody CreateOrderRequest request,
             Authentication authentication) {
         UUID userId = (UUID) authentication.getPrincipal();
-        Order order = orderService.createOrder(webMapper.toCommand(userId, request, idempotencyKey));
+        String userEmail = authentication.getDetails() instanceof String s ? s : null;
+        Order order = orderService.createOrder(webMapper.toCommand(userId, userEmail, request, idempotencyKey));
         return ResponseEntity.status(HttpStatus.CREATED).body(webMapper.toOrderResponse(order));
     }
 

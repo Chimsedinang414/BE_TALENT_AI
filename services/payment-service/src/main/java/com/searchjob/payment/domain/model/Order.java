@@ -14,6 +14,7 @@ public class Order {
     private UUID id;
     private Long orderCode;
     private UUID userId;
+    private String userEmail;
     private ItemType itemType;
     private String itemId;
     private String paymentProvider = "VIETQR";
@@ -118,6 +119,8 @@ public class Order {
     public void setOrderCode(Long orderCode) { this.orderCode = orderCode; }
     public UUID getUserId() { return userId; }
     public void setUserId(UUID userId) { this.userId = userId; }
+    public String getUserEmail() { return userEmail; }
+    public void setUserEmail(String userEmail) { this.userEmail = userEmail; }
     public ItemType getItemType() { return itemType; }
     public void setItemType(ItemType itemType) { this.itemType = itemType; }
     public String getItemId() { return itemId; }

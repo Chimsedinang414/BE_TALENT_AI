@@ -86,6 +86,6 @@ class AuthApiDocumentationTest {
                 .get("application/json").getExample();
         org.assertj.core.api.Assertions.assertThat(errorExample).containsKey("error");
         Map errorMap = (Map) errorExample.get("error");
-        org.assertj.core.api.Assertions.assertThat(errorMap.get("code")).isEqualTo("ACCOUNT_DISABLED");
+        org.assertj.core.api.Assertions.assertThat(errorMap.get("code")).isEqualTo("ACCOUNT_LOCKED");
     }
 }

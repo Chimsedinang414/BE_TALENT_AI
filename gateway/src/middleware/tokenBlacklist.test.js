@@ -112,7 +112,7 @@ describe('tokenBlacklist middleware', () => {
     }));
   });
 
-  test('should fail-open (call next) when Redis throws an unexpected error', async () => {
+  test('should reject with 503 when Redis throws an unexpected error', async () => {
     const payload = Buffer.from(JSON.stringify({
       sub: '123e4567-e89b-12d3-a456-426614174000',
       jti: 'token-jti-123',
@@ -122,8 +122,13 @@ describe('tokenBlacklist middleware', () => {
     mockRedis.get.mockRejectedValue(new Error('Connection reset by peer'));
 
     await tokenBlacklist(req, res, next);
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(res.status).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      error: expect.objectContaining({
+        code: 'TOKEN_STATUS_UNAVAILABLE',
+      }),
+    }));
   });
 
   test('should bypass blacklist checks for public webhook endpoints even if Authorization header exists', async () => {

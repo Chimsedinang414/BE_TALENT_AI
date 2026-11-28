@@ -31,6 +31,9 @@ public class OrderJpaEntity {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
+    @Column(name = "user_email", length = 255)
+    private String userEmail;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "item_type", nullable = false, length = 50)
     private ItemType itemType;
@@ -106,6 +109,8 @@ public class OrderJpaEntity {
     public void setOrderCode(Long orderCode) { this.orderCode = orderCode; }
     public UUID getUserId() { return userId; }
     public void setUserId(UUID userId) { this.userId = userId; }
+    public String getUserEmail() { return userEmail; }
+    public void setUserEmail(String userEmail) { this.userEmail = userEmail; }
     public ItemType getItemType() { return itemType; }
     public void setItemType(ItemType itemType) { this.itemType = itemType; }
     public String getItemId() { return itemId; }

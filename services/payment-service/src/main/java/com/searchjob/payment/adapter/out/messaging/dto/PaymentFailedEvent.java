@@ -12,6 +12,7 @@ public record PaymentFailedEvent(
         UUID orderId,
         Long orderCode,
         UUID userId,
+        String userEmail,
         BigDecimal amount,
         String currency,
         String provider,
@@ -22,6 +23,12 @@ public record PaymentFailedEvent(
     public static PaymentFailedEvent of(UUID orderId, Long orderCode, UUID userId,
                                         BigDecimal amount, String currency, String provider,
                                         String errorCode, String errorMessage) {
+        return of(orderId, orderCode, userId, null, amount, currency, provider, errorCode, errorMessage);
+    }
+
+    public static PaymentFailedEvent of(UUID orderId, Long orderCode, UUID userId, String userEmail,
+                                        BigDecimal amount, String currency, String provider,
+                                        String errorCode, String errorMessage) {
         return new PaymentFailedEvent(
                 UUID.randomUUID(),
                 "payment.failed",
@@ -29,6 +36,7 @@ public record PaymentFailedEvent(
                 orderId,
                 orderCode,
                 userId,
+                userEmail,
                 amount,
                 currency,
                 provider,

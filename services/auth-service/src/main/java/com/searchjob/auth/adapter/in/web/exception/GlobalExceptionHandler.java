@@ -37,13 +37,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(MethodArgumentNotValidException ex) {
-        Map<String, String> errors = new HashMap<>();
-        for (FieldError error : ex.getBindingResult().getFieldErrors()) {
-            errors.put(error.getField(), error.getDefaultMessage());
-        }
+        var fieldErrors = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> new ErrorResponse.FieldErrorItem(
+                        error.getField(),
+                        "INVALID_" + error.getField().toUpperCase(),
+                        error.getDefaultMessage()))
+                .toList();
 
-        log.warn("[Validation Error] Input validation failed: {}", errors);
-        ErrorResponse response = ErrorResponse.of("VALIDATION_ERROR", "Request validation failed", errors);
+        log.warn("[Validation Error] Input validation failed: {}", fieldErrors);
+        ErrorResponse response = ErrorResponse.validationFailed("Dữ liệu đầu vào không hợp lệ", fieldErrors);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 

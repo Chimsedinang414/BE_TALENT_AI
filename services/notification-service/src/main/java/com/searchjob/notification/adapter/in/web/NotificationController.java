@@ -1,12 +1,12 @@
-package com.searchjob.notification.controller;
+package com.searchjob.notification.adapter.in.web;
 
+import com.searchjob.notification.domain.port.in.NotificationUseCase;
 import com.searchjob.notification.dto.CreateNotificationRequest;
 import com.searchjob.notification.dto.NotificationListResponse;
 import com.searchjob.notification.dto.NotificationResponse;
 import com.searchjob.notification.entity.Notification;
 import com.searchjob.notification.exception.ErrorResponse;
 import com.searchjob.notification.security.NotificationPrincipal;
-import com.searchjob.notification.service.NotificationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -15,24 +15,29 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+/**
+ * Inbound web adapter for notification queries and actions.
+ *
+ * <p>Security fix [C-04-ntf]: POST /api/v1/notifications is restricted to ROLE_ADMIN
+ * both here and in {@link com.searchjob.notification.security.SecurityConfig}.
+ */
 @RestController
 @RequestMapping("/api/v1/notifications")
 @Tag(name = "Notifications", description = "Quản lý thông báo in-app, đánh dấu đã đọc và thống kê số lượng chưa đọc")
 @SecurityRequirement(name = "Bearer Authentication")
 public class NotificationController {
 
-    private final NotificationService service;
+    private final NotificationUseCase service;
 
-    @Autowired
-    public NotificationController(NotificationService service) {
+    public NotificationController(NotificationUseCase service) {
         this.service = service;
     }
 
@@ -96,16 +101,17 @@ public class NotificationController {
 
     @Operation(
             summary = "Tạo thông báo mới (Nội bộ / Admin / Service)",
-            description = "Tạo và gửi một thông báo mới tới người nhận chỉ định qua kênh in-app hoặc email."
+            description = "Tạo và gửi một thông báo mới tới người nhận chỉ định qua kênh in-app hoặc email. Yêu cầu quyền ROLE_ADMIN."
     )
     @ApiResponse(responseCode = "201", description = "Tạo thông báo thành công")
     @ApiResponse(responseCode = "400", description = "Dữ liệu yêu cầu không hợp lệ", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(responseCode = "401", description = "Chưa xác thực", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "403", description = "Không có quyền ADMIN", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> create(
             @Valid @RequestBody CreateNotificationRequest request) {
         Notification notification = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("success", true, "data", NotificationResponse.from(notification)));
     }
 }
-

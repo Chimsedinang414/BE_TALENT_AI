@@ -107,13 +107,15 @@ class VietQrAdapterTest {
     @Test
     @DisplayName("should throw PaymentGatewayException when webhook is missing orderCode")
     void should_throw_when_missing_order_code() {
-        properties.setWebhookSecret("");
+        String reference = "FT2411150001";
+        String signature = signature(0, 499000, reference);
         String payload = """
                 {
                     "amount": 499000,
-                    "reference": "FT2411150001"
+                    "reference": "FT2411150001",
+                    "signature": "%s"
                 }
-                """;
+                """.formatted(signature);
 
         assertThatThrownBy(() -> adapter.parseAndVerifyWebhook(payload))
                 .isInstanceOf(PaymentGatewayException.class)
@@ -139,14 +141,16 @@ class VietQrAdapterTest {
     @Test
     @DisplayName("should extract orderCode from transfer content or description when not in direct orderCode field")
     void should_extract_order_code_from_transfer_content() {
-        properties.setWebhookSecret("");
+        String reference = "FT2411159999";
+        String signature = signature(0, 499000, reference);
         String payload = """
                 {
                     "content": "TALENTAI DH1729482103948 thanh toan",
                     "amount": 499000,
-                    "reference": "FT2411159999"
+                    "reference": "FT2411159999",
+                    "signature": "%s"
                 }
-                """;
+                """.formatted(signature);
 
         PaymentWebhookNotification notification = adapter.parseAndVerifyWebhook(payload);
         assertThat(notification).isNotNull();
@@ -177,16 +181,18 @@ class VietQrAdapterTest {
     @Test
     @DisplayName("should parse failed webhook notification when code is not 00")
     void should_detect_failed_webhook() {
-        properties.setWebhookSecret("");
+        String reference = "REF-FAIL";
+        String signature = signature(1729482103948L, 499000, reference);
         String payload = """
                 {
                     "orderCode": 1729482103948,
                     "amount": 499000,
                     "reference": "REF-FAIL",
                     "code": "99",
-                    "status": "FAILED"
+                    "status": "FAILED",
+                    "signature": "%s"
                 }
-                """;
+                """.formatted(signature);
 
         PaymentWebhookNotification notification = adapter.parseAndVerifyWebhook(payload);
         assertThat(notification).isNotNull();
@@ -208,5 +214,27 @@ class VietQrAdapterTest {
         assertThatThrownBy(() -> adapter.parseAndVerifyWebhook(payload))
                 .isInstanceOf(InvalidSignatureException.class)
                 .hasMessageContaining("missing valid signature or verification token");
+    }
+
+    @Test
+    @DisplayName("should reject webhook when verification secret is not configured")
+    void should_reject_webhook_when_secret_is_not_configured() {
+        properties.setWebhookSecret("");
+        String payload = """
+                {
+                    "orderCode": 1729482103948,
+                    "amount": 499000,
+                    "reference": "FT2411150001"
+                }
+                """;
+
+        assertThatThrownBy(() -> adapter.parseAndVerifyWebhook(payload))
+                .isInstanceOf(InvalidSignatureException.class)
+                .hasMessageContaining("secret is not configured");
+    }
+
+    private String signature(long orderCode, long amount, String reference) {
+        String dataToSign = "amount=" + amount + "&orderCode=" + orderCode + "&reference=" + reference;
+        return PaymentSignatureUtils.hmacSha256(dataToSign, properties.getWebhookSecret());
     }
 }

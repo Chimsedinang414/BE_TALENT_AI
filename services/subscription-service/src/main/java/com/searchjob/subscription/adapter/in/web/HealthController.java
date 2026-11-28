@@ -1,4 +1,4 @@
-package com.searchjob.subscription.controller;
+package com.searchjob.subscription.adapter.in.web;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+/**
+ * Inbound web adapter for liveness and readiness health probes.
+ */
 @RestController
 @Tag(name = "Health & Readiness", description = "Endpoints kiểm tra trạng thái hoạt động của subscription-service")
 public class HealthController {
@@ -24,4 +27,3 @@ public class HealthController {
         return ResponseEntity.ok(Map.of("status", "READY", "service", "subscription-service"));
     }
 }
-

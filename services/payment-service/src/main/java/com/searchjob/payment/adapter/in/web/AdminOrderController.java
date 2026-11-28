@@ -83,7 +83,7 @@ public class AdminOrderController {
             @RequestParam(value = "status", required = false) OrderStatus status,
             @Parameter(description = "Lọc theo ID người dùng / nhà tuyển dụng")
             @RequestParam(value = "userId", required = false) UUID userId,
-            @Parameter(description = "Lọc theo cổng thanh toán: MOMO, ZALOPAY, VIETQR")
+            @Parameter(description = "Lọc theo cổng thanh toán: MOMO, ZALOPAY, VIETQR, CASSO")
             @RequestParam(value = "provider", required = false) String provider,
             Pageable pageable) {
         PagedResult<Order> orders = orderService.getAllOrdersForAdmin(

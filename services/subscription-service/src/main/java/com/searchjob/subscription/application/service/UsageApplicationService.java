@@ -47,11 +47,11 @@ public class UsageApplicationService implements UsageUseCase {
             UsageCounter counter = getOrCreateCounter(subscription, featureKey, now);
             counter.increment(quantity);
             usageCounterRepository.save(counter);
-            return new UsageResult(featureKey, Integer.MAX_VALUE, Integer.MAX_VALUE, true);
+            return new UsageResult(featureKey, counter.getUsedCount(), Integer.MAX_VALUE, Integer.MAX_VALUE, true);
         }
 
         if ("true".equalsIgnoreCase(limitVal)) {
-            return new UsageResult(featureKey, 1, 1, false);
+            return new UsageResult(featureKey, 1, 1, 1, false);
         }
         if ("false".equalsIgnoreCase(limitVal)) {
             throw new QuotaExceededException("Tính năng " + featureKey + " không được bật trong gói hiện tại",
@@ -71,12 +71,13 @@ public class UsageApplicationService implements UsageUseCase {
 
             counter.increment(quantity);
             usageCounterRepository.save(counter);
-            int remaining = Math.max(0, effective - counter.getUsedCount());
+            int newUsed = counter.getUsedCount();
+            int remaining = Math.max(0, effective - newUsed);
             log.info("Consumed {} units of {} for user {}. Remaining: {}", quantity, featureKey, userId, remaining);
-            return new UsageResult(featureKey, remaining, effective, false);
+            return new UsageResult(featureKey, newUsed, remaining, effective, false);
         } catch (NumberFormatException e) {
-            log.warn("Feature {} has non-numeric limitValue '{}'. Treating as unlimited.", featureKey, limitVal);
-            return new UsageResult(featureKey, Integer.MAX_VALUE, Integer.MAX_VALUE, true);
+            throw new IllegalStateException(
+                    "Invalid quota limit configuration '" + limitVal + "' for feature " + featureKey, e);
         }
     }
 

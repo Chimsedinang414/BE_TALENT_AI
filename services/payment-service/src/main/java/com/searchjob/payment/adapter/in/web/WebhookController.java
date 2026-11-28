@@ -33,7 +33,7 @@ import java.util.Set;
 public class WebhookController {
 
     private static final Set<String> SENSITIVE_HEADERS = Set.of(
-            "authorization", "cookie", "set-cookie", "x-api-key", "proxy-authorization", "x-client-id"
+            "authorization", "cookie", "set-cookie", "x-api-key", "proxy-authorization", "x-client-id", "secure-token"
     );
 
     private final PaymentWebhookUseCase paymentWebhookService;
@@ -56,14 +56,14 @@ public class WebhookController {
 
     @PostMapping("/{provider}")
     @Operation(summary = "Tiếp nhận webhook từ cổng thanh toán",
-            description = "Các endpoint hỗ trợ: /vietqr, /momo, /zalopay và /payos. Chữ ký được kiểm tra theo từng nhà cung cấp.")
+            description = "Các endpoint hỗ trợ: /vietqr, /casso, /momo, /zalopay và /payos. Chữ ký được kiểm tra theo từng nhà cung cấp.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Webhook được xử lý thành công"),
             @ApiResponse(responseCode = "400", description = "Chữ ký webhook không hợp lệ (INVALID_WEBHOOK_SIGNATURE)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ResponseEntity<Map<String, Object>> handleWebhook(
-            @Parameter(description = "Nhà cung cấp cổng thanh toán (vietqr, momo, zalopay, payos)", example = "zalopay")
+            @Parameter(description = "Nhà cung cấp cổng thanh toán hoặc webhook (vietqr, casso, momo, zalopay, payos)", example = "casso")
             @PathVariable String provider,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Payload JSON gốc từ cổng thanh toán để xác thực chữ ký")
             @RequestBody String rawPayload,
@@ -77,6 +77,9 @@ public class WebhookController {
         if ("zalopay".equalsIgnoreCase(provider)) {
             response.put("return_code", 1);
             response.put("return_message", "success");
+        } else if ("casso".equalsIgnoreCase(provider)) {
+            response.put("success", true);
+            response.put("message", "Webhook processed successfully");
         } else {
             response.put("status", "success");
             response.put("message", "Webhook processed successfully");

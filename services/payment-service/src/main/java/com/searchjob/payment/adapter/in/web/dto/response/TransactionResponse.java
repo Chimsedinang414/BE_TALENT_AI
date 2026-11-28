@@ -16,7 +16,7 @@ public record TransactionResponse(
         @Schema(description = "ID đơn hàng")
         UUID orderId,
 
-        @Schema(description = "Cổng thanh toán (MOMO, ZALOPAY, VIETQR)", example = "MOMO")
+        @Schema(description = "Cổng thanh toán (MOMO, ZALOPAY, VIETQR, CASSO)", example = "MOMO")
         String provider,
 
         @Schema(description = "Mã giao dịch phía cổng thanh toán", example = "MOMO123456789")

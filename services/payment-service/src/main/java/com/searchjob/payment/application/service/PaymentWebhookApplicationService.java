@@ -34,7 +34,7 @@ import java.util.UUID;
 public class PaymentWebhookApplicationService implements PaymentWebhookUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentWebhookApplicationService.class);
-    private static final Set<String> VIETQR_ALIASES = Set.of("VIETQR", "BANK", "BANK_QR", "PAYOS");
+    private static final Set<String> VIETQR_ALIASES = Set.of("VIETQR", "BANK", "BANK_QR", "PAYOS", "CASSO");
     private static final long DEFAULT_EXPIRY_GRACE_SECONDS = 300L;
 
     private final OrderPersistencePort orderRepository;
@@ -95,7 +95,7 @@ public class PaymentWebhookApplicationService implements PaymentWebhookUseCase {
         PaymentGatewayPort gateway = gatewayResolver.get(normalizedProvider);
         PaymentWebhookNotification notification;
         try {
-            notification = gateway.parseAndVerifyWebhook(rawPayload);
+            notification = gateway.parseAndVerifyWebhook(rawPayload, headersJson);
             verifyReplayTimestamp(notification);
         } catch (InvalidSignatureException e) {
             recordAuditLog(normalizedProvider, headersJson, rawPayload, false, ipAddress);

@@ -24,7 +24,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-@Service
+/**
+ * Legacy notification service retained only for historical unit tests.
+ * Active runtime uses {@link com.searchjob.notification.application.service.NotificationApplicationService}.
+ */
 public class NotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);

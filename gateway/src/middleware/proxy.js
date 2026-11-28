@@ -16,6 +16,9 @@ function createProxy(target) {
     // Gắn Correlation ID vào request gửi lên upstream
     on: {
       proxyReq: (proxyReq, req) => {
+        // Strip internal-only headers from external clients (defense-in-depth)
+        proxyReq.removeHeader('x-internal-secret');
+
         if (req.correlationId) {
           proxyReq.setHeader(
             process.env.CORRELATION_ID_HEADER || 'X-Correlation-ID',

@@ -70,25 +70,28 @@ public class VietQrAdapter implements PaymentGatewayPort {
         try {
             JsonNode root = objectMapper.readTree(rawPayload);
 
-            if (properties.getWebhookSecret() != null && !properties.getWebhookSecret().isBlank()) {
-                String signature = root.path("signature").asText(null);
-                if (signature == null || signature.isBlank()) {
-                    signature = root.path("secureHash").asText(null);
+            String webhookSecret = properties.getWebhookSecret();
+            if (webhookSecret == null || webhookSecret.isBlank()) {
+                throw new InvalidSignatureException("VietQR webhook secret is not configured");
+            }
+
+            String signature = root.path("signature").asText(null);
+            if (signature == null || signature.isBlank()) {
+                signature = root.path("secureHash").asText(null);
+            }
+            if (signature != null && !signature.isBlank()) {
+                String dataToSign = buildDataToSign(root);
+                String calculatedSignature = PaymentSignatureUtils.hmacSha256(dataToSign, webhookSecret);
+                if (!PaymentSignatureUtils.matches(calculatedSignature, signature)) {
+                    throw new InvalidSignatureException("VietQR webhook signature is invalid");
                 }
-                if (signature != null && !signature.isBlank()) {
-                    String dataToSign = buildDataToSign(root);
-                    String calculatedSignature = PaymentSignatureUtils.hmacSha256(dataToSign, properties.getWebhookSecret());
-                    if (!PaymentSignatureUtils.matches(calculatedSignature, signature)) {
-                        throw new InvalidSignatureException("VietQR webhook signature is invalid");
-                    }
-                } else {
-                    String token = root.path("secret").asText(null);
-                    if (token == null) {
-                        token = root.path("token").asText(null);
-                    }
-                    if (token == null || token.isBlank() || !properties.getWebhookSecret().equals(token)) {
-                        throw new InvalidSignatureException("VietQR webhook is missing valid signature or verification token");
-                    }
+            } else {
+                String token = root.path("secret").asText(null);
+                if (token == null) {
+                    token = root.path("token").asText(null);
+                }
+                if (token == null || token.isBlank() || !webhookSecret.equals(token)) {
+                    throw new InvalidSignatureException("VietQR webhook is missing valid signature or verification token");
                 }
             }
 

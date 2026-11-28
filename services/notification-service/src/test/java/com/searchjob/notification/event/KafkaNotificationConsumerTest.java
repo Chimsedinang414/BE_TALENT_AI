@@ -1,0 +1,118 @@
+package com.searchjob.notification.event;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.notification.domain.port.in.NotificationUseCase;
+import com.searchjob.notification.dto.CreateNotificationRequest;
+import com.searchjob.notification.dto.NotificationListResponse;
+import com.searchjob.notification.dto.NotificationResponse;
+import com.searchjob.notification.entity.Notification;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class KafkaNotificationConsumerTest {
+
+    private CapturingNotificationService notificationService;
+    private KafkaNotificationConsumer consumer;
+    private ObjectMapper objectMapper;
+
+    @BeforeEach
+    void setUp() {
+        notificationService = new CapturingNotificationService();
+        objectMapper = new ObjectMapper();
+        consumer = new KafkaNotificationConsumer(notificationService, objectMapper);
+    }
+
+    @Test
+    @DisplayName("When Kafka event has no event_id, metadata must NOT contain empty string eventId [Fix H-02]")
+    void should_not_put_empty_event_id_in_metadata() {
+        String messageWithoutEventId = """
+                {
+                    "event_type": "application.created",
+                    "payload": {
+                        "application_id": "app-123",
+                        "applicant_id": "user-456",
+                        "applicant_email": "user@test.com",
+                        "job_title": "Backend Engineer",
+                        "job_id": "job-789"
+                    }
+                }
+                """;
+
+        consumer.handleApplicationEvents(messageWithoutEventId);
+
+        assertThat(notificationService.createdRequests).isNotEmpty();
+        CreateNotificationRequest request = notificationService.createdRequests.get(0);
+        Map<String, Object> metadata = request.metadata();
+        assertThat(metadata).isNotNull();
+        // Crucial fix H-02: metadata must not contain eventId with empty string
+        assertThat(metadata.get("eventId")).isNull();
+    }
+
+    @Test
+    @DisplayName("When Kafka event contains event_id, metadata includes eventId")
+    void should_include_event_id_when_present() {
+        String eventId = UUID.randomUUID().toString();
+        String messageWithEventId = """
+                {
+                    "event_type": "application.created",
+                    "event_id": "%s",
+                    "payload": {
+                        "application_id": "app-123",
+                        "applicant_id": "user-456",
+                        "applicant_email": "user@test.com",
+                        "job_title": "Backend Engineer",
+                        "job_id": "job-789"
+                    }
+                }
+                """.formatted(eventId);
+
+        consumer.handleApplicationEvents(messageWithEventId);
+
+        assertThat(notificationService.createdRequests).isNotEmpty();
+        CreateNotificationRequest request = notificationService.createdRequests.get(0);
+        assertThat(request.metadata().get("eventId")).isEqualTo(eventId);
+    }
+
+    static class CapturingNotificationService implements NotificationUseCase {
+        List<CreateNotificationRequest> createdRequests = new ArrayList<>();
+
+        @Override
+        public Notification create(CreateNotificationRequest request) {
+            createdRequests.add(request);
+            Notification n = new Notification();
+            n.id = UUID.randomUUID().toString();
+            n.recipientId = request.recipientId();
+            n.subject = request.subject();
+            n.body = request.body();
+            return n;
+        }
+
+        @Override
+        public NotificationListResponse getNotifications(String recipientId, Boolean unreadOnly, int page, int size) {
+            return null;
+        }
+
+        @Override
+        public long getUnreadCount(String recipientId) {
+            return 0;
+        }
+
+        @Override
+        public NotificationResponse markAsRead(String recipientId, String id) {
+            return null;
+        }
+
+        @Override
+        public long markAllAsRead(String recipientId) {
+            return 0;
+        }
+    }
+}

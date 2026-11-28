@@ -55,26 +55,27 @@ public class FacebookTokenVerifierAdapter implements SocialTokenVerifierPort {
         if (token == null || token.isBlank()) {
             throw new SocialAuthException("Facebook access token cannot be empty");
         }
+        if (expectedAppId == null) {
+            throw new SocialAuthException("Facebook OAuth app ID is not configured");
+        }
 
         try {
-            if (expectedAppId != null) {
-                log.debug("[FacebookOAuth] Verifying token app ownership with Facebook Graph API");
-                ResponseEntity<Map<String, Object>> appResponse = restTemplate.exchange(
-                        FACEBOOK_APP_URL,
-                        HttpMethod.GET,
-                        null,
-                        new ParameterizedTypeReference<>() {},
-                        token
-                );
+            log.debug("[FacebookOAuth] Verifying token app ownership with Facebook Graph API");
+            ResponseEntity<Map<String, Object>> appResponse = restTemplate.exchange(
+                    FACEBOOK_APP_URL,
+                    HttpMethod.GET,
+                    null,
+                    new ParameterizedTypeReference<>() {},
+                    token
+            );
 
-                Map<String, Object> appBody = appResponse.getBody();
-                String actualAppId = appBody != null ? String.valueOf(appBody.get("id")) : null;
-                if (actualAppId == null || !actualAppId.equals(expectedAppId)) {
-                    log.warn("[FacebookOAuth] Token app_id mismatch. Expected: {}, Actual: {}",
-                            expectedAppId, actualAppId);
-                    throw new SocialAuthException(
-                            "Facebook token was not issued for this application (app_id mismatch)");
-                }
+            Map<String, Object> appBody = appResponse.getBody();
+            String actualAppId = appBody != null ? String.valueOf(appBody.get("id")) : null;
+            if (actualAppId == null || !actualAppId.equals(expectedAppId)) {
+                log.warn("[FacebookOAuth] Token app_id mismatch. Expected: {}, Actual: {}",
+                        expectedAppId, actualAppId);
+                throw new SocialAuthException(
+                        "Facebook token was not issued for this application (app_id mismatch)");
             }
 
             log.debug("[FacebookOAuth] Verifying token user profile with Facebook Graph API");

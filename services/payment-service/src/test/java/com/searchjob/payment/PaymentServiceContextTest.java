@@ -49,6 +49,7 @@ class PaymentServiceContextTest {
         assertThat(gatewayRegistry.get("BANK_QR").getProviderName()).isEqualTo("VIETQR");
         assertThat(gatewayRegistry.get("MOMO").getProviderName()).isEqualTo("MOMO");
         assertThat(gatewayRegistry.get("ZALOPAY").getProviderName()).isEqualTo("ZALOPAY");
+        assertThat(gatewayRegistry.get("CASSO").getProviderName()).isEqualTo("CASSO");
         assertThat(orderUseCases).isNotNull();
         assertThat(paymentWebhookUseCase).isNotNull();
         assertThat(refundUseCases).isNotNull();

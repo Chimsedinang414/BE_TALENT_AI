@@ -32,9 +32,10 @@ public record CreateOrderRequest(
         @Schema(description = "Nội dung/mô tả đơn hàng", example = "Thanh toan goi Basic TalentAI")
         String description,
 
-        @Schema(description = "Cổng thanh toán: VIETQR, BANK, MOMO hoặc ZALOPAY (mặc định VIETQR)",
-                example = "VIETQR", allowableValues = {"VIETQR", "BANK", "BANK_QR", "MOMO", "ZALOPAY", "PAYOS"})
-        @Pattern(regexp = "(?i)VIETQR|BANK|BANK_QR|MOMO|ZALOPAY|PAYOS", message = "paymentMethod must be VIETQR, BANK, MOMO, or ZALOPAY")
+        @Schema(description = "Cổng thanh toán: VIETQR/CASSO, BANK, MOMO hoặc ZALOPAY (mặc định VIETQR)",
+                example = "VIETQR", allowableValues = {"VIETQR", "CASSO", "BANK", "BANK_QR", "MOMO", "ZALOPAY", "PAYOS"})
+        @Pattern(regexp = "(?i)VIETQR|CASSO|BANK|BANK_QR|MOMO|ZALOPAY|PAYOS",
+                message = "paymentMethod must be VIETQR, CASSO, BANK, MOMO, or ZALOPAY")
         String paymentMethod,
 
         @NotBlank(message = "returnUrl is required")

@@ -1,9 +1,9 @@
-package com.searchjob.subscription.controller;
+package com.searchjob.subscription.adapter.in.web;
 
-import com.searchjob.subscription.dto.response.PlanResponse;
+import com.searchjob.subscription.domain.model.PlanSummary;
+import com.searchjob.subscription.domain.port.in.PlanUseCase;
 import com.searchjob.subscription.exception.GlobalExceptionHandler;
 import com.searchjob.subscription.exception.PlanNotFoundException;
-import com.searchjob.subscription.service.PlanService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,22 +12,19 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class PlanControllerTest {
+class PlanWebAdapterTest {
 
     private MockMvc mockMvc;
-    private StubPlanService planService;
 
     @BeforeEach
     void setUp() {
-        planService = new StubPlanService();
-        PlanController controller = new PlanController(planService);
+        PlanWebAdapter controller = new PlanWebAdapter(new StubPlanUseCase());
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -60,41 +57,33 @@ class PlanControllerTest {
                 .andExpect(jsonPath("$.error.code").value("PLAN_NOT_FOUND"));
     }
 
-    private static class StubPlanService extends PlanService {
-        public StubPlanService() {
-            super(null);
+    private static class StubPlanUseCase implements PlanUseCase {
+        private final PlanSummary basic = new PlanSummary(
+                UUID.randomUUID(),
+                "BASIC",
+                "Gói Tiêu Chuẩn",
+                "Desc",
+                BigDecimal.valueOf(499000),
+                "VND",
+                30,
+                true,
+                List.of(
+                        new PlanSummary.FeatureLimit("MAX_POSTS", "10"),
+                        new PlanSummary.FeatureLimit("AI_MATCHING", "true")
+                )
+        );
+
+        @Override
+        public List<PlanSummary> getAllActivePlans() {
+            return List.of(basic);
         }
 
         @Override
-        public List<PlanResponse> getAllActivePlans() {
-            return List.of(new PlanResponse(
-                    UUID.randomUUID(),
-                    "BASIC",
-                    "Gói Tiêu Chuẩn",
-                    "Desc",
-                    BigDecimal.valueOf(499000),
-                    "VND",
-                    30,
-                    Map.of("MAX_POSTS", 10, "AI_MATCHING", true)
-            ));
-        }
-
-        @Override
-        public PlanResponse getPlanByCode(String code) {
+        public PlanSummary getPlanByCode(String code) {
             if ("BASIC".equalsIgnoreCase(code)) {
-                return new PlanResponse(
-                        UUID.randomUUID(),
-                        "BASIC",
-                        "Gói Tiêu Chuẩn",
-                        "Desc",
-                        BigDecimal.valueOf(499000),
-                        "VND",
-                        30,
-                        Map.of("MAX_POSTS", 10, "AI_MATCHING", true)
-                );
+                return basic;
             }
             throw new PlanNotFoundException("Plan not found: " + code);
         }
     }
 }
-

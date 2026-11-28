@@ -101,7 +101,8 @@ class OtpSecurityTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fieldErrors").isArray());
 
         assertThat(passwordUseCases.lastVerifiedToken).isNull();
     }

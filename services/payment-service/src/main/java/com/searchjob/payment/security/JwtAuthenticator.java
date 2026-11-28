@@ -60,7 +60,12 @@ public class JwtAuthenticator {
             permissions.stream().map(Object::toString)
                     .map(SimpleGrantedAuthority::new).forEach(authorities::add);
         }
-        return new UsernamePasswordAuthenticationToken(userId, null, authorities);
+        var authentication = new UsernamePasswordAuthenticationToken(userId, null, authorities);
+        String email = claims.get("email", String.class);
+        if (email != null && !email.isBlank()) {
+            authentication.setDetails(email.trim());
+        }
+        return authentication;
     }
 }
 

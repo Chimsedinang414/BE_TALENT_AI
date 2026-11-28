@@ -26,10 +26,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Decouples email sending from in-app notification persistence and Kafka offset commits.
- * Each email task has its own deterministic idempotency key and independent exponential-backoff retries.
+ * Legacy email delivery service retained only for historical unit tests.
+ * Active runtime uses {@link com.searchjob.notification.application.service.EmailDeliveryApplicationService}
+ * and {@link com.searchjob.notification.adapter.in.scheduler.EmailDeliveryScheduler}.
  */
-@Service
 public class EmailDeliveryService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailDeliveryService.class);
@@ -119,8 +119,6 @@ public class EmailDeliveryService {
         }
     }
 
-    @Scheduled(fixedDelayString = "${notification.email.retry-interval-ms:15000}")
-    @ConditionalOnProperty(name = "notification.scheduling.enabled", havingValue = "true", matchIfMissing = true)
     public void retryPendingDeliveries() {
         List<EmailDelivery> due = repository.findByStatusAndNextRetryAtLessThanEqualOrderByCreatedAtAsc(
                 EmailDelivery.STATUS_PENDING, Instant.now(), PageRequest.of(0, 50));

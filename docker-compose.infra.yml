@@ -21,6 +21,7 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
       MATCHING_DB_PASSWORD: ${MATCHING_DB_PASSWORD:?Set MATCHING_DB_PASSWORD in .env}
       PAY_DB_PASSWORD: ${PAY_DB_PASSWORD:?Set PAY_DB_PASSWORD in .env}
+      SUB_DB_PASSWORD: ${SUB_DB_PASSWORD:?Set SUB_DB_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infrastructure/scripts/db-init:/docker-entrypoint-initdb.d:ro
