@@ -1,7 +1,7 @@
 package com.searchjob.subscription.config;
 
-import com.searchjob.subscription.exception.PlanNotFoundException;
-import com.searchjob.subscription.service.SubscriptionCompensationService;
+import com.searchjob.subscription.adapter.in.messaging.SubscriptionCompensationAdapter;
+import com.searchjob.subscription.domain.exception.PlanNotFoundException;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.TopicPartition;
@@ -56,7 +56,7 @@ public class KafkaConsumerConfig {
     @Bean
     public DefaultErrorHandler kafkaErrorHandler(
             ObjectProvider<KafkaTemplate<String, String>> kafkaTemplateProvider,
-            ObjectProvider<SubscriptionCompensationService> compensationServiceProvider) {
+            ObjectProvider<SubscriptionCompensationAdapter> compensationServiceProvider) {
 
         KafkaTemplate<String, String> kafkaTemplate = kafkaTemplateProvider.getIfAvailable();
         DeadLetterPublishingRecoverer dlqRecoverer = kafkaTemplate != null
@@ -70,7 +70,7 @@ public class KafkaConsumerConfig {
             log.error("Exhausted retries for payment event on topic {} partition {} offset {}. Routing to DLQ & compensation.",
                     record.topic(), record.partition(), record.offset(), exception);
 
-            SubscriptionCompensationService compensationService = compensationServiceProvider.getIfAvailable();
+            SubscriptionCompensationAdapter compensationService = compensationServiceProvider.getIfAvailable();
             if (compensationService != null) {
                 try {
                     compensationService.handlePermanentFailure(rawPayload, exception);

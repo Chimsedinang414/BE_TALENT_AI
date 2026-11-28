@@ -62,6 +62,8 @@ export default function () {
       itemType: 'SUBSCRIPTION',
       itemId: PLAN_CODE,
       paymentMethod: 'MOMO',
+      returnUrl: 'https://talentai.vn/recruiter/billing/success',
+      cancelUrl: 'https://talentai.vn/recruiter/billing/cancel',
     }),
     {
       headers: {
@@ -78,7 +80,7 @@ export default function () {
   if (orderRes.status === 201) {
     try {
       const body = JSON.parse(orderRes.body);
-      orderId = body.id || body.data?.id;
+      orderId = body.orderId || body.id || body.data?.orderId || body.data?.id;
       orderCode = body.orderCode || body.data?.orderCode;
       amount = body.amount || body.data?.amount || ORDER_AMOUNT;
     } catch (_) {}

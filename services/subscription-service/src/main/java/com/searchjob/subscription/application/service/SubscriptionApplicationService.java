@@ -1,17 +1,20 @@
 package com.searchjob.subscription.application.service;
 
 import com.searchjob.subscription.domain.model.SubscriptionView;
-import com.searchjob.subscription.domain.port.in.SubscriptionUseCase;
-import com.searchjob.subscription.domain.port.out.PlanRepositoryPort;
-import com.searchjob.subscription.domain.port.out.ProcessedEventRepositoryPort;
-import com.searchjob.subscription.domain.port.out.SubscriptionRepositoryPort;
-import com.searchjob.subscription.domain.port.out.UsageCounterRepositoryPort;
-import com.searchjob.subscription.entity.Plan;
-import com.searchjob.subscription.entity.PlanFeature;
-import com.searchjob.subscription.entity.ProcessedEvent;
-import com.searchjob.subscription.entity.Subscription;
-import com.searchjob.subscription.entity.SubscriptionStatus;
-import com.searchjob.subscription.entity.UsageCounter;
+import com.searchjob.subscription.application.port.in.SubscriptionUseCase;
+import com.searchjob.subscription.application.port.out.PlanRepositoryPort;
+import com.searchjob.subscription.application.port.out.ProcessedEventRepositoryPort;
+import com.searchjob.subscription.application.port.out.SubscriptionRepositoryPort;
+import com.searchjob.subscription.application.port.out.UsageCounterRepositoryPort;
+import com.searchjob.subscription.application.port.out.SubscriptionLifecycleOutboxPort;
+import com.searchjob.subscription.domain.exception.PlanNotFoundException;
+import com.searchjob.subscription.domain.model.Plan;
+import com.searchjob.subscription.domain.model.PlanFeature;
+import com.searchjob.subscription.domain.model.ProcessedEvent;
+import com.searchjob.subscription.domain.model.Subscription;
+import com.searchjob.subscription.domain.model.SubscriptionStatus;
+import com.searchjob.subscription.domain.model.UsageCounter;
+import com.searchjob.subscription.domain.model.SubscriptionActivated;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,16 +47,28 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
     private final PlanRepositoryPort planRepository;
     private final UsageCounterRepositoryPort usageCounterRepository;
     private final ProcessedEventRepositoryPort processedEventRepository;
+    private final SubscriptionLifecycleOutboxPort lifecycleOutbox;
 
     public SubscriptionApplicationService(
             SubscriptionRepositoryPort subscriptionRepository,
             PlanRepositoryPort planRepository,
             UsageCounterRepositoryPort usageCounterRepository,
             ProcessedEventRepositoryPort processedEventRepository) {
+        this(subscriptionRepository, planRepository, usageCounterRepository,
+                processedEventRepository, null);
+    }
+
+    public SubscriptionApplicationService(
+            SubscriptionRepositoryPort subscriptionRepository,
+            PlanRepositoryPort planRepository,
+            UsageCounterRepositoryPort usageCounterRepository,
+            ProcessedEventRepositoryPort processedEventRepository,
+            SubscriptionLifecycleOutboxPort lifecycleOutbox) {
         this.subscriptionRepository = subscriptionRepository;
         this.planRepository = planRepository;
         this.usageCounterRepository = usageCounterRepository;
         this.processedEventRepository = processedEventRepository;
+        this.lifecycleOutbox = lifecycleOutbox;
     }
 
     // ── Public use cases ────────────────────────────────────────────────────
@@ -67,7 +82,8 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
     }
 
     @Override
-    public void activateSubscription(UUID userId, String planIdOrCode, UUID orderId, Instant paymentTime) {
+    public void activateSubscription(UUID userId, String userEmail, String planIdOrCode,
+                                     UUID orderId, Instant paymentTime) {
         String eventKey = buildOrderEventKey(orderId);
 
         // Idempotency guard: skip if this payment was already processed
@@ -78,14 +94,14 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
 
         Plan plan = resolvePlan(planIdOrCode);
         Instant effectiveStart = paymentTime != null ? paymentTime : Instant.now();
-        int duration = plan.getDurationDays() != null ? plan.getDurationDays() : 30;
+        int duration = plan.durationDays() != null ? plan.durationDays() : 30;
 
         Optional<Subscription> existingOpt = subscriptionRepository.findCurrentActiveByUserId(userId, effectiveStart);
 
         Subscription result;
         if (existingOpt.isPresent()) {
             Subscription existing = existingOpt.get();
-            if (existing.getPlan().getId().equals(plan.getId())) {
+            if (existing.getPlan().id().equals(plan.id())) {
                 result = handleRenewal(existing, plan, duration, effectiveStart);
             } else {
                 result = handleUpgrade(existing, plan, duration, effectiveStart, orderId);
@@ -95,7 +111,8 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
         }
 
         recordProcessedEventIfAbsent(eventKey, orderId, result.getId());
-        log.info("Subscription activated: userId={}, plan={}, subscriptionId={}", userId, plan.getCode(), result.getId());
+        enqueueActivatedEvent(result, plan, userEmail, orderId, effectiveStart);
+        log.info("Subscription activated: userId={}, plan={}, subscriptionId={}", userId, plan.code(), result.getId());
     }
 
     @Override
@@ -116,12 +133,12 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
     private Subscription provisionDefaultFreeSubscription(UUID userId, Instant now) {
         Plan freePlan = planRepository.findByCodeWithFeatures(DEFAULT_FREE_PLAN_CODE)
                 .orElseGet(() -> planRepository.findAllActiveWithFeatures().stream()
-                        .filter(p -> p.getPrice().signum() == 0)
+                        .filter(p -> p.price().signum() == 0)
                         .findFirst()
                         .orElseThrow(() -> new IllegalStateException(
                                 "Không tìm thấy gói mặc định FREE trong hệ thống")));
 
-        int duration = freePlan.getDurationDays() != null ? freePlan.getDurationDays() : 30;
+        int duration = freePlan.durationDays() != null ? freePlan.durationDays() : 30;
         Subscription freeSub = new Subscription(
                 UUID.randomUUID(), userId, freePlan, null,
                 SubscriptionStatus.ACTIVE, now, now.plus(duration, ChronoUnit.DAYS));
@@ -137,18 +154,16 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
         existing.setExpiresAt(newExpiry);
 
         // Roll over unused numeric quotas as bonus
-        if (plan.getFeatures() != null) {
-            for (PlanFeature feature : plan.getFeatures()) {
-                rollOverBonus(existing, feature, effectiveStart, newExpiry);
-            }
+        for (PlanFeature feature : plan.features()) {
+            rollOverBonus(existing, feature, effectiveStart, newExpiry);
         }
         return subscriptionRepository.save(existing);
     }
 
     private void rollOverBonus(Subscription sub, PlanFeature feature, Instant newStart, Instant newEnd) {
         try {
-            int baseLimit = Integer.parseInt(feature.getLimitValue());
-            usageCounterRepository.findBySubscriptionIdAndFeatureKey(sub.getId(), feature.getFeatureKey())
+            int baseLimit = Integer.parseInt(feature.limitValue());
+            usageCounterRepository.findBySubscriptionIdAndFeatureKey(sub.getId(), feature.featureKey())
                     .ifPresent(counter -> {
                         int remaining = Math.max(0, baseLimit + counter.getBonusLimit() - counter.getUsedCount());
                         counter.resetForRenewal(remaining, newStart, newEnd);
@@ -179,33 +194,32 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
             UUID id = UUID.fromString(planIdOrCode);
             return planRepository.findByIdWithFeatures(id)
                     .orElseGet(() -> planRepository.findByCodeWithFeatures(planIdOrCode)
-                            .orElseThrow(() -> new com.searchjob.subscription.exception.PlanNotFoundException(
+                            .orElseThrow(() -> new PlanNotFoundException(
                                     "Không tìm thấy gói: " + planIdOrCode)));
         } catch (IllegalArgumentException e) {
             return planRepository.findByCodeWithFeatures(planIdOrCode)
-                    .orElseThrow(() -> new com.searchjob.subscription.exception.PlanNotFoundException(
+                    .orElseThrow(() -> new PlanNotFoundException(
                             "Không tìm thấy gói: " + planIdOrCode));
         }
     }
 
     private SubscriptionView toView(Subscription sub) {
-        Plan plan = planRepository.findByIdWithFeatures(sub.getPlan().getId())
+        Plan plan = planRepository.findByIdWithFeatures(sub.getPlan().id())
                 .orElse(sub.getPlan());
         Map<String, SubscriptionView.QuotaDetail> quotas = buildQuotas(sub, plan);
         return new SubscriptionView(
                 sub.getId(), sub.getUserId(),
-                plan.getCode(), plan.getName(),
-                com.searchjob.subscription.domain.model.SubscriptionStatus.valueOf(sub.getStatus().name()),
+                plan.code(), plan.name(),
+                sub.getStatus(),
                 sub.getStartedAt(), sub.getExpiresAt(), quotas);
     }
 
     private Map<String, SubscriptionView.QuotaDetail> buildQuotas(Subscription sub, Plan plan) {
         Map<String, SubscriptionView.QuotaDetail> quotas = new LinkedHashMap<>();
-        if (plan.getFeatures() == null) return quotas;
 
-        for (PlanFeature feature : plan.getFeatures()) {
-            String key = feature.getFeatureKey();
-            String limitVal = feature.getLimitValue();
+        for (PlanFeature feature : plan.features()) {
+            String key = feature.featureKey();
+            String limitVal = feature.limitValue();
 
             if ("UNLIMITED".equalsIgnoreCase(limitVal)) {
                 int used = usageCounterRepository.findBySubscriptionIdAndFeatureKey(sub.getId(), key)
@@ -241,5 +255,26 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
             processedEventRepository.save(
                     new ProcessedEvent(eventKey, PAYMENT_COMPLETED_EVENT_TYPE, orderId, subscriptionId));
         }
+    }
+
+    private void enqueueActivatedEvent(Subscription subscription, Plan plan, String userEmail,
+                                       UUID orderId, Instant effectiveStart) {
+        if (lifecycleOutbox == null) {
+            return;
+        }
+        lifecycleOutbox.enqueueActivated(new SubscriptionActivated(
+                UUID.randomUUID(),
+                Instant.now(),
+                subscription.getId(),
+                orderId,
+                subscription.getUserId(),
+                userEmail,
+                plan.code(),
+                plan.name(),
+                plan.price(),
+                plan.currency(),
+                effectiveStart,
+                subscription.getExpiresAt()
+        ));
     }
 }

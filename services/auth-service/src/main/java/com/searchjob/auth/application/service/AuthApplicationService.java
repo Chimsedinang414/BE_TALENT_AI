@@ -4,6 +4,7 @@ import com.searchjob.auth.application.port.in.AuthUseCases;
 import com.searchjob.auth.application.port.in.LoginCommand;
 import com.searchjob.auth.application.port.in.RegisterCommand;
 import com.searchjob.auth.application.port.in.UpdateMeCommand;
+import com.searchjob.auth.application.port.out.LoginAttemptPort;
 import com.searchjob.auth.application.port.out.PasswordHasherPort;
 import com.searchjob.auth.application.port.out.RefreshTokenPersistencePort;
 import com.searchjob.auth.application.port.out.RolePersistencePort;
@@ -11,6 +12,7 @@ import com.searchjob.auth.application.port.out.TokenProviderPort;
 import com.searchjob.auth.application.port.out.TokenRevocationPort;
 import com.searchjob.auth.application.port.out.TransactionPort;
 import com.searchjob.auth.application.port.out.UserPersistencePort;
+import com.searchjob.auth.domain.exception.AccountDisabledException;
 import com.searchjob.auth.domain.exception.EmailAlreadyExistsException;
 import com.searchjob.auth.domain.exception.InvalidCredentialsException;
 import com.searchjob.auth.domain.exception.RefreshTokenInvalidException;
@@ -38,6 +40,7 @@ public class AuthApplicationService implements AuthUseCases {
     private final TokenProviderPort tokenProviderPort;
     private final TokenRevocationPort tokenRevocationPort;
     private final TransactionPort transactionPort;
+    private final LoginAttemptPort loginAttemptPort;
     private final TokenSessionIssuer sessionIssuer;
 
     public AuthApplicationService(
@@ -48,12 +51,26 @@ public class AuthApplicationService implements AuthUseCases {
             TokenProviderPort tokenProviderPort,
             TokenRevocationPort tokenRevocationPort,
             TransactionPort transactionPort) {
+        this(userPort, rolePort, refreshTokenPort, passwordHasherPort, tokenProviderPort,
+                tokenRevocationPort, transactionPort, null);
+    }
+
+    public AuthApplicationService(
+            UserPersistencePort userPort,
+            RolePersistencePort rolePort,
+            RefreshTokenPersistencePort refreshTokenPort,
+            PasswordHasherPort passwordHasherPort,
+            TokenProviderPort tokenProviderPort,
+            TokenRevocationPort tokenRevocationPort,
+            TransactionPort transactionPort,
+            LoginAttemptPort loginAttemptPort) {
         this.userPort = userPort;
         this.refreshTokenPort = refreshTokenPort;
         this.passwordHasherPort = passwordHasherPort;
         this.tokenProviderPort = tokenProviderPort;
         this.tokenRevocationPort = tokenRevocationPort;
         this.transactionPort = transactionPort;
+        this.loginAttemptPort = loginAttemptPort;
         this.sessionIssuer = new TokenSessionIssuer(tokenProviderPort, refreshTokenPort, rolePort);
     }
 
@@ -80,8 +97,16 @@ public class AuthApplicationService implements AuthUseCases {
     public AuthResult login(LoginCommand command) {
         return TransactionSupport.inTransaction(transactionPort, () -> {
             String email = command.email().trim().toLowerCase();
-            User user = userPort.findByEmail(email)
-                    .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
+            if (loginAttemptPort != null && loginAttemptPort.isLocked(email)) {
+                throw new AccountDisabledException(
+                        "Account temporarily locked due to too many failed login attempts. Please try again later.");
+            }
+
+            User user = userPort.findByEmail(email).orElse(null);
+            if (user == null) {
+                recordFailedAttemptAndThrowIfLocked(email);
+                throw new InvalidCredentialsException("Invalid email or password");
+            }
 
             user.assertActive("Your account has been disabled");
 
@@ -90,12 +115,27 @@ public class AuthApplicationService implements AuthUseCases {
                         "Account was registered using a social provider. Please sign in with Google or Facebook, or reset your password.");
             }
             if (!passwordHasherPort.matches(command.password(), user.getPasswordHash())) {
+                recordFailedAttemptAndThrowIfLocked(email);
                 throw new InvalidCredentialsException("Invalid email or password");
             }
 
+            if (loginAttemptPort != null) {
+                loginAttemptPort.clearFailedAttempts(email);
+            }
             log.info("[Login] User authenticated successfully: id={}, email={}", user.getId(), user.getEmail());
             return new AuthResult(user, sessionIssuer.issueAndStoreTokens(user));
         });
+    }
+
+    private void recordFailedAttemptAndThrowIfLocked(String email) {
+        if (loginAttemptPort == null) {
+            return;
+        }
+        loginAttemptPort.recordFailedAttempt(email);
+        if (loginAttemptPort.isLocked(email)) {
+            throw new AccountDisabledException(
+                    "Account temporarily locked due to too many failed login attempts. Please try again later.");
+        }
     }
 
     @Override

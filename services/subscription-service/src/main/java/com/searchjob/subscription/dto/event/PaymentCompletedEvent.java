@@ -14,6 +14,7 @@ public record PaymentCompletedEvent(
         UUID orderId,
         Long orderCode,
         UUID userId,
+        @JsonAlias("user_email") String userEmail,
         String itemType,
         String itemId,
         BigDecimal amount,
@@ -34,7 +35,7 @@ public record PaymentCompletedEvent(
                                  String paymentProvider,
                                  String providerTransactionId,
                                  Instant timestamp) {
-        this(null, "payment.completed", orderId, orderCode, userId, itemType, itemId,
+        this(null, "payment.completed", orderId, orderCode, userId, null, itemType, itemId,
                 amount, currency, transactionId, paymentProvider, providerTransactionId, timestamp);
     }
 }

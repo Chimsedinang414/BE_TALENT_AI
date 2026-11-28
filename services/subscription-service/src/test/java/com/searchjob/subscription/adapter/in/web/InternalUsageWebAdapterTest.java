@@ -2,10 +2,10 @@ package com.searchjob.subscription.adapter.in.web;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.subscription.domain.model.UsageResult;
-import com.searchjob.subscription.domain.port.in.UsageUseCase;
+import com.searchjob.subscription.application.port.in.UsageUseCase;
 import com.searchjob.subscription.dto.request.UsageConsumeRequest;
-import com.searchjob.subscription.exception.GlobalExceptionHandler;
-import com.searchjob.subscription.exception.QuotaExceededException;
+import com.searchjob.subscription.adapter.in.web.GlobalExceptionHandler;
+import com.searchjob.subscription.domain.exception.QuotaExceededException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

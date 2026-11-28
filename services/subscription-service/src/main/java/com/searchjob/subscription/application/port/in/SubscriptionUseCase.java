@@ -1,0 +1,36 @@
+package com.searchjob.subscription.application.port.in;
+
+import com.searchjob.subscription.domain.model.SubscriptionView;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Inbound port: subscription lifecycle use cases.
+ */
+public interface SubscriptionUseCase {
+
+    /**
+     * Returns the caller's current active subscription, auto-provisioning a free one on first visit.
+     * Never returns null.
+     */
+    SubscriptionView getCurrentSubscription(UUID userId);
+
+    /**
+     * Activates or renews a subscription after a successful payment.
+     * Idempotent — replaying the same orderId is safe.
+     *
+     * @param userId      beneficiary user
+     * @param planIdOrCode plan identifier (UUID string or plan code)
+     * @param orderId     payment order UUID (may be null for admin provisioning)
+     * @param paymentTime timestamp of the payment event
+     */
+    void activateSubscription(UUID userId, String userEmail, String planIdOrCode,
+                              UUID orderId, Instant paymentTime);
+
+    /**
+     * Marks all expired subscriptions as EXPIRED in a batch job.
+     * Returns how many subscriptions were updated.
+     */
+    int expireOverdueSubscriptions();
+}

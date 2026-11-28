@@ -6,6 +6,7 @@ import com.searchjob.auth.application.port.in.RbacUseCases;
 import com.searchjob.auth.application.port.in.SeedRbacUseCase;
 import com.searchjob.auth.application.port.in.SocialAuthUseCase;
 import com.searchjob.auth.application.port.out.EmailNotificationPort;
+import com.searchjob.auth.application.port.out.LoginAttemptPort;
 import com.searchjob.auth.application.port.out.PasswordHasherPort;
 import com.searchjob.auth.application.port.out.PasswordResetTokenPersistencePort;
 import com.searchjob.auth.application.port.out.PermissionPersistencePort;
@@ -42,7 +43,8 @@ public class AuthUseCaseConfig {
             PasswordHasherPort passwordHasherPort,
             TokenProviderPort tokenProviderPort,
             TokenRevocationPort tokenRevocationPort,
-            TransactionPort transactionPort) {
+            TransactionPort transactionPort,
+            ObjectProvider<LoginAttemptPort> loginAttemptProvider) {
         return new AuthApplicationService(
                 userPort,
                 rolePort,
@@ -50,7 +52,8 @@ public class AuthUseCaseConfig {
                 passwordHasherPort,
                 tokenProviderPort,
                 tokenRevocationPort,
-                transactionPort
+                transactionPort,
+                loginAttemptProvider.getIfAvailable()
         );
     }
 

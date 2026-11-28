@@ -7,27 +7,37 @@ import com.searchjob.subscription.adapter.in.security.InternalApiSecretFilter;
 import com.searchjob.subscription.adapter.in.web.InternalUsageWebAdapter;
 import com.searchjob.subscription.adapter.in.web.PlanWebAdapter;
 import com.searchjob.subscription.adapter.in.web.SubscriptionWebAdapter;
+import com.searchjob.subscription.adapter.out.messaging.CompensationOutboxAdapter;
+import com.searchjob.subscription.adapter.out.messaging.SubscriptionLifecycleOutboxAdapter;
 import com.searchjob.subscription.adapter.out.persistence.PlanPersistenceAdapter;
+import com.searchjob.subscription.adapter.out.persistence.FailedActivationPersistenceAdapter;
 import com.searchjob.subscription.adapter.out.persistence.ProcessedEventPersistenceAdapter;
 import com.searchjob.subscription.adapter.out.persistence.SubscriptionPersistenceAdapter;
 import com.searchjob.subscription.adapter.out.persistence.UsageCounterPersistenceAdapter;
+import com.searchjob.subscription.adapter.out.persistence.repository.FailedActivationRepository;
 import com.searchjob.subscription.application.service.PlanApplicationService;
+import com.searchjob.subscription.application.service.SubscriptionCompensationApplicationService;
 import com.searchjob.subscription.application.service.SubscriptionApplicationService;
 import com.searchjob.subscription.application.service.UsageApplicationService;
-import com.searchjob.subscription.domain.port.in.PlanUseCase;
-import com.searchjob.subscription.domain.port.in.SubscriptionUseCase;
-import com.searchjob.subscription.domain.port.in.UsageUseCase;
-import com.searchjob.subscription.domain.port.out.PlanRepositoryPort;
-import com.searchjob.subscription.domain.port.out.ProcessedEventRepositoryPort;
-import com.searchjob.subscription.domain.port.out.SubscriptionRepositoryPort;
-import com.searchjob.subscription.domain.port.out.UsageCounterRepositoryPort;
-import com.searchjob.subscription.repository.PlanRepository;
-import com.searchjob.subscription.repository.ProcessedEventRepository;
-import com.searchjob.subscription.repository.SubscriptionRepository;
-import com.searchjob.subscription.repository.UsageCounterRepository;
+import com.searchjob.subscription.adapter.out.persistence.repository.PlanRepository;
+import com.searchjob.subscription.adapter.out.persistence.repository.ProcessedEventRepository;
+import com.searchjob.subscription.adapter.out.persistence.repository.SubscriptionRepository;
+import com.searchjob.subscription.adapter.out.persistence.repository.UsageCounterRepository;
+import com.searchjob.subscription.application.port.in.PlanUseCase;
+import com.searchjob.subscription.application.port.in.SubscriptionCompensationUseCase;
+import com.searchjob.subscription.application.port.in.SubscriptionUseCase;
+import com.searchjob.subscription.application.port.in.UsageUseCase;
+import com.searchjob.subscription.application.port.out.CompensationOutboxPort;
+import com.searchjob.subscription.application.port.out.FailedActivationPersistencePort;
+import com.searchjob.subscription.application.port.out.PlanRepositoryPort;
+import com.searchjob.subscription.application.port.out.ProcessedEventRepositoryPort;
+import com.searchjob.subscription.application.port.out.SubscriptionRepositoryPort;
+import com.searchjob.subscription.application.port.out.SubscriptionLifecycleOutboxPort;
+import com.searchjob.subscription.application.port.out.UsageCounterRepositoryPort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Composition root: wires ports, adapters, and application services together.
@@ -46,18 +56,37 @@ public class SubscriptionUseCaseConfig {
     }
 
     @Bean
-    public SubscriptionRepositoryPort subscriptionRepositoryPort(SubscriptionRepository subscriptionRepository) {
-        return new SubscriptionPersistenceAdapter(subscriptionRepository);
+    public SubscriptionRepositoryPort subscriptionRepositoryPort(
+            SubscriptionRepository subscriptionRepository, PlanRepository planRepository) {
+        return new SubscriptionPersistenceAdapter(subscriptionRepository, planRepository);
     }
 
     @Bean
-    public UsageCounterRepositoryPort usageCounterRepositoryPort(UsageCounterRepository usageCounterRepository) {
-        return new UsageCounterPersistenceAdapter(usageCounterRepository);
+    public UsageCounterRepositoryPort usageCounterRepositoryPort(
+            UsageCounterRepository usageCounterRepository, SubscriptionRepository subscriptionRepository) {
+        return new UsageCounterPersistenceAdapter(usageCounterRepository, subscriptionRepository);
     }
 
     @Bean
     public ProcessedEventRepositoryPort processedEventRepositoryPort(ProcessedEventRepository processedEventRepository) {
         return new ProcessedEventPersistenceAdapter(processedEventRepository);
+    }
+
+    @Bean
+    public FailedActivationPersistencePort failedActivationPersistencePort(
+            FailedActivationRepository failedActivationRepository) {
+        return new FailedActivationPersistenceAdapter(failedActivationRepository);
+    }
+
+    @Bean
+    public CompensationOutboxPort compensationOutboxPort(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
+        return new CompensationOutboxAdapter(jdbcTemplate, objectMapper);
+    }
+
+    @Bean
+    public SubscriptionLifecycleOutboxPort subscriptionLifecycleOutboxPort(
+            JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
+        return new SubscriptionLifecycleOutboxAdapter(jdbcTemplate, objectMapper);
     }
 
     // ── Application services (pure Java — no Spring annotations inside) ─────
@@ -72,10 +101,12 @@ public class SubscriptionUseCaseConfig {
             SubscriptionRepositoryPort subscriptionRepositoryPort,
             PlanRepositoryPort planRepositoryPort,
             UsageCounterRepositoryPort usageCounterRepositoryPort,
-            ProcessedEventRepositoryPort processedEventRepositoryPort) {
+            ProcessedEventRepositoryPort processedEventRepositoryPort,
+            SubscriptionLifecycleOutboxPort subscriptionLifecycleOutboxPort) {
         return new SubscriptionApplicationService(
                 subscriptionRepositoryPort, planRepositoryPort,
-                usageCounterRepositoryPort, processedEventRepositoryPort);
+                usageCounterRepositoryPort, processedEventRepositoryPort,
+                subscriptionLifecycleOutboxPort);
     }
 
     @Bean
@@ -83,6 +114,14 @@ public class SubscriptionUseCaseConfig {
             SubscriptionRepositoryPort subscriptionRepositoryPort,
             UsageCounterRepositoryPort usageCounterRepositoryPort) {
         return new UsageApplicationService(subscriptionRepositoryPort, usageCounterRepositoryPort);
+    }
+
+    @Bean
+    public SubscriptionCompensationUseCase subscriptionCompensationUseCase(
+            FailedActivationPersistencePort failedActivationPersistencePort,
+            CompensationOutboxPort compensationOutboxPort) {
+        return new SubscriptionCompensationApplicationService(
+                failedActivationPersistencePort, compensationOutboxPort);
     }
 
     // ── Inbound web adapters ─────────────────────────────────────────────────

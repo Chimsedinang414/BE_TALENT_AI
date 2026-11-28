@@ -1,9 +1,9 @@
 package com.searchjob.subscription.adapter.in.web;
 
 import com.searchjob.subscription.domain.model.PlanSummary;
-import com.searchjob.subscription.domain.port.in.PlanUseCase;
-import com.searchjob.subscription.exception.GlobalExceptionHandler;
-import com.searchjob.subscription.exception.PlanNotFoundException;
+import com.searchjob.subscription.application.port.in.PlanUseCase;
+import com.searchjob.subscription.adapter.in.web.GlobalExceptionHandler;
+import com.searchjob.subscription.domain.exception.PlanNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

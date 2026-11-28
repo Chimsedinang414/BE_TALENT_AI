@@ -1,10 +1,10 @@
 package com.searchjob.subscription.application.service;
 
 import com.searchjob.subscription.domain.model.PlanSummary;
-import com.searchjob.subscription.domain.port.out.PlanRepositoryPort;
-import com.searchjob.subscription.entity.Plan;
-import com.searchjob.subscription.entity.PlanFeature;
-import com.searchjob.subscription.exception.PlanNotFoundException;
+import com.searchjob.subscription.application.port.out.PlanRepositoryPort;
+import com.searchjob.subscription.domain.exception.PlanNotFoundException;
+import com.searchjob.subscription.domain.model.Plan;
+import com.searchjob.subscription.domain.model.PlanFeature;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,11 +29,10 @@ class PlanApplicationServiceTest {
         Plan basic = new Plan(
                 UUID.fromString("4a7f01c8-8924-42b7-a38f-9a489d81d290"),
                 "BASIC", "Gói Tiêu Chuẩn", "Mô tả",
-                BigDecimal.valueOf(499000), "VND", 30, true
+                BigDecimal.valueOf(499000), "VND", 30, true,
+                List.of(new PlanFeature("MAX_POSTS", "10"), new PlanFeature("AI_MATCHING", "true"))
         );
-        basic.addFeature(new PlanFeature(basic, "MAX_POSTS", "10"));
-        basic.addFeature(new PlanFeature(basic, "AI_MATCHING", "true"));
-        planPort.store.put(basic.getId(), basic);
+        planPort.store.put(basic.id(), basic);
         planService = new PlanApplicationService(planPort);
     }
 
@@ -73,12 +72,12 @@ class PlanApplicationServiceTest {
 
         @Override
         public Optional<Plan> findByCodeWithFeatures(String code) {
-            return store.values().stream().filter(p -> p.getCode().equalsIgnoreCase(code)).findFirst();
+            return store.values().stream().filter(p -> p.code().equalsIgnoreCase(code)).findFirst();
         }
 
         @Override
         public List<Plan> findAllActiveWithFeatures() {
-            return store.values().stream().filter(p -> Boolean.TRUE.equals(p.getIsActive())).toList();
+            return store.values().stream().filter(p -> Boolean.TRUE.equals(p.active())).toList();
         }
     }
 }

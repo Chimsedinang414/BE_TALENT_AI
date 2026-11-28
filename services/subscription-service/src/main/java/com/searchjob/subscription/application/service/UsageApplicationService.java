@@ -1,15 +1,15 @@
 package com.searchjob.subscription.application.service;
 
 import com.searchjob.subscription.domain.model.UsageResult;
-import com.searchjob.subscription.domain.port.in.UsageUseCase;
-import com.searchjob.subscription.domain.port.out.SubscriptionRepositoryPort;
-import com.searchjob.subscription.domain.port.out.UsageCounterRepositoryPort;
-import com.searchjob.subscription.entity.Plan;
-import com.searchjob.subscription.entity.PlanFeature;
-import com.searchjob.subscription.entity.Subscription;
-import com.searchjob.subscription.entity.UsageCounter;
-import com.searchjob.subscription.exception.QuotaExceededException;
-import com.searchjob.subscription.exception.SubscriptionNotFoundException;
+import com.searchjob.subscription.application.port.in.UsageUseCase;
+import com.searchjob.subscription.application.port.out.SubscriptionRepositoryPort;
+import com.searchjob.subscription.application.port.out.UsageCounterRepositoryPort;
+import com.searchjob.subscription.domain.exception.QuotaExceededException;
+import com.searchjob.subscription.domain.exception.SubscriptionNotFoundException;
+import com.searchjob.subscription.domain.model.Plan;
+import com.searchjob.subscription.domain.model.PlanFeature;
+import com.searchjob.subscription.domain.model.Subscription;
+import com.searchjob.subscription.domain.model.UsageCounter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -83,11 +83,9 @@ public class UsageApplicationService implements UsageUseCase {
 
     private String findLimitValue(Subscription subscription, String featureKey) {
         Plan plan = subscription.getPlan();
-        if (plan.getFeatures() != null) {
-            for (PlanFeature feature : plan.getFeatures()) {
-                if (featureKey.equals(feature.getFeatureKey())) {
-                    return feature.getLimitValue();
-                }
+        for (PlanFeature feature : plan.features()) {
+            if (featureKey.equals(feature.featureKey())) {
+                return feature.limitValue();
             }
         }
         return "0";
@@ -98,7 +96,7 @@ public class UsageApplicationService implements UsageUseCase {
                 .findBySubscriptionIdAndFeatureKeyWithLock(subscription.getId(), featureKey)
                 .orElseGet(() -> {
                     UsageCounter counter = new UsageCounter(
-                            subscription, featureKey, 0,
+                            null, subscription.getId(), featureKey, 0, 0,
                             subscription.getStartedAt() != null ? subscription.getStartedAt() : now,
                             subscription.getExpiresAt());
                     return usageCounterRepository.save(counter);

@@ -1,6 +1,5 @@
 package com.searchjob.subscription.dto.response;
 
-import com.searchjob.subscription.entity.Plan;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -56,32 +55,5 @@ public record PlanResponse(
                 summary.price(), summary.currency(), summary.durationDays(), featuresMap);
     }
 
-    public static PlanResponse from(Plan plan) {
-        Map<String, Object> featuresMap = new LinkedHashMap<>();
-        if (plan.getFeatures() != null) {
-            for (var feature : plan.getFeatures()) {
-                String val = feature.getLimitValue();
-                if ("true".equalsIgnoreCase(val) || "false".equalsIgnoreCase(val)) {
-                    featuresMap.put(feature.getFeatureKey(), Boolean.parseBoolean(val));
-                } else {
-                    try {
-                        featuresMap.put(feature.getFeatureKey(), Integer.parseInt(val));
-                    } catch (NumberFormatException e) {
-                        featuresMap.put(feature.getFeatureKey(), val);
-                    }
-                }
-            }
-        }
-        return new PlanResponse(
-                plan.getId(),
-                plan.getCode(),
-                plan.getName(),
-                plan.getDescription(),
-                plan.getPrice(),
-                plan.getCurrency(),
-                plan.getDurationDays(),
-                featuresMap
-        );
-    }
 }
 

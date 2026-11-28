@@ -1,15 +1,15 @@
 package com.searchjob.subscription.application.service;
 
 import com.searchjob.subscription.domain.model.UsageResult;
-import com.searchjob.subscription.domain.port.out.SubscriptionRepositoryPort;
-import com.searchjob.subscription.domain.port.out.UsageCounterRepositoryPort;
-import com.searchjob.subscription.entity.Plan;
-import com.searchjob.subscription.entity.PlanFeature;
-import com.searchjob.subscription.entity.Subscription;
-import com.searchjob.subscription.entity.SubscriptionStatus;
-import com.searchjob.subscription.entity.UsageCounter;
-import com.searchjob.subscription.exception.QuotaExceededException;
-import com.searchjob.subscription.exception.SubscriptionNotFoundException;
+import com.searchjob.subscription.application.port.out.SubscriptionRepositoryPort;
+import com.searchjob.subscription.application.port.out.UsageCounterRepositoryPort;
+import com.searchjob.subscription.domain.exception.QuotaExceededException;
+import com.searchjob.subscription.domain.exception.SubscriptionNotFoundException;
+import com.searchjob.subscription.domain.model.Plan;
+import com.searchjob.subscription.domain.model.PlanFeature;
+import com.searchjob.subscription.domain.model.Subscription;
+import com.searchjob.subscription.domain.model.SubscriptionStatus;
+import com.searchjob.subscription.domain.model.UsageCounter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,10 +37,10 @@ class UsageApplicationServiceTest {
         service = new UsageApplicationService(subscriptionRepo, usageRepo);
 
         plan = new Plan(UUID.randomUUID(), "BASIC", "Basic Plan", "Desc",
-                BigDecimal.valueOf(499000), "VND", 30, true);
-        plan.addFeature(new PlanFeature(plan, "JOB_POST_LIMIT", "10"));
-        plan.addFeature(new PlanFeature(plan, "UNLIMITED_SEARCH", "UNLIMITED"));
-        plan.addFeature(new PlanFeature(plan, "AI_ASSISTANT", "false"));
+                BigDecimal.valueOf(499000), "VND", 30, true, List.of(
+                new PlanFeature("JOB_POST_LIMIT", "10"),
+                new PlanFeature("UNLIMITED_SEARCH", "UNLIMITED"),
+                new PlanFeature("AI_ASSISTANT", "false")));
 
         activeSubscription = new Subscription(UUID.randomUUID(), UUID.randomUUID(), plan, null,
                 SubscriptionStatus.ACTIVE, Instant.now().minusSeconds(86400), Instant.now().plusSeconds(86400 * 29));
@@ -61,7 +61,7 @@ class UsageApplicationServiceTest {
     @DisplayName("consumeUsage decrements quota and returns remaining units")
     void should_consume_quota_and_return_remaining() {
         UUID userId = activeSubscription.getUserId();
-        UsageCounter counter = new UsageCounter(activeSubscription, "JOB_POST_LIMIT", 3,
+        UsageCounter counter = new UsageCounter(1L, activeSubscription.getId(), "JOB_POST_LIMIT", 3, 0,
                 Instant.now().minusSeconds(86400), Instant.now().plusSeconds(86400 * 29));
         usageRepo.counters.put("JOB_POST_LIMIT", counter);
 
@@ -78,7 +78,7 @@ class UsageApplicationServiceTest {
     @DisplayName("consumeUsage throws QuotaExceededException when requested exceeds remaining")
     void should_throw_when_exceeds_limit() {
         UUID userId = activeSubscription.getUserId();
-        UsageCounter counter = new UsageCounter(activeSubscription, "JOB_POST_LIMIT", 9,
+        UsageCounter counter = new UsageCounter(1L, activeSubscription.getId(), "JOB_POST_LIMIT", 9, 0,
                 Instant.now().minusSeconds(86400), Instant.now().plusSeconds(86400 * 29));
         usageRepo.counters.put("JOB_POST_LIMIT", counter);
 
@@ -91,7 +91,7 @@ class UsageApplicationServiceTest {
     @DisplayName("consumeUsage handles UNLIMITED features without cap")
     void should_handle_unlimited() {
         UUID userId = activeSubscription.getUserId();
-        UsageCounter counter = new UsageCounter(activeSubscription, "UNLIMITED_SEARCH", 50,
+        UsageCounter counter = new UsageCounter(1L, activeSubscription.getId(), "UNLIMITED_SEARCH", 50, 0,
                 Instant.now().minusSeconds(86400), Instant.now().plusSeconds(86400 * 29));
         usageRepo.counters.put("UNLIMITED_SEARCH", counter);
 

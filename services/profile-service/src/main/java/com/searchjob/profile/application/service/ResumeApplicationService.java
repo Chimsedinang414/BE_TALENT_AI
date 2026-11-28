@@ -23,6 +23,7 @@ import java.util.UUID;
 public class ResumeApplicationService implements ResumeUseCases {
 
     private static final Logger log = LoggerFactory.getLogger(ResumeApplicationService.class);
+    private static final long PRESIGNED_URL_TTL_SECONDS = 300L;
 
     private final ResumePersistencePort resumePort;
     private final MediaStoragePort mediaStoragePort;
@@ -34,24 +35,24 @@ public class ResumeApplicationService implements ResumeUseCases {
 
     @Override
     public List<Resume> listResumes(String userId) {
-        return resumePort.findAllByUserIdOrderByCreatedAtDesc(userId);
+        return withSignedUrls(resumePort.findAllByUserIdOrderByCreatedAtDesc(userId));
     }
 
     @Override
     public List<Resume> listResumeVersions(String userId, String cvId) {
         String targetCvId = resolveTargetCvId(userId, cvId);
-        return resumePort.findAllByUserIdAndCvIdOrderByVersionDesc(userId, targetCvId);
+        return withSignedUrls(resumePort.findAllByUserIdAndCvIdOrderByVersionDesc(userId, targetCvId));
     }
 
     @Override
     public Resume getCandidateResume(String userId, String id) {
-        return requireOwnedResume(userId, id);
+        return withSignedUrl(requireOwnedResume(userId, id));
     }
 
     @Override
     public Resume getResumeForRecruiter(String id) {
-        return resumePort.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("CV not found"));
+        return withSignedUrl(resumePort.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("CV not found")));
     }
 
     @Override
@@ -77,7 +78,7 @@ public class ResumeApplicationService implements ResumeUseCases {
                 userId, rootId, nextVersion, uploadResult, sanitizedFileName,
                 contentType, file.sizeBytes(), markDefault, Instant.now()
         );
-        return resumePort.save(resume);
+        return withSignedUrl(resumePort.save(resume));
     }
 
     @Override
@@ -90,7 +91,7 @@ public class ResumeApplicationService implements ResumeUseCases {
                 resume.setDefault(true);
             }
         }
-        return resumePort.save(resume);
+        return withSignedUrl(resumePort.save(resume));
     }
 
     @Override
@@ -110,7 +111,7 @@ public class ResumeApplicationService implements ResumeUseCases {
         );
 
         resume.replaceFile(uploadResult, sanitizedFileName, contentType, file.sizeBytes(), title);
-        return resumePort.save(resume);
+        return withSignedUrl(resumePort.save(resume));
     }
 
     @Override
@@ -169,5 +170,25 @@ public class ResumeApplicationService implements ResumeUseCases {
             log.warn("[Storage] Cloudinary upload failed for user {}: {}", userId, ex.getMessage());
             throw new MediaStorageException(errorMessage, true, ex);
         }
+    }
+
+    private List<Resume> withSignedUrls(List<Resume> resumes) {
+        resumes.forEach(this::withSignedUrl);
+        return resumes;
+    }
+
+    private Resume withSignedUrl(Resume resume) {
+        if (resume == null || mediaStoragePort == null) {
+            return resume;
+        }
+        String publicId = resume.getCloudinaryPublicId();
+        if (publicId == null || publicId.isBlank()) {
+            return resume;
+        }
+        String signedUrl = mediaStoragePort.buildSignedRawUrl(publicId, PRESIGNED_URL_TTL_SECONDS);
+        if (signedUrl != null && !signedUrl.isBlank()) {
+            resume.setFileUrl(signedUrl);
+        }
+        return resume;
     }
 }

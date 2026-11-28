@@ -81,6 +81,39 @@ class KafkaNotificationConsumerTest {
         assertThat(request.metadata().get("eventId")).isEqualTo(eventId);
     }
 
+    @Test
+    @DisplayName("subscription.activated creates invoice notification and email when activation succeeds")
+    void should_handle_subscription_activated_event() {
+        String eventId = UUID.randomUUID().toString();
+        String message = """
+                {
+                  "event_id": "%s",
+                  "event_type": "subscription.activated",
+                  "payload": {
+                    "subscription_id": "f57d6a80-172c-4c54-a3f7-e7756ac0dacf",
+                    "order_id": "d55a541d-f7bb-4b3b-b88e-75c4a4b97fc4",
+                    "user_id": "user-123",
+                    "user_email": "recruiter@example.com",
+                    "plan_code": "BASIC",
+                    "plan_name": "Gói Tiêu Chuẩn",
+                    "amount": 499000,
+                    "currency": "VND"
+                  }
+                }
+                """.formatted(eventId);
+
+        consumer.handleSubscriptionEvents(message);
+
+        assertThat(notificationService.createdRequests).hasSize(1);
+        CreateNotificationRequest request = notificationService.createdRequests.get(0);
+        assertThat(request.recipientEmail()).isEqualTo("recruiter@example.com");
+        assertThat(request.type()).isEqualTo("subscription_activated");
+        assertThat(request.channel()).isEqualTo("in_app_and_email");
+        assertThat(request.body()).contains("Hóa đơn").contains("499").contains("VND");
+        assertThat(request.metadata()).containsEntry("invoiceType", "SUBSCRIPTION_ACTIVATION");
+        assertThat(request.metadata()).containsEntry("eventId", eventId);
+    }
+
     static class CapturingNotificationService implements NotificationUseCase {
         List<CreateNotificationRequest> createdRequests = new ArrayList<>();
 

@@ -146,6 +146,32 @@ public class CloudinaryMediaStorageAdapter implements MediaStoragePort {
                 .generate(publicId);
     }
 
+    @Override
+    public String buildSignedRawUrl(String publicId, long ttlSeconds) {
+        if (publicId == null || publicId.isBlank()) {
+            return null;
+        }
+        long effectiveTtl = ttlSeconds > 0 ? ttlSeconds : 300L;
+        long expiresAt = Instant.now().getEpochSecond() + effectiveTtl;
+        try {
+            String format = getFileExtension(publicId);
+            Map<String, Object> options = new HashMap<>();
+            options.put("resource_type", "raw");
+            options.put("type", "upload");
+            options.put("expires_at", expiresAt);
+            return cloudinary.privateDownload(publicId, format.isBlank() ? null : format, options);
+        } catch (Exception ex) {
+            log.warn("[Cloudinary] Failed to generate privateDownload URL for '{}', falling back to signed URL: {}",
+                    publicId, ex.getMessage());
+            return cloudinary.url()
+                    .resourceType("raw")
+                    .type("upload")
+                    .secure(true)
+                    .signed(true)
+                    .generate(publicId);
+        }
+    }
+
     private void validateImageFile(FilePayload file) {
         if (file == null || file.isEmpty()) {
             throw new InvalidProfileInputException("Image file is required");

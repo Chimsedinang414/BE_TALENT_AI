@@ -239,3 +239,29 @@ export function makeSyntheticDocxBytes(targetBytes, seed = 0) {
   if (docx.length < targetBytes) docx = buildDocx(targetBytes - docx.length);
   return docx;
 }
+
+const SYNTHETIC_CV_SIZES = {
+  small: 200 * 1024,
+  medium: 1024 * 1024,
+  large: 4800 * 1024,
+};
+
+/**
+ * Generates and uploads a synthetic PDF CV of the given size preset.
+ *
+ * @param {string} baseUrl - Base URL of the API Gateway
+ * @param {string} token - Bearer access token
+ * @param {'small'|'medium'|'large'} size - Size preset
+ * @returns {{ resumeId: string|null, cvId: string|null, fileUrl: string|null, response: object }}
+ */
+export function uploadSyntheticCv(baseUrl, token, size = 'small') {
+  const targetBytes = SYNTHETIC_CV_SIZES[size] || SYNTHETIC_CV_SIZES.small;
+  const pdfBytes = makeSyntheticPdfBytes(targetBytes, `${size}-${Date.now()}`);
+  const result = uploadCv(baseUrl, token, pdfBytes, `synthetic-${size}.pdf`, 'application/pdf');
+  return {
+    resumeId: result.cvId,
+    cvId: result.cvId,
+    fileUrl: result.fileUrl,
+    response: result.response,
+  };
+}

@@ -1,7 +1,7 @@
 package com.searchjob.subscription.adapter.in.web;
 
 import com.searchjob.subscription.domain.model.SubscriptionView;
-import com.searchjob.subscription.domain.port.in.SubscriptionUseCase;
+import com.searchjob.subscription.application.port.in.SubscriptionUseCase;
 import com.searchjob.subscription.dto.response.ErrorResponse;
 import com.searchjob.subscription.dto.response.QuotaInfo;
 import com.searchjob.subscription.dto.response.SubscriptionResponse;

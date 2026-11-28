@@ -1,8 +1,8 @@
 package com.searchjob.subscription.adapter.out.persistence;
 
-import com.searchjob.subscription.domain.port.out.ProcessedEventRepositoryPort;
-import com.searchjob.subscription.entity.ProcessedEvent;
-import com.searchjob.subscription.repository.ProcessedEventRepository;
+import com.searchjob.subscription.adapter.out.persistence.repository.ProcessedEventRepository;
+import com.searchjob.subscription.application.port.out.ProcessedEventRepositoryPort;
+import com.searchjob.subscription.domain.model.ProcessedEvent;
 
 import java.util.Optional;
 
@@ -24,11 +24,12 @@ public class ProcessedEventPersistenceAdapter implements ProcessedEventRepositor
 
     @Override
     public Optional<ProcessedEvent> findByEventKey(String eventKey) {
-        return processedEventRepository.findById(eventKey);
+        return processedEventRepository.findById(eventKey).map(SubscriptionPersistenceMapper::toDomain);
     }
 
     @Override
     public ProcessedEvent save(ProcessedEvent event) {
-        return processedEventRepository.save(event);
+        return SubscriptionPersistenceMapper.toDomain(
+                processedEventRepository.save(SubscriptionPersistenceMapper.toEntity(event)));
     }
 }

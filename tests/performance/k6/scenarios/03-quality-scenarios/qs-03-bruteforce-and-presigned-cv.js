@@ -93,7 +93,7 @@ export default function () {
 
     const hasPresignedSignature =
       /X-Amz-Expires=300/i.test(fileUrl) ||
-      /expires?=/i.test(fileUrl) ||
+      /expires(_at)?=/i.test(fileUrl) ||
       /\/s--[A-Za-z0-9_-]+--\//.test(fileUrl);
 
     check(cvDetailRes, {

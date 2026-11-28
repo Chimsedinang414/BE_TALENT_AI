@@ -1,11 +1,10 @@
 package com.searchjob.subscription.application.service;
 
 import com.searchjob.subscription.domain.model.PlanSummary;
-import com.searchjob.subscription.domain.port.in.PlanUseCase;
-import com.searchjob.subscription.domain.port.out.PlanRepositoryPort;
-import com.searchjob.subscription.entity.Plan;
-import com.searchjob.subscription.entity.PlanFeature;
-import com.searchjob.subscription.exception.PlanNotFoundException;
+import com.searchjob.subscription.application.port.in.PlanUseCase;
+import com.searchjob.subscription.application.port.out.PlanRepositoryPort;
+import com.searchjob.subscription.domain.exception.PlanNotFoundException;
+import com.searchjob.subscription.domain.model.Plan;
 
 import java.util.List;
 
@@ -37,13 +36,12 @@ public class PlanApplicationService implements PlanUseCase {
     }
 
     private PlanSummary toSummary(Plan plan) {
-        List<PlanSummary.FeatureLimit> features = plan.getFeatures() == null ? List.of()
-                : plan.getFeatures().stream()
-                        .map(f -> new PlanSummary.FeatureLimit(f.getFeatureKey(), f.getLimitValue()))
+        List<PlanSummary.FeatureLimit> features = plan.features().stream()
+                        .map(f -> new PlanSummary.FeatureLimit(f.featureKey(), f.limitValue()))
                         .toList();
         return new PlanSummary(
-                plan.getId(), plan.getCode(), plan.getName(), plan.getDescription(),
-                plan.getPrice(), plan.getCurrency(), plan.getDurationDays(),
-                plan.getIsActive(), features);
+                plan.id(), plan.code(), plan.name(), plan.description(),
+                plan.price(), plan.currency(), plan.durationDays(),
+                plan.active(), features);
     }
 }

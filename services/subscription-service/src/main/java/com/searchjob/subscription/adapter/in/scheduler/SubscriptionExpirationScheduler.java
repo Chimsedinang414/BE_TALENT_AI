@@ -1,13 +1,12 @@
 package com.searchjob.subscription.adapter.in.scheduler;
 
-import com.searchjob.subscription.domain.port.in.SubscriptionUseCase;
+import com.searchjob.subscription.application.port.in.SubscriptionUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
  * Inbound scheduler adapter: periodically expires overdue subscriptions.
- * Replaces inline {@code @Scheduled} in legacy {@link com.searchjob.subscription.service.SubscriptionExpirationJob}.
  */
 public class SubscriptionExpirationScheduler {
 

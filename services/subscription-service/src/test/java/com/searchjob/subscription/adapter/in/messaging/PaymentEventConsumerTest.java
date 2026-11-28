@@ -2,9 +2,9 @@ package com.searchjob.subscription.adapter.in.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.subscription.domain.model.SubscriptionView;
-import com.searchjob.subscription.domain.port.in.SubscriptionUseCase;
+import com.searchjob.subscription.application.port.in.SubscriptionUseCase;
 import com.searchjob.subscription.dto.event.PaymentCompletedEvent;
-import com.searchjob.subscription.exception.PlanNotFoundException;
+import com.searchjob.subscription.domain.exception.PlanNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -113,7 +113,8 @@ class PaymentEventConsumerTest {
         }
 
         @Override
-        public void activateSubscription(UUID userId, String planIdOrCode, UUID orderId, Instant paymentTime) {
+        public void activateSubscription(UUID userId, String userEmail, String planIdOrCode,
+                                         UUID orderId, Instant paymentTime) {
             if (throwPlanNotFound) {
                 throw new PlanNotFoundException("Not found: " + planIdOrCode);
             }

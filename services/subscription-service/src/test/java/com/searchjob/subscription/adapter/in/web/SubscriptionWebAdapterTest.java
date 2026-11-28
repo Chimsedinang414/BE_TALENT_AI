@@ -2,8 +2,8 @@ package com.searchjob.subscription.adapter.in.web;
 
 import com.searchjob.subscription.domain.model.SubscriptionStatus;
 import com.searchjob.subscription.domain.model.SubscriptionView;
-import com.searchjob.subscription.domain.port.in.SubscriptionUseCase;
-import com.searchjob.subscription.exception.GlobalExceptionHandler;
+import com.searchjob.subscription.application.port.in.SubscriptionUseCase;
+import com.searchjob.subscription.adapter.in.web.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,7 +66,8 @@ class SubscriptionWebAdapterTest {
         }
 
         @Override
-        public void activateSubscription(UUID userId, String planIdOrCode, UUID orderId, Instant paymentTime) {
+        public void activateSubscription(UUID userId, String userEmail, String planIdOrCode,
+                                         UUID orderId, Instant paymentTime) {
         }
 
         @Override

@@ -1,7 +1,7 @@
 package com.searchjob.subscription.adapter.in.web;
 
 import com.searchjob.subscription.domain.model.PlanSummary;
-import com.searchjob.subscription.domain.port.in.PlanUseCase;
+import com.searchjob.subscription.application.port.in.PlanUseCase;
 import com.searchjob.subscription.dto.response.ErrorResponse;
 import com.searchjob.subscription.dto.response.PlanResponse;
 import io.swagger.v3.oas.annotations.Operation;

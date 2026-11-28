@@ -1,9 +1,9 @@
 package com.searchjob.subscription.config;
 
 import com.searchjob.subscription.adapter.in.security.InternalApiSecretFilter;
-import com.searchjob.subscription.security.JwtAuthenticationFilter;
-import com.searchjob.subscription.security.JwtAuthenticator;
-import com.searchjob.subscription.security.SecurityErrorWriter;
+import com.searchjob.subscription.adapter.in.security.JwtAuthenticationFilter;
+import com.searchjob.subscription.adapter.in.security.JwtAuthenticator;
+import com.searchjob.subscription.adapter.in.security.SecurityErrorWriter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;

@@ -3,7 +3,7 @@ package com.searchjob.subscription.adapter.in.messaging;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.searchjob.subscription.domain.port.in.SubscriptionUseCase;
+import com.searchjob.subscription.application.port.in.SubscriptionUseCase;
 import com.searchjob.subscription.dto.event.PaymentCompletedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,7 +11,6 @@ import org.springframework.kafka.annotation.KafkaListener;
 
 /**
  * Inbound messaging adapter: consumes payment completed events from Kafka.
- * Replaces legacy {@link com.searchjob.subscription.consumer.PaymentCompletedConsumer}.
  *
  * <p>Bug fixes:
  * <ul>
@@ -64,7 +63,7 @@ public class PaymentEventConsumer {
             log.info("Activating subscription for user={}, planItemId={}, orderId={}",
                     event.userId(), event.itemId(), event.orderId());
             subscriptionUseCase.activateSubscription(
-                    event.userId(), event.itemId(), event.orderId(), event.timestamp());
+                    event.userId(), event.userEmail(), event.itemId(), event.orderId(), event.timestamp());
             log.info("Subscription activated for order={}", event.orderCode());
 
         } catch (JsonProcessingException e) {

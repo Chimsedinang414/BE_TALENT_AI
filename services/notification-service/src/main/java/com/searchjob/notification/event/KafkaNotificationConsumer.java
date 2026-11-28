@@ -217,6 +217,40 @@ public class KafkaNotificationConsumer {
             JsonNode root = objectMapper.readTree(message);
             String eventType = text(root, "event_type", text(root, "eventType"));
             JsonNode payload = root.has("payload") ? root.get("payload") : root;
+            if ("subscription.activated".equalsIgnoreCase(eventType)) {
+                String userId = text(payload, "user_id", text(payload, "userId"));
+                if (userId.isBlank()) {
+                    throw new IllegalArgumentException("subscription.activated event is missing user_id");
+                }
+                String userEmail = text(payload, "user_email", text(payload, "userEmail"));
+                String planName = text(payload, "plan_name", text(payload, "planName", "gói dịch vụ"));
+                String planCode = text(payload, "plan_code", text(payload, "planCode"));
+                String subscriptionId = text(payload, "subscription_id", text(payload, "subscriptionId"));
+                String orderId = text(payload, "order_id", text(payload, "orderId"));
+                long amount = number(payload, "amount");
+                String currency = text(payload, "currency", "VND");
+                Map<String, Object> metadata = new HashMap<>();
+                metadata.put("subscriptionId", subscriptionId);
+                metadata.put("orderId", orderId);
+                metadata.put("planCode", planCode);
+                metadata.put("amount", amount);
+                metadata.put("currency", currency);
+                metadata.put("invoiceType", "SUBSCRIPTION_ACTIVATION");
+                putEventIdIfPresent(metadata, text(root, "event_id", text(root, "eventId")));
+                notificationService.create(new CreateNotificationRequest(
+                        userId,
+                        userEmail,
+                        NotificationType.SUBSCRIPTION_ACTIVATED.getCode(),
+                        userEmail.isBlank() ? NotificationChannel.IN_APP.getCode()
+                                : NotificationChannel.IN_APP_AND_EMAIL.getCode(),
+                        "Đăng ký gói dịch vụ thành công",
+                        String.format("Gói dịch vụ %s đã được kích hoạt thành công. Hóa đơn: đơn hàng #%s - %,d %s.",
+                                planName, orderId, amount, currency),
+                        "/subscription",
+                        metadata
+                ));
+                return;
+            }
             if (!"subscription.expired".equalsIgnoreCase(eventType)) return;
 
             String userId = text(payload, "user_id", text(payload, "userId"));

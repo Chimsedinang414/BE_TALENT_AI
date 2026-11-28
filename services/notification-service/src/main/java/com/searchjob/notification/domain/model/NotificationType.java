@@ -14,6 +14,7 @@ public enum NotificationType {
     JOB_MODERATED("job_moderated", "Kết quả duyệt tin tuyển dụng"),
     PAYMENT_COMPLETED("payment_completed", "Thanh toán thành công"),
     PAYMENT_FAILED("payment_failed", "Thanh toán thất bại"),
+    SUBSCRIPTION_ACTIVATED("subscription_activated", "Kích hoạt gói dịch vụ thành công"),
     SUBSCRIPTION_EXPIRING("subscription_expiring", "Gói dịch vụ sắp hết hạn"),
     SUBSCRIPTION_EXPIRED("subscription_expired", "Gói dịch vụ đã hết hạn"),
     AUTH_OTP_REQUESTED("auth_otp_requested", "Mã xác thực OTP"),
