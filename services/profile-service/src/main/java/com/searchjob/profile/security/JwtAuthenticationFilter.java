@@ -3,6 +3,7 @@ package com.searchjob.profile.security;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.io.DecodingException;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -30,7 +31,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             bytes = Decoders.BASE64.decode(secret);
             if (bytes.length < 32) bytes = secret.getBytes(StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | DecodingException ex) {
             bytes = secret.getBytes(StandardCharsets.UTF_8);
         }
         if (bytes.length < 32) {

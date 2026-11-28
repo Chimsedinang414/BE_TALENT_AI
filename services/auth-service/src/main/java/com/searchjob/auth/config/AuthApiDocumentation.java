@@ -1,6 +1,6 @@
 package com.searchjob.auth.config;
 
-import com.searchjob.auth.dto.response.*;
+import com.searchjob.auth.adapter.in.web.dto.response.*;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.media.*;

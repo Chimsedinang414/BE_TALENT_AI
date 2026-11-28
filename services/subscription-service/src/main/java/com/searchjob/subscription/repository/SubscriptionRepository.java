@@ -22,8 +22,19 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
            "ORDER BY s.expiresAt DESC")
     List<Subscription> findActiveSubscriptionsByUserId(@Param("userId") UUID userId, @Param("now") Instant now);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Subscription s " +
+           "WHERE s.userId = :userId AND s.status = 'ACTIVE' AND s.expiresAt > :now " +
+           "ORDER BY s.expiresAt DESC")
+    List<Subscription> findActiveSubscriptionsByUserIdWithLock(@Param("userId") UUID userId, @Param("now") Instant now);
+
     default Optional<Subscription> findCurrentActiveByUserId(UUID userId, Instant now) {
         List<Subscription> activeList = findActiveSubscriptionsByUserId(userId, now);
+        return activeList.isEmpty() ? Optional.empty() : Optional.of(activeList.get(0));
+    }
+
+    default Optional<Subscription> findCurrentActiveByUserIdWithLock(UUID userId, Instant now) {
+        List<Subscription> activeList = findActiveSubscriptionsByUserIdWithLock(userId, now);
         return activeList.isEmpty() ? Optional.empty() : Optional.of(activeList.get(0));
     }
 
@@ -37,5 +48,9 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
 
     @Query("SELECT s FROM Subscription s WHERE s.status = :status AND s.expiresAt <= :now")
     List<Subscription> findExpiredSubscriptions(@Param("status") SubscriptionStatus status, @Param("now") Instant now);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("UPDATE Subscription s SET s.status = :status WHERE s.id IN :ids")
+    int bulkUpdateStatus(@Param("ids") List<UUID> ids, @Param("status") SubscriptionStatus status);
 }
 

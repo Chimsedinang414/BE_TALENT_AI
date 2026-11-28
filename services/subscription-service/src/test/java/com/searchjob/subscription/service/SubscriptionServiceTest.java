@@ -4,11 +4,13 @@ import com.searchjob.subscription.dto.response.SubscriptionResponse;
 import com.searchjob.subscription.dto.response.UsageConsumeResponse;
 import com.searchjob.subscription.entity.Plan;
 import com.searchjob.subscription.entity.PlanFeature;
+import com.searchjob.subscription.entity.ProcessedEvent;
 import com.searchjob.subscription.entity.Subscription;
 import com.searchjob.subscription.entity.SubscriptionStatus;
 import com.searchjob.subscription.entity.UsageCounter;
 import com.searchjob.subscription.exception.QuotaExceededException;
 import com.searchjob.subscription.repository.PlanRepository;
+import com.searchjob.subscription.repository.ProcessedEventRepository;
 import com.searchjob.subscription.repository.SubscriptionRepository;
 import com.searchjob.subscription.repository.UsageCounterRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +41,7 @@ class SubscriptionServiceTest {
     private FakePlanRepository planRepository;
     private FakeSubscriptionRepository subscriptionRepository;
     private FakeUsageCounterRepository usageCounterRepository;
+    private FakeProcessedEventRepository processedEventRepository;
     private PlanService planService;
     private SubscriptionService subscriptionService;
 
@@ -51,12 +54,14 @@ class SubscriptionServiceTest {
         planRepository = new FakePlanRepository();
         subscriptionRepository = new FakeSubscriptionRepository();
         usageCounterRepository = new FakeUsageCounterRepository();
+        processedEventRepository = new FakeProcessedEventRepository();
         planService = new PlanService(planRepository);
         subscriptionService = new SubscriptionService(
                 subscriptionRepository,
                 planRepository,
                 usageCounterRepository,
-                planService
+                planService,
+                processedEventRepository
         );
 
         freePlan = new Plan(
@@ -232,6 +237,54 @@ class SubscriptionServiceTest {
         assertThat(subscriptionRepository.store).hasSize(1);
     }
 
+    @Test
+    @DisplayName("should stay idempotent via processed_events even when a subsequent renewal overwrites subscription.orderId")
+    void should_be_idempotent_via_processed_events_when_old_order_replayed_after_renewal() {
+        UUID userId = UUID.randomUUID();
+        UUID order1 = UUID.randomUUID();
+        UUID order2 = UUID.randomUUID();
+        Instant now = Instant.now();
+
+        Subscription first = subscriptionService.activateSubscription(userId, "BASIC", order1, now);
+        Instant initialExpires = first.getExpiresAt();
+
+        Subscription renewed = subscriptionService.activateSubscription(userId, "BASIC", order2, now.plusSeconds(60));
+        Instant extendedExpires = renewed.getExpiresAt();
+        assertThat(extendedExpires).isAfter(initialExpires.plus(29, ChronoUnit.DAYS));
+
+        // Replay order1 after order2 updated subscription.orderId
+        Subscription replayed = subscriptionService.activateSubscription(userId, "BASIC", order1, now);
+        assertThat(replayed.getId()).isEqualTo(renewed.getId());
+        assertThat(replayed.getExpiresAt()).isEqualTo(extendedExpires);
+        assertThat(processedEventRepository.store).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("should carry over remaining quota and reset used count when renewing same plan")
+    void should_carry_over_remaining_quota_and_reset_used_count_when_renewing_same_plan() {
+        UUID userId = UUID.randomUUID();
+        subscriptionService.activateSubscription(userId, "BASIC", UUID.randomUUID(), Instant.now());
+
+        // BASIC has MAX_POSTS = 10 in test setup; consume 1 so 9 remain
+        UsageConsumeResponse firstUse = subscriptionService.consumeUsage(userId, "MAX_POSTS", 1);
+        assertThat(firstUse.remaining()).isEqualTo(9);
+
+        // Renew BASIC -> new cycle grants 10 + 9 carried over = 19 effective limit, usedCount reset to 0
+        subscriptionService.activateSubscription(userId, "BASIC", UUID.randomUUID(), Instant.now().plusSeconds(10));
+
+        SubscriptionResponse snapshot = subscriptionService.getCurrentSubscription(userId);
+        assertThat(snapshot.quotas().get("MAX_POSTS").limit()).isEqualTo(19);
+        assertThat(snapshot.quotas().get("MAX_POSTS").used()).isEqualTo(0);
+        assertThat(snapshot.quotas().get("MAX_POSTS").remaining()).isEqualTo(19);
+
+        // Should be able to consume 19 posts in the renewed cycle, then fail on the 20th
+        UsageConsumeResponse afterNineteen = subscriptionService.consumeUsage(userId, "MAX_POSTS", 19);
+        assertThat(afterNineteen.remaining()).isEqualTo(0);
+
+        assertThatThrownBy(() -> subscriptionService.consumeUsage(userId, "MAX_POSTS", 1))
+                .isInstanceOf(QuotaExceededException.class);
+    }
+
     // --- Fake In-Memory Repositories ---
     private static class FakePlanRepository implements PlanRepository {
         final Map<UUID, Plan> store = new HashMap<>();
@@ -296,6 +349,11 @@ class SubscriptionServiceTest {
         }
 
         @Override
+        public List<Subscription> findActiveSubscriptionsByUserIdWithLock(UUID userId, Instant now) {
+            return findActiveSubscriptionsByUserId(userId, now);
+        }
+
+        @Override
         public Optional<Subscription> findByIdWithLock(UUID id) {
             return Optional.ofNullable(store.get(id));
         }
@@ -305,6 +363,19 @@ class SubscriptionServiceTest {
             return store.values().stream()
                     .filter(s -> orderId.equals(s.getOrderId()))
                     .findFirst();
+        }
+
+        @Override
+        public int bulkUpdateStatus(List<UUID> ids, SubscriptionStatus status) {
+            int count = 0;
+            for (UUID id : ids) {
+                Subscription s = store.get(id);
+                if (s != null) {
+                    s.setStatus(status);
+                    count++;
+                }
+            }
+            return count;
         }
 
         @Override
@@ -422,6 +493,57 @@ class SubscriptionServiceTest {
         @Override public <S extends UsageCounter> List<S> saveAll(Iterable<S> entities) { return List.of(); }
         @Override public List<UsageCounter> findAll(Sort sort) { return findAll(); }
         @Override public Page<UsageCounter> findAll(Pageable pageable) { return Page.empty(); }
+    }
+
+    private static class FakeProcessedEventRepository implements ProcessedEventRepository {
+        final Map<String, ProcessedEvent> store = new HashMap<>();
+
+        @Override
+        public Optional<ProcessedEvent> findByOrderId(UUID orderId) {
+            return store.values().stream()
+                    .filter(e -> orderId != null && orderId.equals(e.getOrderId()))
+                    .findFirst();
+        }
+
+        @Override
+        public <S extends ProcessedEvent> S save(S entity) {
+            store.put(entity.getEventKey(), entity);
+            return entity;
+        }
+
+        @Override
+        public <S extends ProcessedEvent> S saveAndFlush(S entity) {
+            return save(entity);
+        }
+
+        @Override public Optional<ProcessedEvent> findById(String s) { return Optional.ofNullable(store.get(s)); }
+        @Override public boolean existsById(String s) { return store.containsKey(s); }
+        @Override public List<ProcessedEvent> findAll() { return new ArrayList<>(store.values()); }
+        @Override public List<ProcessedEvent> findAllById(Iterable<String> strings) { return List.of(); }
+        @Override public long count() { return store.size(); }
+        @Override public void deleteById(String s) { store.remove(s); }
+        @Override public void delete(ProcessedEvent entity) { store.remove(entity.getEventKey()); }
+        @Override public void deleteAllById(Iterable<? extends String> strings) {}
+        @Override public void deleteAll(Iterable<? extends ProcessedEvent> entities) {}
+        @Override public void deleteAll() { store.clear(); }
+        @Override public void flush() {}
+        @Override public <S extends ProcessedEvent> List<S> saveAllAndFlush(Iterable<S> entities) { return List.of(); }
+        @Override public void deleteAllInBatch(Iterable<ProcessedEvent> entities) {}
+        @Override public void deleteAllByIdInBatch(Iterable<String> strings) {}
+        @Override public void deleteAllInBatch() {}
+        @Override public ProcessedEvent getOne(String s) { return store.get(s); }
+        @Override public ProcessedEvent getById(String s) { return store.get(s); }
+        @Override public ProcessedEvent getReferenceById(String s) { return store.get(s); }
+        @Override public <S extends ProcessedEvent> Optional<S> findOne(Example<S> example) { return Optional.empty(); }
+        @Override public <S extends ProcessedEvent> List<S> findAll(Example<S> example) { return List.of(); }
+        @Override public <S extends ProcessedEvent> List<S> findAll(Example<S> example, Sort sort) { return List.of(); }
+        @Override public <S extends ProcessedEvent> Page<S> findAll(Example<S> example, Pageable pageable) { return Page.empty(); }
+        @Override public <S extends ProcessedEvent> long count(Example<S> example) { return 0; }
+        @Override public <S extends ProcessedEvent> boolean exists(Example<S> example) { return false; }
+        @Override public <S extends ProcessedEvent, R> R findBy(Example<S> example, Function<FluentQuery.FetchableFluentQuery<S>, R> queryFunction) { return null; }
+        @Override public <S extends ProcessedEvent> List<S> saveAll(Iterable<S> entities) { return List.of(); }
+        @Override public List<ProcessedEvent> findAll(Sort sort) { return findAll(); }
+        @Override public Page<ProcessedEvent> findAll(Pageable pageable) { return Page.empty(); }
     }
 }
 

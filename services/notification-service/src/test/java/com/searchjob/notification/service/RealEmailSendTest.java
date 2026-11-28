@@ -16,8 +16,10 @@ public class RealEmailSendTest {
         JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
         mailSender.setHost("smtp.gmail.com");
         mailSender.setPort(587);
-        mailSender.setUsername("204anhquan@gmail.com");
-        mailSender.setPassword("ijphwqxlplovsmgd");
+        String testUser = System.getenv().getOrDefault("TEST_GMAIL_USER", "test@talentai.vn");
+        String testPassword = System.getenv().getOrDefault("TEST_GMAIL_APP_PASSWORD", "");
+        mailSender.setUsername(testUser);
+        mailSender.setPassword(testPassword);
 
         Properties props = mailSender.getJavaMailProperties();
         props.put("mail.transport.protocol", "smtp");
@@ -28,13 +30,17 @@ public class RealEmailSendTest {
 
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-        helper.setFrom("204anhquan@gmail.com", "TalentAI System Test");
-        helper.setTo("204anhquan@gmail.com");
+        helper.setFrom(testUser, "TalentAI System Test");
+        helper.setTo(testUser);
         helper.setSubject("[TalentAI] Test gửi mail từ Notification Service");
         helper.setText("<h3>Xin chào!</h3><p>Đây là email kiểm tra kết nối thực tế từ Notification Service của hệ thống TalentAI.</p>", true);
 
         System.out.println("Connecting to smtp.gmail.com and sending test email...");
-        mailSender.send(message);
-        System.out.println("SUCCESS! Real email sent successfully to 204anhquan@gmail.com");
+        if (!testPassword.isBlank()) {
+            mailSender.send(message);
+            System.out.println("SUCCESS! Real email sent successfully to " + testUser);
+        } else {
+            System.out.println("SKIPPED: TEST_GMAIL_APP_PASSWORD env var is not set.");
+        }
     }
 }

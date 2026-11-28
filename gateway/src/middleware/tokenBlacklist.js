@@ -119,6 +119,12 @@ function decodeJwtPayload(token) {
  * - Public endpoints (no Authorization header) pass through untouched.
  */
 async function tokenBlacklist(req, res, next) {
+  // Payment provider webhooks are public endpoints authenticated via HMAC signature, not user JWT
+  const url = req.originalUrl || req.path || '';
+  if (url === '/api/v1/webhooks' || url.startsWith('/api/v1/webhooks/')) {
+    return next();
+  }
+
   const authorization = req.headers.authorization;
   if (!authorization || !authorization.startsWith('Bearer ')) {
     return next();

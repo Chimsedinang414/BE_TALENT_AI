@@ -36,6 +36,9 @@ public class UsageCounter {
     @Column(name = "used_count", nullable = false)
     private Integer usedCount = 0;
 
+    @Column(name = "bonus_limit", nullable = false)
+    private Integer bonusLimit = 0;
+
     @Column(name = "period_start", nullable = false)
     private Instant periodStart;
 
@@ -65,6 +68,17 @@ public class UsageCounter {
 
     public void increment(int amount) {
         this.usedCount = (this.usedCount == null ? 0 : this.usedCount) + amount;
+    }
+
+    public void resetForRenewal(int carriedOverBonus, Instant newPeriodStart, Instant newPeriodEnd) {
+        this.bonusLimit = Math.max(0, carriedOverBonus);
+        this.usedCount = 0;
+        if (newPeriodStart != null) {
+            this.periodStart = newPeriodStart;
+        }
+        if (newPeriodEnd != null) {
+            this.periodEnd = newPeriodEnd;
+        }
     }
 
     public Long getId() {
@@ -97,6 +111,14 @@ public class UsageCounter {
 
     public void setUsedCount(Integer usedCount) {
         this.usedCount = usedCount;
+    }
+
+    public Integer getBonusLimit() {
+        return bonusLimit != null ? bonusLimit : 0;
+    }
+
+    public void setBonusLimit(Integer bonusLimit) {
+        this.bonusLimit = bonusLimit != null ? bonusLimit : 0;
     }
 
     public Instant getPeriodStart() {

@@ -38,7 +38,8 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
                         ).permitAll()
-                        // Notification endpoints: Yêu cầu đã xác thực token
+                        // Notification endpoints: POST creation requires ADMIN role [Fix C-04-ntf]
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/notifications").hasRole("ADMIN")
                         .requestMatchers("/api/v1/notifications/**").authenticated()
                         .anyRequest().denyAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)

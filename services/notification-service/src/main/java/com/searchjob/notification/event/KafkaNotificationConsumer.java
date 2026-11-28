@@ -52,7 +52,7 @@ public class KafkaNotificationConsumer {
             Map<String, Object> metadata = new HashMap<>();
             metadata.put("applicationId", applicationId);
             metadata.put("jobId", text(payload, "job_id"));
-            metadata.put("eventId", text(root, "event_id", text(root, "eventId")));
+            putEventIdIfPresent(metadata, text(root, "event_id", text(root, "eventId")));
 
             switch (eventType) {
                 case "application.created" -> {
@@ -141,7 +141,8 @@ public class KafkaNotificationConsumer {
             Map<String, Object> metadata = new HashMap<>();
             metadata.put("orderId", orderId);
             metadata.put("amount", amount);
-            metadata.put("eventId", text(root, "event_id", text(root, "eventId")));
+            String eventId = text(root, "event_id", text(root, "eventId"));
+            metadata.put("eventId", eventId.isBlank() && !orderId.isBlank() ? eventType + ":" + orderId : eventId);
 
             if (userId.isBlank()) {
                 log.warn("[Kafka] Payment event without user_id: {}", message);

@@ -35,6 +35,9 @@ jwt:
 payment:
   scheduling:
     enabled: false
+  webhook:
+    replay-window-seconds: 0
+    expiry-grace-seconds: 300
   vietqr:
     bank-id: 970422
     account-no: 0123456789

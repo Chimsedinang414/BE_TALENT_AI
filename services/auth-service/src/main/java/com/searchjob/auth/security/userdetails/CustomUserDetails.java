@@ -1,7 +1,7 @@
 package com.searchjob.auth.security.userdetails;
 
-import com.searchjob.auth.entity.User;
-import com.searchjob.auth.entity.UserStatus;
+import com.searchjob.auth.domain.model.User;
+import com.searchjob.auth.domain.model.UserStatus;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;

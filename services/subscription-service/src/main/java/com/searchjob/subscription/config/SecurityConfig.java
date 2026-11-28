@@ -1,5 +1,6 @@
 package com.searchjob.subscription.config;
 
+import com.searchjob.subscription.adapter.in.security.InternalApiSecretFilter;
 import com.searchjob.subscription.security.JwtAuthenticationFilter;
 import com.searchjob.subscription.security.JwtAuthenticator;
 import com.searchjob.subscription.security.SecurityErrorWriter;
@@ -25,7 +26,9 @@ import java.util.List;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticator authenticator) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                             JwtAuthenticator authenticator,
+                                             InternalApiSecretFilter internalApiSecretFilter) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .requestCache(AbstractHttpConfigurer::disable)
@@ -47,6 +50,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/subscriptions/me").hasAnyRole("RECRUITER", "ADMIN")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
+                .addFilterBefore(internalApiSecretFilter,
+                        UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new JwtAuthenticationFilter(authenticator),
                         UsernamePasswordAuthenticationFilter.class)
                 .build();

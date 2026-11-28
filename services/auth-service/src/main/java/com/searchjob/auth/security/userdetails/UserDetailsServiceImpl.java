@@ -1,36 +1,33 @@
 package com.searchjob.auth.security.userdetails;
 
-import com.searchjob.auth.entity.User;
-import com.searchjob.auth.repository.UserRepository;
+import com.searchjob.auth.application.port.out.UserPersistencePort;
+import com.searchjob.auth.domain.model.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
 @Service
 public class UserDetailsServiceImpl implements UserDetailsService {
 
-    private final UserRepository userRepository;
+    private final UserPersistencePort userPort;
 
-    public UserDetailsServiceImpl(UserRepository userRepository) {
-        this.userRepository = userRepository;
+    public UserDetailsServiceImpl(UserPersistencePort userPort) {
+        this.userPort = userPort;
     }
 
     @Override
-    @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        User user = userRepository.findByEmail(email)
+        User user = userPort.findByEmail(email)
             .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
 
         return CustomUserDetails.build(user);
     }
 
-    @Transactional(readOnly = true)
     public UserDetails loadUserById(UUID userId) {
-        User user = userRepository.findById(userId)
+        User user = userPort.findById(userId)
             .orElseThrow(() -> new UsernameNotFoundException("User not found with ID: " + userId));
 
         return CustomUserDetails.build(user);

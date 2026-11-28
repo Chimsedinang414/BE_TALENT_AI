@@ -2,7 +2,7 @@ package com.searchjob.auth.security.jwt;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.searchjob.auth.dto.response.ErrorResponse;
+import com.searchjob.auth.adapter.in.web.dto.response.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;

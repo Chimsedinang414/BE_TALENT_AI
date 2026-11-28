@@ -48,11 +48,17 @@ app.use(morgan(':method :url :status :response-time ms — corr=:correlation-id'
 app.use(correlationId);
 
 // ---- Rate Limiting ----
+const isWebhookRequest = (req) => {
+  const url = req.originalUrl || req.path || '';
+  return url === '/api/v1/webhooks' || url.startsWith('/api/v1/webhooks/');
+};
+
 const limiter = rateLimit({
   windowMs: parseInt(process.env.GATEWAY_RATE_LIMIT_WINDOW_MS || '60000', 10),
   max: parseInt(process.env.GATEWAY_RATE_LIMIT_MAX || '100', 10),
   standardHeaders: true,
   legacyHeaders: false,
+  skip: isWebhookRequest,
   message: {
     error: {
       code: 'TOO_MANY_REQUESTS',
@@ -61,6 +67,22 @@ const limiter = rateLimit({
     },
   },
 });
+
+const webhookLimiter = rateLimit({
+  windowMs: parseInt(process.env.GATEWAY_RATE_LIMIT_WINDOW_MS || '60000', 10),
+  max: parseInt(process.env.GATEWAY_WEBHOOK_RATE_LIMIT_MAX || '1000', 10),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: {
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Quá nhiều webhook request, vui lòng thử lại sau',
+      timestamp: new Date().toISOString(),
+    },
+  },
+});
+
+app.use('/api/v1/webhooks', webhookLimiter);
 app.use('/api/', limiter);
 
 // ============================================================

@@ -125,4 +125,18 @@ describe('tokenBlacklist middleware', () => {
     expect(next).toHaveBeenCalledTimes(1);
     expect(res.status).not.toHaveBeenCalled();
   });
+
+  test('should bypass blacklist checks for public webhook endpoints even if Authorization header exists', async () => {
+    const payload = Buffer.from(JSON.stringify({
+      sub: 'locked-user-uuid',
+      jti: 'revoked-token-jti',
+    })).toString('base64url');
+    req.originalUrl = '/api/v1/webhooks/momo';
+    req.headers.authorization = `Bearer header.${payload}.signature`;
+
+    await tokenBlacklist(req, res, next);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(res.status).not.toHaveBeenCalled();
+    expect(mockRedis.get).not.toHaveBeenCalled();
+  });
 });
