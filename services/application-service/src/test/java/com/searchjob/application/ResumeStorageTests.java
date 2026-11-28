@@ -3,7 +3,7 @@ package com.searchjob.application;
 import com.cloudinary.*;
 import com.cloudinary.api.ApiResponse;
 import com.searchjob.application.usecase.model.Resume;
-import com.searchjob.application.domain.JobApplication;
+import com.searchjob.application.usecase.model.ResumeReference;
 import com.searchjob.application.domain.ApplicationException;
 import com.searchjob.application.infrastructure.storage.ResumeStorage;
 import org.junit.jupiter.api.*;
@@ -95,8 +95,7 @@ class ResumeStorageTests {
     }
 
     @Test void privateDownloadUsesRealSdkSignatureAndFiveMinuteExpiry() throws Exception {
-        var application = new JobApplication();
-        application.setResumeObjectKey(KEY);
+        var application = new ResumeReference(KEY);
         when(api.resource(eq(KEY),anyMap())).thenReturn(mock(ApiResponse.class));
         var download = storage.download(application);
         assertEquals(NOW.plusSeconds(300),download.expiresAt());
@@ -113,7 +112,7 @@ class ResumeStorageTests {
         assertEquals(ApplicationException.Kind.UNAVAILABLE, assertThrows(ApplicationException.class, () -> storage.copy(ID, USER,
                 resume(URL, "CLOUDINARY", USER, 42, "application/pdf"))).kind());
         assertEquals(ApplicationException.Kind.UNAVAILABLE, assertThrows(ApplicationException.class,
-                () -> storage.download(new JobApplication())).kind());
+                () -> storage.download(new ResumeReference("key"))).kind());
         assertEquals(ApplicationException.Kind.UNAVAILABLE, assertThrows(ApplicationException.class, storage::checkReady).kind());
         storage.discard(KEY);
         verifyNoInteractions(uploader, api);

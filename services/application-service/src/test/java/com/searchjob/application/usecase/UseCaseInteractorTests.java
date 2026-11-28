@@ -19,7 +19,8 @@ class UseCaseInteractorTests {
     private final UUID user = UUID.randomUUID(), job = UUID.randomUUID(), company = UUID.randomUUID();
     private final UUID id = UUID.randomUUID(), correlation = UUID.randomUUID();
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-28T00:00:00Z"), ZoneOffset.UTC);
-    private final ApplicationStore store = mock(ApplicationStore.class);
+    private final ApplicationQueries queries = mock(ApplicationQueries.class);
+    private final ApplicationCommandStore store = mock(ApplicationCommandStore.class);
     private final ApplicationAuditGateway audit = mock(ApplicationAuditGateway.class);
 
     private JobApplication application(ApplicationStatus status) {
@@ -64,7 +65,8 @@ class UseCaseInteractorTests {
         var app = application(ApplicationStatus.submitted);
         when(store.findById(id)).thenReturn(Optional.of(app));
         var profiles = mock(ProfileGateway.class);
-        var useCase = new GetApplicationDetailInteractor(new ApplicationAccessPolicy(store, profiles));
+        when(queries.findById(id)).thenReturn(Optional.of(new ApplicationReadModel(ApplicationData.from(app), new ResumeReference("key"))));
+        var useCase = new GetApplicationDetailInteractor(new ApplicationAccessPolicy(queries, profiles));
         var failure = assertThrows(ApplicationException.class, () -> useCase.execute(
                 new GetApplicationDetail.Input(id, new Actor(UUID.randomUUID(), true, false), "token"),
                 output -> fail("Must not expose another candidate's application")));

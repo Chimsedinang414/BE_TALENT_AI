@@ -24,6 +24,6 @@ public final class DownloadApplicationResumeInteractor implements DownloadApplic
         var id = input.id();
         var auth = input.auth();
         var bearer = input.bearer();
-        return storage.download(access.readable(id, auth, bearer));
+        return storage.download(access.readable(id, auth, bearer).resume());
     }
 }

@@ -10,6 +10,7 @@ services:
     image: postgres:16-alpine
     container_name: searchjob-postgres
     restart: unless-stopped
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=10", "-c", "max_wal_senders=10"]
     ports:
       - "15432:5432"
     environment:
@@ -113,7 +114,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 1G
     healthcheck:
       test: curl -s http://localhost:9200/_cluster/health | grep -q '"status":"green\|yellow"'
       interval: 15s
@@ -124,7 +125,7 @@ services:
 
   # ---- Kafka (KRaft mode, no ZooKeeper) ----
   kafka:
-    image: apache/kafka:latest
+    image: apache/kafka:3.9.1
     container_name: searchjob-kafka
     restart: unless-stopped
     ports:
@@ -157,6 +158,61 @@ services:
       interval: 15s
       timeout: 10s
       retries: 5
+    networks:
+      - searchjob-network
+
+  # CDC is opt-in: docker compose -f docker-compose.infra.yml --profile cqrs up -d
+  debezium:
+    image: quay.io/debezium/connect:3.0.8.Final
+    container_name: searchjob-debezium
+    profiles: [cqrs]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18083:8083"
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: application-cdc-connect
+      CONFIG_STORAGE_TOPIC: application-connect-configs
+      OFFSET_STORAGE_TOPIC: application-connect-offsets
+      STATUS_STORAGE_TOPIC: application-connect-status
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_FLUSH_INTERVAL_MS: 1000
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      APP_CDC_DB_HOST: ${APP_CDC_DB_HOST:-postgres}
+      APP_CDC_DB_PORT: ${APP_CDC_DB_PORT:-5432}
+      APP_CDC_DB_NAME: ${APP_CDC_DB_NAME:-searchjob_applications}
+      APP_CDC_DB_USER: svc_application_cdc
+      APP_CDC_DB_PASSWORD: ${APP_CDC_DB_PASSWORD:?Set APP_CDC_DB_PASSWORD in .env}
+      APP_CDC_DB_SSLMODE: ${APP_CDC_DB_SSLMODE:-disable}
+      HEAP_OPTS: "-Xms256m -Xmx512m"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8083/connectors >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - searchjob-network
+
+  application-cdc-init:
+    image: postgres:16-alpine
+    profiles: [cqrs-setup]
+    environment:
+      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      APP_CDC_DB_PASSWORD: ${APP_CDC_DB_PASSWORD:?Set APP_CDC_DB_PASSWORD in .env}
+      APP_CDC_DB_NAME: ${APP_CDC_DB_NAME:-searchjob_applications}
+      APP_CDC_ADMIN_HOST: ${APP_CDC_DB_HOST:-postgres}
+      APP_CDC_ADMIN_PORT: ${APP_CDC_DB_PORT:-5432}
+      PGSSLMODE: ${APP_CDC_DB_SSLMODE:-disable}
+    volumes:
+      - ./infrastructure/debezium:/setup:ro
+    entrypoint: ["sh", "/setup/prepare-application-cdc.sh"]
     networks:
       - searchjob-network
 

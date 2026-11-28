@@ -2,14 +2,14 @@ package com.searchjob.application.usecase.interactor;
 
 import com.searchjob.application.usecase.boundary.ListCandidateApplications;
 import com.searchjob.application.usecase.boundary.OutputBoundary;
-import com.searchjob.application.usecase.gateway.ApplicationStore;
+import com.searchjob.application.usecase.gateway.ApplicationQueries;
 import com.searchjob.application.usecase.model.UseCaseResults.ApplicationData;
 import com.searchjob.application.usecase.model.UseCaseResults.PageData;
 
 public final class ListCandidateApplicationsInteractor implements ListCandidateApplications {
-    private final ApplicationStore applications;
+    private final ApplicationQueries applications;
 
-    public ListCandidateApplicationsInteractor(ApplicationStore applications) {
+    public ListCandidateApplicationsInteractor(ApplicationQueries applications) {
         this.applications = applications;
     }
 
@@ -25,6 +25,6 @@ public final class ListCandidateApplicationsInteractor implements ListCandidateA
         var page = input.page();
         var size = input.size();
 
-        return applications.list(user, null, null, status, page, size).map(ApplicationData::from);
+        return applications.list(user, null, null, status, page, size);
     }
 }

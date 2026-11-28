@@ -10,22 +10,22 @@ import java.time.Clock;
 @Configuration
 public class UseCaseConfiguration {
     @Bean
-    ApplicationAccessPolicy applicationAccessPolicy(ApplicationStore applications, ProfileGateway profiles) {
+    ApplicationAccessPolicy applicationAccessPolicy(ApplicationQueries applications, ProfileGateway profiles) {
         return new ApplicationAccessPolicy(applications, profiles);
     }
 
     @Bean
-    SubmitApplication submitUseCase(ApplicationStore applications, JobGateway jobs, ProfileGateway profiles, ResumeSnapshotGateway storage, ApplicationAuditGateway audit, Clock clock, UnitOfWork transactions) {
+    SubmitApplication submitUseCase(ApplicationCommandStore applications, JobGateway jobs, ProfileGateway profiles, ResumeSnapshotGateway storage, ApplicationAuditGateway audit, Clock clock, UnitOfWork transactions) {
         return new SubmitApplicationInteractor(applications, jobs, profiles, storage, audit, clock, transactions);
     }
 
     @Bean
-    ListCandidateApplications candidateListUseCase(ApplicationStore applications) {
+    ListCandidateApplications candidateListUseCase(ApplicationQueries applications) {
         return new ListCandidateApplicationsInteractor(applications);
     }
 
     @Bean
-    ListRecruiterApplications recruiterListUseCase(ApplicationStore applications, ProfileGateway profiles, JobGateway jobs) {
+    ListRecruiterApplications recruiterListUseCase(ApplicationQueries applications, ProfileGateway profiles, JobGateway jobs) {
         return new ListRecruiterApplicationsInteractor(applications, profiles, jobs);
     }
 
@@ -35,7 +35,7 @@ public class UseCaseConfiguration {
     }
 
     @Bean
-    GetApplicationHistory historyUseCase(ApplicationAccessPolicy access, ApplicationStore applications) {
+    GetApplicationHistory historyUseCase(ApplicationAccessPolicy access, ApplicationQueries applications) {
         return new GetApplicationHistoryInteractor(access, applications);
     }
 
@@ -45,17 +45,17 @@ public class UseCaseConfiguration {
     }
 
     @Bean
-    WithdrawApplication withdrawUseCase(ApplicationStore applications, ApplicationAuditGateway audit, Clock clock, UnitOfWork transactions) {
+    WithdrawApplication withdrawUseCase(ApplicationCommandStore applications, ApplicationAuditGateway audit, Clock clock, UnitOfWork transactions) {
         return new WithdrawApplicationInteractor(applications, audit, clock, transactions);
     }
 
     @Bean
-    UpdateApplicationStatus updateUseCase(ApplicationStore applications, ProfileGateway profiles, ApplicationAuditGateway audit, Clock clock, UnitOfWork transactions) {
+    UpdateApplicationStatus updateUseCase(ApplicationCommandStore applications, ProfileGateway profiles, ApplicationAuditGateway audit, Clock clock, UnitOfWork transactions) {
         return new UpdateApplicationStatusInteractor(applications, profiles, audit, clock, transactions);
     }
 
     @Bean
-    GetApplicationMatchInput matchingInputUseCase(ApplicationStore applications, ResumeSnapshotGateway storage) {
+    GetApplicationMatchInput matchingInputUseCase(ApplicationQueries applications, ResumeSnapshotGateway storage) {
         return new GetApplicationMatchInputInteractor(applications, storage);
     }
 }

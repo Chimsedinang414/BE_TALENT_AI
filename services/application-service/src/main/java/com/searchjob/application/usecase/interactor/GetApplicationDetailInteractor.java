@@ -21,6 +21,6 @@ public final class GetApplicationDetailInteractor implements GetApplicationDetai
         var id = input.id();
         var auth = input.auth();
         var bearer = input.bearer();
-        return ApplicationData.from(access.readable(id, auth, bearer));
+        return access.readable(id, auth, bearer).data();
     }
 }

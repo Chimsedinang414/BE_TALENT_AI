@@ -60,6 +60,16 @@ cloudinary:
   api-secret: ${CLOUDINARY_API_SECRET:}
   folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}
 application:
+  cqrs:
+    elasticsearch-url: ${APP_ELASTICSEARCH_URL:http://localhost:9200}
+    elasticsearch-api-key: ${APP_ELASTICSEARCH_API_KEY:}
+    applications-index: ${APP_ELASTICSEARCH_INDEX:searchjob_applications_v1}
+    history-index: ${APP_ELASTICSEARCH_HISTORY_INDEX:searchjob_application_history_v1}
+    consumer-group: ${APP_CDC_CONSUMER_GROUP:application-projection-v1}
+    consumer-enabled: ${APP_CDC_CONSUMER_ENABLED:true}
+    applications-topic: ${APP_CDC_APPLICATIONS_TOPIC:application-cdc.application.applications}
+    history-topic: ${APP_CDC_HISTORY_TOPIC:application-cdc.application.status_history}
+    http-timeout: ${APP_ELASTICSEARCH_TIMEOUT:PT5S}
   kafka:
     topic: ${APPLICATION_KAFKA_TOPIC:searchjob.application.events}
   outbox:
