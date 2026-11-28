@@ -3,7 +3,7 @@ package com.searchjob.application.usecase.interactor;
 import com.searchjob.application.domain.ApplicationException;
 import com.searchjob.application.usecase.boundary.ListRecruiterApplications;
 import com.searchjob.application.usecase.boundary.OutputBoundary;
-import com.searchjob.application.usecase.gateway.ApplicationStore;
+import com.searchjob.application.usecase.gateway.ApplicationQueries;
 import com.searchjob.application.usecase.gateway.JobGateway;
 import com.searchjob.application.usecase.gateway.ProfileGateway;
 import com.searchjob.application.usecase.model.UseCaseResults.ApplicationData;
@@ -11,11 +11,11 @@ import com.searchjob.application.usecase.model.UseCaseResults.PageData;
 import java.util.UUID;
 
 public final class ListRecruiterApplicationsInteractor implements ListRecruiterApplications {
-    private final ApplicationStore applications;
+    private final ApplicationQueries applications;
     private final ProfileGateway profiles;
     private final JobGateway jobs;
 
-    public ListRecruiterApplicationsInteractor(ApplicationStore applications, ProfileGateway profiles, JobGateway jobs) {
+    public ListRecruiterApplicationsInteractor(ApplicationQueries applications, ProfileGateway profiles, JobGateway jobs) {
         this.applications = applications;
         this.profiles = profiles;
         this.jobs = jobs;
@@ -40,6 +40,6 @@ public final class ListRecruiterApplicationsInteractor implements ListRecruiterA
         } else {
             if (!jobs.status(jobId).companyId().equals(company.toString())) throw new ApplicationException(ApplicationException.Kind.NOT_FOUND, "JOB_NOT_FOUND", "Job not found");
         }
-        return applications.list(null, jobId, company, status, page, size).map(ApplicationData::from);
+        return applications.list(null, jobId, company, status, page, size);
     }
 }

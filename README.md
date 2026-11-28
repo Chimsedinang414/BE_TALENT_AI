@@ -1,5 +1,8 @@
 # TALENT_AI
 
+Application-service now uses PostgreSQL → Debezium → Kafka → Elasticsearch for CQRS.
+See [the CQRS startup and verification guide](services/application-service/CQRS.md) for infrastructure, configuration, API examples and isolated integration tests.
+
 ## Local database setup
 
 Each developer runs isolated database containers and volumes locally. Database schema changes are committed with their owning service so the team synchronizes by pulling code and applying migrations, not by sharing database dumps.

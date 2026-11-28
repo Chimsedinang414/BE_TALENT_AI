@@ -1,5 +1,7 @@
 # Application service
 
+This service uses CQRS: PostgreSQL for commands and Debezium ? Kafka ? Elasticsearch for every read workflow. See [CQRS.md](CQRS.md) for startup, recovery, consistency behavior and end-to-end tests.
+
 The service follows the four Clean Architecture layers. Each workflow has a focused input boundary and interactor. Presenters implement an output boundary owned by the use-case layer. Infrastructure implements the data-access and external-service interfaces required by use cases.
 
 ```text
@@ -55,7 +57,7 @@ Gateway interfaces are retained for dependency inversion: business policy still 
 - REST paths, methods, JSON fields, pagination, permissions and error codes remain unchanged. `FailurePresenter` maps failure categories to HTTP status codes.
 - REST records and `{ success, data }` envelopes belong to presenters. Legacy snapshot defaults are applied there, without changing stored snapshots or gRPC snapshot data.
 - Use-case output contains plain values, without exposing a domain aggregate or persistence entity to controllers.
-- The Flyway V1 migration and runtime configuration are unchanged. No database reset or schema migration is required.
+- Flyway V2 enables full replica identity for CDC, including unchanged JSONB/TOAST snapshots. Existing PostgreSQL volumes are preserved. Kafka Connect and Elasticsearch configuration are documented in CQRS.md.
 - Submission, withdrawal and status changes write application/history/outbox in one `UnitOfWork`. The JPA driver retains `@Version` and copies the flushed version back before audit/event creation.
 - Submission retains both job checks, CV copy ordering, rollback cleanup, and reconciliation logging for an unknown transaction outcome.
 - Matching gRPC messages and Kafka event envelopes/payloads remain compatible.
@@ -68,12 +70,16 @@ Use JDK 21 and Maven or the bundled wrapper:
 ./mvnw clean test
 ```
 
-The REST integration suite requires a disposable PostgreSQL database. Set `APP_TEST_DB_URL`, `APP_TEST_DB_USER` and `APP_TEST_DB_PASSWORD`. The database name must start with `application_qa`; create its `application` schema before running tests. Fixtures truncate tables in that schema. Never point these variables at a shared or production database.
+The REST integration suite requires disposable PostgreSQL, Kafka, Debezium and Elasticsearch instances. Use `powershell -ExecutionPolicy Bypass -File tests/cqrs/run-tests.ps1` from repository root to provision them automatically. For a manual run, set `APP_TEST_DB_URL`, `APP_TEST_DB_USER`, `APP_TEST_DB_PASSWORD`, `APP_TEST_KAFKA_BROKERS`, `APP_TEST_CONNECT_URL` and `APP_TEST_ELASTICSEARCH_URL`. The database name must start with `application_qa`; create its `application` schema before running tests. Fixtures truncate tables in that schema. Never point these variables at a shared or production database.
 
-To run without PostgreSQL:
+To run unit/architecture/transport tests without the CQRS infrastructure:
 
 ```sh
 ./mvnw -Dtest='!ApplicationApiIntegrationTests' test
 ```
 
 Architecture tests compile the domain independently, compile domain/use cases with only the JDK, and check that interface adapters do not import infrastructure. Interactor tests exercise presentation after transaction completion, stale-version rejection, caller isolation and CV cleanup after rollback. Existing REST, gRPC, TLS and storage tests verify external compatibility, concurrent writes and atomic persistence.
+
+## Read/write separation
+
+`ApplicationCommandStore` loads and saves aggregates through JPA. `ApplicationQueries` reads immutable values from Elasticsearch. Query interactors and the access policy never load `JobApplication`. CV download takes a `ResumeReference`. The CDC consumer indexes committed database changes and commits Kafka offsets after successful projection; duplicates and stale events are guarded by WAL LSN external versions. Business outbox messages remain unchanged.

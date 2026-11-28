@@ -28,6 +28,17 @@ class CoreArchitectureTests {
         }
     }
 
+    @Test void queryWorkflowsCannotLoadWriteAggregatesOrUseCommandPersistence() throws Exception {
+        var root = Path.of("src/main/java/com/searchjob/application/usecase/interactor");
+        for (String name : List.of("ListCandidateApplicationsInteractor", "ListRecruiterApplicationsInteractor",
+                "GetApplicationDetailInteractor", "GetApplicationHistoryInteractor", "DownloadApplicationResumeInteractor",
+                "GetApplicationMatchInputInteractor", "ApplicationAccessPolicy")) {
+            String source = Files.readString(root.resolve(name + ".java"));
+            assertFalse(source.contains("ApplicationCommandStore"), name + " must use the read-side port");
+            assertFalse(source.contains("JobApplication"), name + " must not hydrate write aggregates");
+        }
+    }
+
     private void compileLayers(List<String> layers) throws Exception {
         var compiler = ToolProvider.getSystemJavaCompiler();
         assertNotNull(compiler, "Run architecture tests with a JDK");

@@ -280,11 +280,11 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      # Database (Neon Cloud PostgreSQL)
-      - SPRING_DATASOURCE_URL=${APP_DB_URL}
-      - SPRING_DATASOURCE_USERNAME=${APP_DB_USER}
+      # The CDC connector must point to this exact PostgreSQL database.
+      - SPRING_DATASOURCE_URL=${APP_DB_URL:-jdbc:postgresql://postgres:5432/searchjob_applications?currentSchema=application}
+      - SPRING_DATASOURCE_USERNAME=${APP_DB_USER:-svc_application}
       - SPRING_DATASOURCE_PASSWORD=${APP_DB_PASSWORD}
-      - SPRING_FLYWAY_USER=${APP_DB_USER}
+      - SPRING_FLYWAY_USER=${APP_DB_USER:-svc_application}
       - SPRING_FLYWAY_PASSWORD=${APP_DB_PASSWORD}
       - APP_DB_USER=${APP_DB_USER}
       - APP_DB_PASSWORD=${APP_DB_PASSWORD}
@@ -302,6 +302,15 @@ services:
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
       # Kafka
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - APP_ELASTICSEARCH_URL=http://elasticsearch:9200
+      - APP_ELASTICSEARCH_INDEX=${APP_ELASTICSEARCH_INDEX:-searchjob_applications_v1}
+      - APP_ELASTICSEARCH_HISTORY_INDEX=${APP_ELASTICSEARCH_HISTORY_INDEX:-searchjob_application_history_v1}
+      - APP_CDC_CONSUMER_GROUP=${APP_CDC_CONSUMER_GROUP:-application-projection-v1}
+      - APP_CDC_APPLICATIONS_TOPIC=${APP_CDC_APPLICATIONS_TOPIC:-application-cdc.application.applications}
+      - APP_CDC_HISTORY_TOPIC=${APP_CDC_HISTORY_TOPIC:-application-cdc.application.status_history}
+      - APP_CDC_CONSUMER_ENABLED=${APP_CDC_CONSUMER_ENABLED:-true}
+      - APP_ELASTICSEARCH_API_KEY=${APP_ELASTICSEARCH_API_KEY:-}
+      - APP_ELASTICSEARCH_TIMEOUT=${APP_ELASTICSEARCH_TIMEOUT:-PT5S}
       # gRPC Client to Job Posting Service
       - JOB_GRPC_HOST=job-posting-service
       - JOB_GRPC_PORT=50054

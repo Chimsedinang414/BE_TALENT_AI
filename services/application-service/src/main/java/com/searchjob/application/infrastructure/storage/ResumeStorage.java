@@ -4,7 +4,7 @@ import com.cloudinary.Cloudinary;
 import com.searchjob.application.usecase.model.Resume;
 import com.searchjob.application.usecase.gateway.ResumeSnapshotGateway;
 import com.searchjob.application.usecase.model.UseCaseResults.Download;
-import com.searchjob.application.domain.JobApplication;
+import com.searchjob.application.usecase.model.ResumeReference;
 import com.searchjob.application.domain.ApplicationException;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -89,16 +89,16 @@ public class ResumeStorage implements ResumeSnapshotGateway {
         catch (Exception e) { log.error("Unable to clean application CV snapshot {}; reconcile orphan assets", key, e); }
     }
 
-    public Download download(JobApplication application) {
+    public Download download(ResumeReference resume) {
         requireEnabled();
         try {
-            cloudinary.api().resource(application.getResumeObjectKey(), PRIVATE_RAW);
+            cloudinary.api().resource(resume.objectKey(), PRIVATE_RAW);
             var expiresAt = clock.instant().plusSeconds(300);
             Map<String, Object> options = new HashMap<>(PRIVATE_RAW);
             options.put("expires_at", expiresAt.getEpochSecond());
             options.put("attachment", true);
             // Raw public IDs already include their file extension; do not append it again.
-            return new Download(cloudinary.privateDownload(application.getResumeObjectKey(), null, options), expiresAt);
+            return new Download(cloudinary.privateDownload(resume.objectKey(), null, options), expiresAt);
         } catch (Exception e) { throw ApplicationException.unavailable("CV storage"); }
     }
 

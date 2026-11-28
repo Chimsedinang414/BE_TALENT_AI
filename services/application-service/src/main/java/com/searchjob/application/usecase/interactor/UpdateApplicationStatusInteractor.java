@@ -4,7 +4,7 @@ import com.searchjob.application.domain.ApplicationException;
 import com.searchjob.application.usecase.boundary.OutputBoundary;
 import com.searchjob.application.usecase.boundary.UpdateApplicationStatus;
 import com.searchjob.application.usecase.gateway.ApplicationAuditGateway;
-import com.searchjob.application.usecase.gateway.ApplicationStore;
+import com.searchjob.application.usecase.gateway.ApplicationCommandStore;
 import com.searchjob.application.usecase.gateway.ProfileGateway;
 import com.searchjob.application.usecase.gateway.UnitOfWork;
 import com.searchjob.application.usecase.model.UseCaseResults.ApplicationData;
@@ -12,13 +12,13 @@ import java.time.Clock;
 import java.util.UUID;
 
 public final class UpdateApplicationStatusInteractor implements UpdateApplicationStatus {
-    private final ApplicationStore applications;
+    private final ApplicationCommandStore applications;
     private final ProfileGateway profiles;
     private final ApplicationAuditGateway audit;
     private final Clock clock;
     private final UnitOfWork transactions;
 
-    public UpdateApplicationStatusInteractor(ApplicationStore applications, ProfileGateway profiles, ApplicationAuditGateway audit, Clock clock, UnitOfWork transactions) {
+    public UpdateApplicationStatusInteractor(ApplicationCommandStore applications, ProfileGateway profiles, ApplicationAuditGateway audit, Clock clock, UnitOfWork transactions) {
         this.applications = applications;
         this.profiles = profiles;
         this.audit = audit;

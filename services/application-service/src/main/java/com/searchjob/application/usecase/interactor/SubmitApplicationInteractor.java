@@ -6,7 +6,7 @@ import com.searchjob.application.domain.JobApplication;
 import com.searchjob.application.usecase.boundary.OutputBoundary;
 import com.searchjob.application.usecase.boundary.SubmitApplication;
 import com.searchjob.application.usecase.gateway.ApplicationAuditGateway;
-import com.searchjob.application.usecase.gateway.ApplicationStore;
+import com.searchjob.application.usecase.gateway.ApplicationCommandStore;
 import com.searchjob.application.usecase.gateway.JobGateway;
 import com.searchjob.application.usecase.gateway.ProfileGateway;
 import com.searchjob.application.usecase.gateway.ResumeSnapshotGateway;
@@ -19,7 +19,7 @@ import java.util.UUID;
 
 public final class SubmitApplicationInteractor implements SubmitApplication {
     private static final System.Logger log = System.getLogger(SubmitApplicationInteractor.class.getName());
-    private final ApplicationStore applications;
+    private final ApplicationCommandStore applications;
     private final JobGateway jobs;
     private final ProfileGateway profiles;
     private final ResumeSnapshotGateway storage;
@@ -27,7 +27,7 @@ public final class SubmitApplicationInteractor implements SubmitApplication {
     private final Clock clock;
     private final UnitOfWork transactions;
 
-    public SubmitApplicationInteractor(ApplicationStore applications, JobGateway jobs, ProfileGateway profiles, ResumeSnapshotGateway storage, ApplicationAuditGateway audit, Clock clock, UnitOfWork transactions) {
+    public SubmitApplicationInteractor(ApplicationCommandStore applications, JobGateway jobs, ProfileGateway profiles, ResumeSnapshotGateway storage, ApplicationAuditGateway audit, Clock clock, UnitOfWork transactions) {
         this.applications = applications;
         this.jobs = jobs;
         this.profiles = profiles;

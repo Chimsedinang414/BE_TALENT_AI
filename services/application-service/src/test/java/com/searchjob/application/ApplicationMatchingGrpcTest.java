@@ -5,7 +5,9 @@ import com.searchjob.application.interfaceadapter.controller.grpc.ApplicationMat
 import com.searchjob.application.infrastructure.grpc.MatchingServiceAuthInterceptor;
 import com.searchjob.application.matching.grpc.ApplicationMatchingServiceGrpc;
 import com.searchjob.application.matching.grpc.ApplicationMatchingProto.GetApplicationMatchInputRequest;
-import com.searchjob.application.usecase.gateway.ApplicationStore;
+import com.searchjob.application.usecase.gateway.ApplicationQueries;
+import com.searchjob.application.usecase.model.*;
+import com.searchjob.application.usecase.model.UseCaseResults.ApplicationData;
 import com.searchjob.application.usecase.gateway.ResumeSnapshotGateway;
 import com.searchjob.application.usecase.interactor.GetApplicationMatchInputInteractor;
 import com.searchjob.application.interfaceadapter.presenter.grpc.MatchingInputPresenter;
@@ -43,10 +45,11 @@ class ApplicationMatchingGrpcTest {
         application.setResumeContentType("application/pdf");
         application.setJobSnapshot(Map.of("title", "Java Developer"));
         application.setApplicantSnapshot(Map.of("fullName", "Candidate"));
-        var store = mock(ApplicationStore.class);
+        var store = mock(ApplicationQueries.class);
+        var projection = new ApplicationReadModel(ApplicationData.from(application), new ResumeReference("key"));
         var storage = mock(ResumeSnapshotGateway.class);
-        when(store.findById(applicationId)).thenReturn(Optional.of(application));
-        when(storage.download(application)).thenReturn(new Download("https://example.com/signed-cv", Instant.now().plusSeconds(300)));
+        when(store.findById(applicationId)).thenReturn(Optional.of(projection));
+        when(storage.download(projection.resume())).thenReturn(new Download("https://example.com/signed-cv", Instant.now().plusSeconds(300)));
         var useCase = new GetApplicationMatchInputInteractor(store, storage);
 
         Server server = NettyServerBuilder.forPort(0)
@@ -73,7 +76,10 @@ class ApplicationMatchingGrpcTest {
             assertEquals("application/pdf", response.getResumeContentType());
             assertTrue(response.getJobSnapshotJson().contains("Java Developer"));
             assertEquals("https://example.com/signed-cv", response.getResumeDownloadUrl());
-            verify(storage).download(application);
+            verify(storage).download(projection.resume());
+            when(store.findById(applicationId)).thenReturn(Optional.empty());
+            assertEquals(Status.Code.UNAVAILABLE, Status.fromThrowable(assertThrows(StatusRuntimeException.class,
+                    () -> authorized.getApplicationMatchInput(request))).getCode(), "Projection lag must trigger matching retries");
         } finally {
             channel.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);
             server.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);
