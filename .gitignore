@@ -2,6 +2,8 @@
 .env
 .env.local
 .env.*.local
+.env.backup
+.env.backup-*
 *.pem
 *.key
 # Public localhost TLS fixtures used only by application-service tests.
@@ -109,3 +111,12 @@ infrastructure/scripts/.demo-companies-*
 /services/ai-matching-service/.windsurf/
 /services/ai-matching-service/skills-lock.json
 
+
+# Local integration work, generated evidence and private configuration variants.
+# Examples are safe templates; do not force-add local env or their backups.
+.env*
+!.env.example
+!.env.*.example
+/tmp/
+/unit-test-demo/results/
+~$*

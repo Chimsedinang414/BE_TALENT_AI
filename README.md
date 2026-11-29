@@ -1,5 +1,160 @@
 # TALENT_AI
 
+Trước khi chia sẻ thay đổi lên Git, đọc [bàn giao repository và phân loại file](REPOSITORY-HANDOFF.md).
+Máy mới dùng một template `.env.example` cho cả full stack và Admin; không chép đè `.env` đang hoạt động. Chạy `scripts/start-admin.ps1` cho stack Admin.
+
+## Local admin integration (Next.js frontend + backend)
+
+Use the standalone `docker-compose.admin.yml` for admin work. It runs Redis,
+Kafka, Auth, Company, Job Posting, Payment and the API Gateway, using the existing
+database URLs and credentials from the repository-root `.env`. It does not need
+AI server credentials, MongoDB or matching gRPC. Only the gateway is published,
+bound to localhost. Database migrations and the normal company/payment outbox
+workers still run, so use development databases.
+
+Set `GATEWAY_PORT=8000` in backend `.env`; keep Next.js on port 3100. Start Docker
+Desktop, then run from this repository:
+
+```powershell
+powershell -NoProfile -File scripts/start-admin.ps1
+```
+
+The current local `.env` selects `COMPOSE_FILE=docker-compose.admin.yml` and
+`FRONTEND_URL=http://localhost:3100`, so ordinary `docker compose config`, `up`,
+`ps` and `logs` use the admin stack. The startup script waits for healthchecks.
+The full application Compose file still requires its own matching database
+password and external AI token; selecting admin mode does not remove those
+requirements or start Profile, Application, AI, Notification or Subscription.
+
+Java 21 and Maven must be installed. The script packages JARs with the local Maven
+cache, then builds runtime-only images, one service at a time for Docker Desktop
+with limited memory. Auth
+and the gateway are started first, then the remaining admin services. To restart
+previously built images, add `-SkipBuild`.
+
+The script generates `.env.admin.local` (Git-ignored) with a unique development
+admin email and a random password. Only this Compose file enables Auth's
+`local-admin` profile. After the normal roles are initialized, that profile creates
+the new development account if absent; it never resets passwords or promotes an
+existing account. Open `.env.admin.local` locally to sign in. Keep the file private
+and keep using the same file on subsequent starts. The team's existing admin
+account is left unchanged.
+
+Editing `.env.admin.local` does not change credentials stored in the database.
+Change the existing account first, then keep this file in sync before recreating
+Auth. Startup accepts the short alias `admin.local@talentai.test` only when that
+account already exists; automatic creation still requires a generated email and
+strong password. Startup never renames accounts or resets their passwords.
+
+Configure the existing frontend checkout once (replace its path if needed):
+
+```powershell
+powershell -NoProfile -File scripts/configure-admin-frontend.ps1 -FrontendPath 'C:\path\to\talentai-web'
+```
+
+This creates or updates the **frontend** `.env.local` without replacing other
+settings. It selects the real company, job and admin job-category adapters and
+sets `BACKEND_API_URL=http://localhost:8000/api/v1`. Other business areas stay
+mocked until they have real adapters. Frontend auth always uses the real gateway.
+Restart the frontend after configuring it:
+
+```powershell
+npm.cmd run dev -- --port 3100
+```
+
+- Admin login: `http://localhost:3100/admin/login`
+- Gateway health: `http://localhost:8000/health`
+- Swagger: `http://localhost:8000/docs/`
+- Status: `docker compose -f docker-compose.admin.yml ps`
+- Logs: `docker compose -f docker-compose.admin.yml logs --tail 80`
+- Stop services while preserving data: `docker compose -f docker-compose.admin.yml stop`
+
+After both applications are ready, check real login and the supported admin APIs:
+
+```powershell
+python scripts/check-admin-integration.py --frontend http://localhost:3100
+```
+
+Optionally add `--write-test` to create, read, update and delete one uniquely named
+test position through the frontend BFF. The script does not print credentials,
+cookies or tokens and deletes only its own test position. Successful read checks
+do not prove that other, untested admin screens are integrated.
+
+Do not merge the admin Compose file with the full application/infra Compose
+files; doing so restores the unrelated mandatory AI settings. The full stack
+still requires its own AI and internal-service credentials.
+
+Supported real admin areas include company verification/documents, violation
+reports, overview/audit data, catalog positions/industries/skills, and payment order lists/details, statistics,
+transactions, cancellation and refund adapters. Financial refund writes require a
+verified sandbox and paid test fixture; manual completion requires transfer evidence. Frontend `ADMIN_DATA_MODE=real` closes unsupported
+admin APIs instead of falling through to mock while `DATA_MODE=mock` remains the
+global default. `COMPANY_DATA_MODE=real` and `ADMIN_CATALOG_DATA_MODE=real` select
+the existing feature adapters. `/api/bff/admin/integration` provides authenticated
+capabilities: UI labels mock data and explains unavailable user/job moderation,
+monitoring and detailed statistics. Location catalog management is unavailable.
+Industry and skill APIs do not support status toggles or aliases; the BFF refuses
+these edits and the UI limits the form to fields actually persisted. Do not use
+mock login accounts against the real Auth database.
+
+The expanded real integration check continues other flows after a failure and
+reports PASS/BLOCKED/FAIL without credentials or tokens:
+
+```powershell
+python scripts/check-admin-flows.py --frontend http://localhost:3100
+python scripts/check-admin-flows.py --frontend http://localhost:3100 --write-test
+```
+
+Write checks provision isolated candidate/recruiter fixtures, exercise catalog
+CRUD and reload after writes, investigate/resolve/dismiss synthetic reports,
+upload/read/approve/reject a synthetic image, and reject a test company. They
+also create one **unpaid** VietQR order for detail checks and cancel it through
+the recruiter API; no payment link is opened or payment/webhook submitted.
+Company approval remains blocked without genuine tax-registration data and legal
+documents. Test accounts, company, reports and cancelled order are retained because
+there is no supported deletion API; reruns reuse `.env.admin-test.local` (ignored).
+Catalog checks delete only their own newly created rows. Document checks delete
+the synthetic document metadata through the existing recruiter API; that API does
+not remove the underlying Cloudinary asset. Reports go to `tmp/admin-flow-results.json`;
+`--followup` reruns repaired industries/company rejection and the order fixture,
+writing `tmp/admin-followup-results.json`.
+
+The frontend has a separate browser check against the already running local stack:
+
+```powershell
+# Run in talentai-web. Only a file path is passed; never put a password in a command.
+$env:TALENTAI_ADMIN_ENV_FILE='E:\PBL_Backend\BE_TALENT_AI\.env.admin.local'
+npm.cmd run test:admin-real
+```
+
+It uses a separate browser context, exercises actual login/screens and position
+CRUD with reloads, and checks 1280px/375px layouts. Traces, videos and automatic
+failure screenshots are disabled to keep login credentials out of artifacts.
+
+Integration uncovered backend errors fixed in company-service: failed Cloudinary
+uploads now return 503 without saving fake URLs; multipart limits match the
+document service's 10 MB limit (12 MB request envelope); outbox inserts include the
+required `aggregate_type`; industry listing batches company counts instead of
+one query per industry. The configured development database also had a lagging
+industry identity counter (45 while existing IDs reached 62). It was advanced to
+62 without changing existing rows. The diagnostic utility below is read-only by
+default; `--apply` locks the industry table and **only advances** a lagging sequence:
+
+```powershell
+java --class-path C:\path\to\postgresql.jar scripts/RepairIndustrySequence.java
+```
+
+Backend still has no ADMIN user-management or job-moderation controllers. Public
+`GET /api/v1/jobs` only exposes ACTIVE jobs and cannot replace an admin list.
+Gateway routes needed by supported flows are already present; this integration
+does not invent missing backend contracts. Auth/Company Swagger documents are
+reachable through gateway; Jobs/Payment Swagger may return 503 even while their
+REST APIs work, so adapter payloads are also checked against source DTOs.
+
+The optional read-only `scripts/CheckAdminDatabase.java` checks the four configured
+PostgreSQL connections and existing active admin accounts using a PostgreSQL JDBC
+driver on the classpath. It never changes accounts or prints passwords/tokens.
+
 ## Local database setup
 
 Each developer runs isolated database containers and volumes locally. Database schema changes are committed with their owning service so the team synchronizes by pulling code and applying migrations, not by sharing database dumps.
@@ -77,6 +232,6 @@ Configure sandbox credentials as environment variables for the payment-service p
 | MoMo Sandbox | `MOMO_PARTNER_CODE=MOMO`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY`, `MOMO_IPN_URL`; `MOMO_BASE_URL=https://test-payment.momo.vn` |
 | ZaloPay Sandbox | `ZALOPAY_APP_ID=2553`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`; `ZALOPAY_BASE_URL=https://sb-openapi.zalopay.vn`, `ZALOPAY_APP_USER=talentai`, `ZALOPAY_CALLBACK_URL` |
 
-The root `.env.example` contains the public sandbox credentials provided in the integration notes. They are for sandbox use only; replace them with merchant-issued credentials for any other environment. MoMo creates payments through `https://test-payment.momo.vn/v2/gateway/api/create` and requires the public HTTPS IPN URL `https://<host>/api/v1/webhooks/momo` in `MOMO_IPN_URL`. ZaloPay creates orders through `https://sb-openapi.zalopay.vn/v2/create`; set `ZALOPAY_CALLBACK_URL` to the public HTTPS callback endpoint, or configure the app's default callback in the sandbox merchant portal. For local development, expose the service through an HTTPS tunnel and configure that URL with the provider. VietQR does not require provider callbacks.
+Provider keys in the root `.env.example` are deliberately blank. Configure verified sandbox credentials privately before provider testing; use merchant-issued credentials appropriate to the environment. MoMo creates payments through `https://test-payment.momo.vn/v2/gateway/api/create` and requires the public HTTPS IPN URL `https://<host>/api/v1/webhooks/momo` in `MOMO_IPN_URL`. ZaloPay creates orders through `https://sb-openapi.zalopay.vn/v2/create`; set `ZALOPAY_CALLBACK_URL` to the public HTTPS callback endpoint, or configure the app's default callback in the sandbox merchant portal. For local development, expose the service through an HTTPS tunnel and configure that URL with the provider. VietQR does not require provider callbacks.
 
 The payment link returned from order creation is for the selected provider. Redirect/return URLs are user navigation only; confirm payment using the order status after the provider's signed callback is processed. Never use sandbox keys in production or commit provider credentials.

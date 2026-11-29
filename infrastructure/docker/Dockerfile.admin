@@ -1,0 +1,8 @@
+# Local admin runtime: start-admin.ps1 builds the JAR with the installed Maven/JDK.
+# This reuses the developer's Maven cache instead of downloading it per container.
+FROM eclipse-temurin:21-jre-alpine
+RUN addgroup -g 1001 -S appgroup && adduser -S appuser -u 1001 -G appgroup
+WORKDIR /app
+COPY --chown=appuser:appgroup target/*.jar app.jar
+USER appuser
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

@@ -1,0 +1,15 @@
+.git
+.agents
+.codex
+.aws
+**/.env
+**/.env.*
+**/node_modules
+**/target
+**/__pycache__
+docs
+BaoCao_PBL6_TalentAI
+unit-test-demo
+tmp
+exports
+**/*.log

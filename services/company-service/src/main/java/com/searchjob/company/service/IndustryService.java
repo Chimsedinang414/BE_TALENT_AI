@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -34,16 +35,18 @@ public class IndustryService {
     }
 
     public List<IndustryResponse> listAll() {
+        var counts = companyRepository.countCompaniesByIndustry().stream()
+                .collect(Collectors.toMap(CompanyRepository.IndustryUsage::getIndustryId,
+                        CompanyRepository.IndustryUsage::getCompanyCount));
         return industryRepository.findAll(Sort.by(Sort.Direction.ASC, "name", "id"))
                 .stream()
-                .map(this::toResponseWithCount)
+                .map(industry -> new IndustryResponse(industry.getId(), industry.getName(),
+                        industry.getDescription(), counts.getOrDefault(industry.getId(), 0L)))
                 .toList();
     }
 
     public List<IndustryResponse> listIndustriesInCompanies() {
-        return industryRepository.findAll(Sort.by(Sort.Direction.ASC, "name", "id"))
-                .stream()
-                .map(this::toResponseWithCount)
+        return listAll().stream()
                 .filter(res -> res.companyCount() != null && res.companyCount() > 0)
                 .toList();
     }

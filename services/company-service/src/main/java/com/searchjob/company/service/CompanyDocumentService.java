@@ -92,14 +92,15 @@ public class CompanyDocumentService {
                             "overwrite", false
                     )
             );
-            fileUrl = (String) uploadResult.get("secure_url");
-            if (fileUrl == null) {
-                fileUrl = (String) uploadResult.get("url");
+            Object secureUrl = uploadResult.get("secure_url");
+            if (!(secureUrl instanceof String url) || !url.startsWith("https://")) {
+                throw new IllegalStateException("Storage did not return a secure file URL");
             }
+            fileUrl = url;
         } catch (Exception e) {
-            log.warn("Cloudinary upload failed (using fallback URL): {}", e.getMessage());
-            // Fallback for local development or when Cloudinary is not configured with live credentials
-            fileUrl = "https://res.cloudinary.com/demo/raw/upload/" + publicId + "/" + originalFilename;
+            log.warn("Company document storage failed: {}", e.getClass().getSimpleName());
+            throw new CompanyException(HttpStatus.SERVICE_UNAVAILABLE, "FILE_STORAGE_UNAVAILABLE",
+                    "Không thể lưu tài liệu. Vui lòng thử lại sau.");
         }
 
         CompanyDocument document = new CompanyDocument();

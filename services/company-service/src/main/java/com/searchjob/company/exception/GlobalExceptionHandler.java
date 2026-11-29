@@ -58,7 +58,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<ErrorResponse> fileTooLarge(MaxUploadSizeExceededException exception) {
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(
-                ErrorResponse.of("FILE_TOO_LARGE", "Image must not exceed 5 MB"));
+                ErrorResponse.of("FILE_TOO_LARGE", "Uploaded file exceeds the allowed size"));
     }
 
     @ExceptionHandler({MissingServletRequestParameterException.class, MissingServletRequestPartException.class})

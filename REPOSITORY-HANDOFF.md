@@ -1,0 +1,203 @@
+# Bàn giao repository và cấu hình local — 2026-11-29
+
+Rà soát trên backend `main/b55266b` và frontend `feat/admin-interface/74f8d82`,
+cùng các thay đổi local. Tài liệu này phân loại file để nhóm theo dõi tiến độ;
+không phải xác nhận tất cả thay đổi đã được review hoặc mọi chức năng đã hoàn thành.
+Không tự commit/push, không thay đổi index Git hoặc xóa database. Đợt phân loại
+ban đầu không xóa file; đợt dọn báo cáo theo yêu cầu sau đó được ghi riêng bên dưới.
+
+## Các file môi trường — cập nhật 2026-11-30
+
+Sau khi dọn, root backend chỉ còn 4 file môi trường. Không thay đổi giá trị của
+3 file runtime/test; không gọi API ghi hoặc chỉnh sửa database trong đợt dọn này.
+
+| File | Vai trò | Xử lý |
+| --- | --- | --- |
+| `.env` | DB, JWT, gateway và cấu hình runtime | Giữ local, không commit |
+| `.env.admin.local` | Email/mật khẩu Admin dev, được Compose/script sử dụng | Giữ local; sửa file không tự đồng bộ tài khoản trong database |
+| `.env.admin-test.local` | Tài khoản và ID fixture để chạy lại test | Giữ local, tránh tạo trùng dữ liệu test do xóa state |
+| `.env.example` | Một template chung cho full stack và Admin | Commit; đã gộp các biến Admin bắt buộc, không có secret |
+
+Đã xóa `.env.backup`, `.env.backup-20261127-181810` và
+`.env.backup-20261127-182608-recovery` vì không được runtime/script sử dụng.
+`.env.admin.example` đã gộp vào `.env.example` rồi xóa. `.env.admin.next.local`
+đã được xóa ở bước trước; nếu VS Code còn tab thì đóng tab, không lưu lại file đó.
+
+Template mặc định gateway 8000 và frontend 3100. Script start-admin chọn Compose
+Admin bằng `-f`, nên không bị các biến AI bắt buộc của full stack chặn. Nếu muốn
+dùng lệnh docker compose không kèm `-f`, đặt COMPOSE_FILE=docker-compose.admin.yml
+trong `.env`. Không đưa biến này vào chế độ full stack nếu muốn chạy toàn bộ service.
+
+Template `services/application-service/.env.example` vẫn giữ vì service chạy độc
+lập có loader/tên biến riêng. Frontend vẫn có `.env.local` riêng (không commit)
+và `.env.example` riêng (commit), không gộp cấu hình hai ứng dụng khác nhau.
+
+Các kết quả kiểm thử của đợt 29/11 bên dưới là lịch sử trước khi gộp template.
+
+## Những file cần chia sẻ
+
+- Giữ source `services/`, `gateway/`, `shared/`, contract và migration; mỗi service
+  có POM/config/Dockerfile riêng nên không gộp các file trùng tên giữa các module.
+- Đưa các sửa lỗi và test Admin đi cùng nhau: initializer local-admin, xác minh/
+  tài liệu/ngành nghề, gateway test, `docker-compose.admin.yml`, Dockerfile.admin
+  và `.dockerignore`, script start/configure/check cùng README.
+- Giữ Java test tại `services/<service>/src/test/`. Các test profile/application/
+  jobs và bộ `unit-test-demo` là nhóm công việc riêng, nên review và commit riêng
+  nếu không thuộc thay đổi Admin. Không bỏ test gốc vì thấy có bản sao demo.
+- `unit-test-demo/README.md`, `SOURCE-MAP.md`, `data/`, `scripts/`, `tests/` và
+  `run-tests.ps1` phục vụ demo 60 test; snapshot được runner kiểm tra hash. Bản sao
+  test ở đây có chủ đích, không phải Java source Maven biên dịch.
+- Hai PEM test localhost được `.gitignore` cho phép có chủ đích; test gRPC tham
+  chiếu chúng. Không xóa test key/cert chỉ vì đuôi `.pem`.
+- Frontend cần source/BFF/UI/schema, OpenAPI + example + generated types, config,
+  `package.json` và `package-lock.json`, unit/integration test, README và các docs
+  Admin. Không xóa mock adapter: những khu vực chưa có backend còn cần preview.
+
+## File tạm, bản sao và tài liệu
+
+| Nhóm | Có cần chạy ứng dụng? | Khuyến nghị |
+| --- | --- | --- |
+| Backend `tmp/` | Không | Đã ignore; chứa snapshot trước/sau, script điều tra và kết quả local. Lưu ngoài repo nếu muốn giữ chứng cứ; có thể dọn sau khi commit/đối chiếu. Không đưa cả thư mục lên Git |
+| Backend `unit-test-demo/results/` | Không, runner tự sinh | Đã ignore; giữ một bộ bằng chứng cần nộp ở nơi lưu trữ riêng, không commit mọi lần chạy |
+| `node_modules/`, `target/`, `dist/`, `.next/`, `.next-e2e/`, coverage, `test-results/`, log, cache, `__pycache__/`, `.tsbuildinfo` | Cần một số file để chạy tại máy nhưng tái tạo được | Không commit; chưa xóa để tránh ảnh hưởng phiên đang chạy hoặc mất dependency cache offline |
+| Frontend `next-env.d.ts` | Next.js sinh lại | Đang ignore, không sửa tay |
+| Frontend `src/lib/api/generated/schema.d.ts` | Có | Phải commit; sinh bằng `gen:api`, CI so sánh file này. Không đánh đồng mọi file generated với file rác |
+| Frontend `public/` | Có, UI tham chiếu | Giữ ảnh/logo đang dùng; không xóa ảnh chỉ vì kích thước lớn |
+| Frontend `artifacts/talentai-recruiter-ui.zip` | Không | Gói bàn giao cũ đã tracked; có thể chuyển sang release/storage riêng sau khi thống nhất. Ignore mới không gỡ được file đã tracked; đợt này giữ nguyên |
+| Frontend `reviews/`, `.agent/`, `.agents/` | Không phải runtime | Tài liệu/quy tắc nhóm đã tracked; giữ nguyên, không gộp/xóa các skill chỉ vì có nội dung giống nhau |
+| Backend `BaoCao_PBL6_TalentAI/`, `docs/arc42/` | Không phải runtime | Hai thư mục đã không còn khi kiểm tra dọn báo cáo. Đã xóa các script/ảnh báo cáo còn sót trong tmp theo yêu cầu; xem ghi nhận bên dưới |
+| Backend `docs/` | Không phải runtime | `.gitignore` hiện ignore toàn bộ docs mới, nhưng 7 file cũ đã tracked vẫn được theo dõi. Không bỏ ignore toàn thư mục vì có nhiều báo cáo, bản xuất và lịch sử local; tài liệu bàn giao này đặt ở root để nhóm thấy |
+| File khóa Office `~$*` | Không | Đã ignore; chỉ dọn sau khi đóng Word, không xóa tài liệu thật |
+
+## Dọn file tạm báo cáo arc42/PBL6 — 2026-11-29
+
+Theo yêu cầu xóa phần làm báo cáo cũ, đã dọn 20 file (1.649.597 byte):
+
+- `tmp/pbl-media/`: 12 ảnh báo cáo.
+- 6 script: `correct_arc42_ch3_ch4.ps1`, `create_deployment_diagram.py`,
+  `final_doc_patch.ps1`, `final_doc_patch2.ps1`, `fix_doc.ps1`, `fix_intro.ps1`.
+- 2 ảnh sơ đồ: `tmp/deployment_view.png`, `tmp/image1.png`.
+
+Đã kiểm tra các đường dẫn nằm trong tmp, không có junction/symlink và không được
+source/script chạy ứng dụng tham chiếu trước khi xóa. `docs/arc42/` và
+`BaoCao_PBL6_TalentAI/` đã vắng mặt từ trước bước xóa này. Không xóa toàn bộ tmp:
+các snapshot/kiểm thử API Admin, tài liệu tiến độ, cấu hình và source vẫn giữ lại.
+Danh sách tên/hash file đã dọn ở local `tmp/repo-hygiene-20261129/deleted-report-files.json`;
+đây không phải bản sao nội dung và không phục hồi được file đã xóa.
+
+## Điểm cần xử lý về thông tin bí mật
+
+1. `RealEmailSendTest.java` đã chứa mật khẩu SMTP trùng cấu hình local. Đã thay
+   literal bằng `SMTP_TEST_USERNAME`, `SMTP_TEST_PASSWORD`, `SMTP_TEST_RECIPIENT`;
+   test vẫn `@Disabled`, không gửi email. **Chủ tài khoản cần thu hồi/đổi app
+   password đã lộ**. Sửa source không xóa bản cũ trong lịch sử Git. Không tự rewrite
+   lịch sử nhóm; nếu cần, thống nhất kế hoạch với người quản lý repository.
+2. JWT local đang trùng literal dùng trong config/test đã tracked. Những literal
+   này không còn là bí mật; cần tạo khóa local mới và đồng bộ các service trong
+   một đợt riêng vì sẽ làm phiên cũ mất hiệu lực. Chưa đổi JWT hoặc restart service.
+3. Cấu hình còn có default DB/Redis/JWT và khóa sandbox công khai từ trước. Không
+   dùng default cho production; template đã để trống khóa nhà cung cấp. Không kết
+   luận tất cả chuỗi giống password trong fixture là credential thật.
+4. Không phát hiện file `.env` runtime đang tracked hoặc commit `.env` runtime
+   trong các ref local đã kiểm tra. Không đồng nghĩa lịch sử mọi remote/secret
+   bên ngoài đã sạch. Trước push vẫn cần review diff theo tên file và nội dung.
+5. Quét ZIP/DOCX đọc được không thấy khớp các secret local dài đã chọn hoặc file
+   `.env` bị đóng gói. Không giải mã PDF/DOC cũ hay file nhị phân khác, nên chưa
+   nghiệm thu các báo cáo nhị phân là an toàn để công khai.
+
+## Chạy trên máy thành viên mới
+
+Chỉ copy template khi chưa có `.env`. Không dùng lệnh copy này trên máy đang chạy:
+
+```powershell
+cd 'E:\PBL_Backend\BE_TALENT_AI'
+if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
+# Điền DB phát triển, JWT và Redis qua kênh riêng; không gửi secret qua commit.
+.\scripts\start-admin.ps1
+```
+
+Script tạo Admin dev riêng cho máy mới. Nếu dùng chung database, nhóm thống nhất
+tài khoản/quyền và secret qua kênh riêng, không commit file tài khoản. Với frontend
+chạy script `configure-admin-frontend.ps1 -FrontendPath '<đường dẫn talentai-web>'`
+rồi chạy `npm.cmd run dev -- --port 3100` tại frontend. Các kiểm tra trình duyệt
+Admin cần biến `TALENTAI_ADMIN_ENV_FILE` trỏ tới file riêng; không cần commit file đó.
+
+## Kiểm tra đã chạy trong đợt phân loại file
+
+- PASS: `.gitignore` chặn runtime env, backup, `tmp/` và `unit-test-demo/results/`;
+  vẫn cho phép hai template root và template Application. Không xóa file.
+- PASS: hash của cả 6 file cấu hình/backup backend và frontend `.env.local`
+  không đổi. Không có lệnh stage/commit/push hoặc thay index trong đợt này.
+- PASS: 14 biến bắt buộc của Admin Compose đều có trong `.env.admin.example`.
+  `docker compose config --quiet` kiểm tra bằng file env giả riêng, không kết nối
+  database/nhà cung cấp hoặc khởi động lại container.
+- PASS: Maven offline biên dịch test Notification đã bỏ credential; kết quả
+  **1 test SKIPPED, 0 failure/error**, do test gửi email vẫn Disabled. Không báo
+  gửi email thật PASS và không gửi thư.
+- PASS: frontend `typecheck`, `lint` (0 lỗi/10 warning cũ); `git diff --check`.
+  Không chạy lại toàn bộ unit/integration/build vì frontend chỉ đổi docs/ignore.
+- Trước cập nhật ignore: backend có 821 untracked candidate; sau có 142 (bao gồm
+  file hygiene mới). Các file còn lại phần lớn là source/test, báo cáo và demo
+  cần review theo nhóm, không phải đều được phép xóa.
+- Có CSV phân loại từng file ở local `tmp/repo-hygiene-20261129/` (backend và
+  frontend), chỉ gồm tên/kích thước/trạng thái/khuyến nghị. Cache/build/dependency
+  đã biết được bỏ khỏi quét nội dung. Không commit cả thư mục tmp để chia sẻ CSV.
+
+## Đưa thay đổi lên Git
+
+- Backend đang có **10 file đã stage từ trước**, một số còn có sửa unstaged.
+  Đợt rà soát không thay index. Review cả `git diff` và `git diff --cached` trước
+  khi commit; không dùng `git add .` để gom cả báo cáo/demo và công việc khác.
+- Nên tách: (1) cấu hình local + sửa lỗi backend và test đi kèm; (2) tích hợp Admin
+  frontend + contract/test/docs; (3) test demo/báo cáo nếu nhóm muốn chia sẻ.
+- Ví dụ stage nhóm hygiene mới ở backend (không tự stage toàn bộ source):
+
+```powershell
+git status --short
+git add -- .gitignore .env.example REPOSITORY-HANDOFF.md
+git add -- services/notification-service/src/test/java/com/searchjob/notification/service/RealEmailSendTest.java
+git diff --cached --stat
+```
+
+Review source bằng IDE trước khi commit; `git diff` có thể hiển thị credential bị
+xóa trong dòng cũ nên không dán diff đó lên chat. Chưa nên push backend trước khi
+xử lý app password SMTP đã xuất hiện trong lịch sử. Không có commit/push tự động.
+
+Các module Admin còn thiếu và điều kiện kiểm thử tài chính/pháp lý vẫn được ghi
+trong frontend `docs/project-status.md` và `docs/admin-api-audit.md` để nhóm tiếp
+tục ngày mai; không báo các phần đó đã hoàn thành.
+
+## 2026-11-30 — Đồng bộ đăng nhập Admin local
+
+- Nguyên nhân đăng nhập sai: `.env.admin.local` đã được sửa nhưng database vẫn
+  lưu email và mật khẩu cũ. Bootstrap không tự đổi thông tin tài khoản đã có.
+- Đã đổi email/mật khẩu của đúng tài khoản dev hiện có sang thông tin người dùng
+  nhập trong file local, bằng một transaction có kiểm tra mật khẩu cũ. Giữ nguyên
+  UUID, vai trò, trạng thái và tổng số tài khoản; không sửa Admin demo của nhóm.
+  Thu hồi refresh token của tài khoản dev. Access token đã cấp có thể còn hiệu
+  lực tới khi hết hạn; không khẳng định đã vô hiệu hóa tức thời mọi phiên.
+- `LocalAdminInitializer` chấp nhận alias local ngắn khi tài khoản đã tồn tại,
+  không ghi đè thông tin hay nâng quyền. Tạo tự động vẫn bắt buộc email tự sinh
+  và mật khẩu mạnh; không tự tạo thêm tài khoản bằng alias ngắn.
+- PASS: 7/7 unit test bootstrap; Maven package offline; build và recreate riêng
+  Auth; 7 container healthy; đăng nhập thông tin mới qua Gateway/BFF HTTP 200,
+  quyền ADMIN HTTP 200; thông tin đăng nhập cũ bị từ chối HTTP 401.
+- Giữ nguyên `.env`, `.env.admin.local`, `.env.admin-test.local` trong đợt xử lý;
+  không tạo thêm file môi trường ở gốc, không sửa frontend hay dữ liệu nghiệp vụ.
+  Dùng `http://localhost:3100/admin/login` với thông tin trong `.env.admin.local`.
+
+## 2026-11-30 — Chuẩn bị chia sẻ phần tích hợp Admin lên Git
+
+- Theo yêu cầu mới của người dùng, gom 30 file cấu hình local, sửa lỗi backend,
+  test Admin và tài liệu vào nhánh riêng `feat/admin-local-integration`. Không
+  gom test/demo Application, Profile, Jobs và `unit-test-demo/` ngoài phạm vi.
+- Đã fetch remote: `origin/main` là `2f70be1`, bản local dùng kiểm thử vẫn dựa
+  trên `b55266b`. Không pull/merge code mới vào môi trường đang nghiệm thu; cần
+  đối chiếu thay đổi trên main khi review/merge nhánh Admin.
+- PASS trong lần chạy này: Auth bootstrap 7 test; Company 5 test; Gateway
+  18 test/6 suite. Notification test gửi email: 1 SKIPPED do vẫn Disabled;
+  không gửi email và không báo SMTP hoạt động thành công.
+- Đã rà soát phạm vi staged và các dòng thêm mới theo secret local: không đưa
+  credential mới vào commit. File env runtime/test, backup và tmp giữ local.
+  Việc bỏ mật khẩu SMTP khỏi source không xóa lịch sử cũ hoặc thay thế việc
+  chủ tài khoản thu hồi mật khẩu đã lộ; không rewrite lịch sử repository.
