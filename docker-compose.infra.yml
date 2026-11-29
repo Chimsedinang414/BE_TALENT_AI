@@ -22,6 +22,7 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
       MATCHING_DB_PASSWORD: ${MATCHING_DB_PASSWORD:?Set MATCHING_DB_PASSWORD in .env}
       PAY_DB_PASSWORD: ${PAY_DB_PASSWORD:?Set PAY_DB_PASSWORD in .env}
+      SUB_DB_PASSWORD: ${SUB_DB_PASSWORD:?Set SUB_DB_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infrastructure/scripts/db-init:/docker-entrypoint-initdb.d:ro
@@ -187,6 +188,18 @@ services:
       APP_CDC_DB_USER: svc_application_cdc
       APP_CDC_DB_PASSWORD: ${APP_CDC_DB_PASSWORD:?Set APP_CDC_DB_PASSWORD in .env}
       APP_CDC_DB_SSLMODE: ${APP_CDC_DB_SSLMODE:-disable}
+      COMPANY_CDC_DB_HOST: ${COMPANY_CDC_DB_HOST:-postgres}
+      COMPANY_CDC_DB_PORT: ${COMPANY_CDC_DB_PORT:-5432}
+      COMPANY_CDC_DB_NAME: ${COMPANY_CDC_DB_NAME:-searchjob_company}
+      COMPANY_CDC_DB_USER: ${COMPANY_CDC_DB_USER:-svc_company_cdc}
+      COMPANY_CDC_DB_PASSWORD: ${COMPANY_CDC_DB_PASSWORD:-}
+      COMPANY_CDC_DB_SSLMODE: ${COMPANY_CDC_DB_SSLMODE:-disable}
+      JOBS_CDC_DB_HOST: ${JOBS_CDC_DB_HOST:-postgres}
+      JOBS_CDC_DB_PORT: ${JOBS_CDC_DB_PORT:-5432}
+      JOBS_CDC_DB_NAME: ${JOBS_CDC_DB_NAME:-searchjob_jobs}
+      JOBS_CDC_DB_USER: ${JOBS_CDC_DB_USER:-svc_jobs_cdc}
+      JOBS_CDC_DB_PASSWORD: ${JOBS_CDC_DB_PASSWORD:-}
+      JOBS_CDC_DB_SSLMODE: ${JOBS_CDC_DB_SSLMODE:-disable}
       HEAP_OPTS: "-Xms256m -Xmx512m"
     depends_on:
       kafka:
@@ -213,6 +226,53 @@ services:
     volumes:
       - ./infrastructure/debezium:/setup:ro
     entrypoint: ["sh", "/setup/prepare-application-cdc.sh"]
+    networks:
+      - searchjob-network
+
+  company-cdc-init:
+    image: postgres:16-alpine
+    profiles: [cqrs-setup]
+    environment:
+      CDC_SERVICE: company
+      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      CDC_DB_PASSWORD: ${COMPANY_CDC_DB_PASSWORD:-}
+      CDC_DB_NAME: ${COMPANY_CDC_DB_NAME:-searchjob_company}
+      CDC_ADMIN_HOST: ${COMPANY_CDC_DB_HOST:-postgres}
+      CDC_ADMIN_PORT: ${COMPANY_CDC_DB_PORT:-5432}
+      PGSSLMODE: ${COMPANY_CDC_DB_SSLMODE:-disable}
+    volumes:
+      - ./infrastructure/debezium:/setup:ro
+    entrypoint: ["sh", "/setup/prepare-recruitment-cdc.sh"]
+    networks:
+      - searchjob-network
+
+  jobs-cdc-init:
+    image: postgres:16-alpine
+    profiles: [cqrs-setup]
+    environment:
+      CDC_SERVICE: jobs
+      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      CDC_DB_PASSWORD: ${JOBS_CDC_DB_PASSWORD:-}
+      CDC_DB_NAME: ${JOBS_CDC_DB_NAME:-searchjob_jobs}
+      CDC_ADMIN_HOST: ${JOBS_CDC_DB_HOST:-postgres}
+      CDC_ADMIN_PORT: ${JOBS_CDC_DB_PORT:-5432}
+      PGSSLMODE: ${JOBS_CDC_DB_SSLMODE:-disable}
+    volumes:
+      - ./infrastructure/debezium:/setup:ro
+    entrypoint: ["sh", "/setup/prepare-recruitment-cdc.sh"]
+    networks:
+      - searchjob-network
+
+  local-db-init:
+    image: postgres:16-alpine
+    profiles: [local-setup]
+    environment:
+      PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      MATCHING_DB_PASSWORD: ${MATCHING_DB_PASSWORD:?Set MATCHING_DB_PASSWORD in .env}
+      SUB_DB_PASSWORD: ${SUB_DB_PASSWORD:?Set SUB_DB_PASSWORD in .env}
+    volumes:
+      - ./infrastructure/scripts/db-init:/setup:ro
+    entrypoint: ["psql", "-v", "ON_ERROR_STOP=1", "-h", "postgres", "-U", "postgres", "-d", "postgres", "-f", "/setup/02_init_matching.sql", "-f", "/setup/03_init_subscription.sql", "-f", "/setup/04_init_company_ownership.sql", "-f", "/setup/05_init_outbox_ownership.sql"]
     networks:
       - searchjob-network
 

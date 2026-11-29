@@ -5,7 +5,7 @@ import com.searchjob.jobpostingservice.application.command.JobCategoryUpsertRequ
 import com.searchjob.jobpostingservice.application.result.AdminJobCategoryResponse;
 import com.searchjob.jobpostingservice.application.result.PageResponse;
 import com.searchjob.jobpostingservice.application.port.JobCategoryRepository;
-import com.searchjob.jobpostingservice.application.port.JobPostRepository;
+import com.searchjob.jobpostingservice.application.port.JobCommandStore;
 import com.searchjob.jobpostingservice.application.port.CacheInvalidationPort;
 import com.searchjob.jobpostingservice.application.port.IndustryStatePort;
 import org.springframework.stereotype.Service;
@@ -16,7 +16,7 @@ import com.searchjob.jobpostingservice.application.service.JobCategoryService;
 @Service
 @Transactional(readOnly = true)
 public class ManagedJobCategoryService extends JobCategoryService {
-    public ManagedJobCategoryService(JobCategoryRepository categories, JobPostRepository jobs, CompanyPort company,
+    public ManagedJobCategoryService(JobCategoryRepository categories, JobCommandStore jobs, CompanyPort company,
                               IndustryStatePort industries, CacheInvalidationPort caches) { super(categories, jobs, company, industries, caches); }
 
     @Override

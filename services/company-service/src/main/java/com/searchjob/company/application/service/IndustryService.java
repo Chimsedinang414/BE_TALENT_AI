@@ -6,7 +6,7 @@ import com.searchjob.company.application.model.RequestContext;
 import com.searchjob.company.application.port.in.IndustryUseCase;
 import com.searchjob.company.application.port.out.AuditLogWriter;
 import com.searchjob.company.application.port.out.CompanyEvents;
-import com.searchjob.company.application.port.out.CompanyRepository;
+import com.searchjob.company.application.port.out.CompanyCommandStore;
 import com.searchjob.company.application.port.out.IndustryRepository;
 import com.searchjob.company.domain.exception.CompanyException;
 import com.searchjob.company.domain.exception.FailureType;
@@ -17,12 +17,12 @@ import java.util.UUID;
 public class IndustryService implements IndustryUseCase {
 
     private final IndustryRepository industryRepository;
-    private final CompanyRepository companyRepository;
+    private final CompanyCommandStore companyRepository;
     private final AuditLogWriter auditLogService;
     private final CompanyEvents eventOutbox;
 
     public IndustryService(IndustryRepository industryRepository,
-                           CompanyRepository companyRepository,
+                           CompanyCommandStore companyRepository,
                            AuditLogWriter auditLogService, CompanyEvents eventOutbox) {
         this.industryRepository = industryRepository;
         this.companyRepository = companyRepository;

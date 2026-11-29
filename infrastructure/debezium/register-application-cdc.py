@@ -11,13 +11,18 @@ from pathlib import Path
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--connect-url", default="http://localhost:18083")
-    parser.add_argument("--name", default="application-postgres-cdc")
+    parser.add_argument("--service", choices=("application", "company", "jobs"), default="application")
+    parser.add_argument("--name")
     parser.add_argument("--timeout", type=int, default=120)
-    parser.add_argument("--topic-prefix", default="application-cdc")
-    parser.add_argument("--slot-name", default="application_cqrs")
-    parser.add_argument("--publication-name", default="application_cqrs")
+    parser.add_argument("--topic-prefix")
+    parser.add_argument("--slot-name")
+    parser.add_argument("--publication-name")
     args = parser.parse_args()
-    config = json.loads(Path(__file__).with_name("application-connector.json").read_text())
+    args.name = args.name or args.service + "-postgres-cdc"
+    args.topic_prefix = args.topic_prefix or args.service + "-cdc"
+    args.slot_name = args.slot_name or args.service + "_cqrs"
+    args.publication_name = args.publication_name or args.service + "_cqrs"
+    config = json.loads(Path(__file__).with_name(args.service + "-connector.json").read_text())
     if not re.fullmatch(r"[A-Za-z0-9._-]+", args.name) or not re.fullmatch(r"[A-Za-z0-9._-]+", args.topic_prefix):
         parser.error("Connector name and topic prefix must contain letters, numbers, '.', '_' or '-'")
     if not re.fullmatch(r"[a-z0-9_]{1,63}", args.slot_name) or not re.fullmatch(r"[a-z0-9_]{1,63}", args.publication_name):

@@ -8,7 +8,7 @@ import com.searchjob.jobpostingservice.application.result.PageResponse;
 import com.searchjob.jobpostingservice.domain.model.JobCategory;
 import com.searchjob.jobpostingservice.application.exception.JobException;
 import com.searchjob.jobpostingservice.application.port.JobCategoryRepository;
-import com.searchjob.jobpostingservice.application.port.JobPostRepository;
+import com.searchjob.jobpostingservice.application.port.JobCommandStore;
 import com.searchjob.jobpostingservice.application.port.CacheInvalidationPort;
 import com.searchjob.jobpostingservice.application.port.IndustryStatePort;
 
@@ -17,12 +17,12 @@ import java.util.Map;
 
 public class JobCategoryService implements com.searchjob.jobpostingservice.application.usecase.JobCategoryUseCase {
     private final JobCategoryRepository categories;
-    private final JobPostRepository jobs;
+    private final JobCommandStore jobs;
     private final CompanyPort company;
     private final IndustryStatePort industries;
     private final CacheInvalidationPort caches;
 
-    public JobCategoryService(JobCategoryRepository categories, JobPostRepository jobs, CompanyPort company,
+    public JobCategoryService(JobCategoryRepository categories, JobCommandStore jobs, CompanyPort company,
                               IndustryStatePort industries, CacheInvalidationPort caches) {
         this.categories = categories;
         this.jobs = jobs;

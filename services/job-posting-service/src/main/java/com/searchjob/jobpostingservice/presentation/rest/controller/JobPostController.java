@@ -1,6 +1,6 @@
 package com.searchjob.jobpostingservice.presentation.rest.controller;
 
-import com.searchjob.jobpostingservice.application.usecase.JobPostUseCase;
+import com.searchjob.jobpostingservice.application.usecase.JobReadUseCase;
 import com.searchjob.jobpostingservice.presentation.rest.dto.request.JobSearchRequest;
 import com.searchjob.jobpostingservice.presentation.rest.dto.response.ApiResponse;
 import com.searchjob.jobpostingservice.application.result.JobSummaryResponse;
@@ -19,9 +19,9 @@ import java.util.UUID;
 @RequestMapping("/api/v1/jobs")
 @Tag(name = "Public Job Postings", description = "Endpoints tìm kiếm, lọc và xem thông tin chi tiết tin tuyển dụng công khai")
 public class JobPostController {
-    private final JobPostUseCase service;
+    private final JobReadUseCase service;
 
-    public JobPostController(JobPostUseCase service) {
+    public JobPostController(JobReadUseCase service) {
         this.service = service;
     }
 

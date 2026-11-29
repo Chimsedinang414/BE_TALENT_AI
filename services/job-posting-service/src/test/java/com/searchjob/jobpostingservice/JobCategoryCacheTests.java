@@ -4,7 +4,7 @@ import com.searchjob.jobpostingservice.infrastructure.client.CompanyClient;
 import com.searchjob.jobpostingservice.application.command.JobCategoryUpsertRequest;
 import com.searchjob.jobpostingservice.domain.model.JobCategory;
 import com.searchjob.jobpostingservice.application.port.JobCategoryRepository;
-import com.searchjob.jobpostingservice.application.port.JobPostRepository;
+import com.searchjob.jobpostingservice.application.port.JobCommandStore;
 import com.searchjob.jobpostingservice.application.port.IndustryStatePort;
 import com.searchjob.jobpostingservice.infrastructure.cache.SpringCacheInvalidationAdapter;
 import com.searchjob.jobpostingservice.application.service.JobCategoryService;
@@ -26,7 +26,7 @@ class JobCategoryCacheTests {
         var search = mock(Cache.class);
         when(manager.getCache("jobCatalog")).thenReturn(catalog);
         when(manager.getCache("jobSearch")).thenReturn(search);
-        var service = new JobCategoryService(repository, mock(JobPostRepository.class), mock(CompanyClient.class),
+        var service = new JobCategoryService(repository, mock(JobCommandStore.class), mock(CompanyClient.class),
                 mock(IndustryStatePort.class), new SpringCacheInvalidationAdapter(manager));
         TransactionSynchronizationManager.initSynchronization();
         try {

@@ -80,7 +80,7 @@ services:
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
-      - SPRING_DATASOURCE_URL=${AUTH_DB_URL}
+      - SPRING_DATASOURCE_URL=${AUTH_DB_URL:-jdbc:postgresql://postgres:5432/searchjob_auth?currentSchema=auth}
       - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${AUTH_DB_PASSWORD}
       # JWT
@@ -172,10 +172,16 @@ services:
     ports:
       - "${COMPANY_SERVICE_PORT:-3003}:3003"
     environment:
+      - COMPANY_CQRS_READ_STORE=${COMPANY_CQRS_READ_STORE:-elasticsearch}
+      - COMPANY_ELASTICSEARCH_URL=${COMPANY_ELASTICSEARCH_URL:-http://elasticsearch:9200}
+      - COMPANY_ELASTICSEARCH_INDEX=${COMPANY_ELASTICSEARCH_INDEX:-searchjob_companies_v1}
+      - COMPANY_ELASTICSEARCH_API_KEY=${COMPANY_ELASTICSEARCH_API_KEY:-}
+      - COMPANY_CDC_CONSUMER_ENABLED=${COMPANY_CDC_CONSUMER_ENABLED:-true}
+      - COMPANY_CDC_CONSUMER_GROUP=${COMPANY_CDC_CONSUMER_GROUP:-company-projection-v1}
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
-      - SPRING_DATASOURCE_URL=${COMPANY_DB_URL}
+      - SPRING_DATASOURCE_URL=${COMPANY_DB_URL:-jdbc:postgresql://postgres:5432/searchjob_company?currentSchema=company}
       - SPRING_DATASOURCE_USERNAME=${COMPANY_DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${COMPANY_DB_PASSWORD}
       # JWT (verify only)
@@ -219,14 +225,20 @@ services:
     ports:
       - "${JOBS_SERVICE_PORT:-3004}:3004"
     environment:
+      - JOBS_CQRS_READ_STORE=${JOBS_CQRS_READ_STORE:-elasticsearch}
+      - JOBS_ELASTICSEARCH_URL=${JOBS_ELASTICSEARCH_URL:-http://elasticsearch:9200}
+      - JOBS_ELASTICSEARCH_INDEX=${JOBS_ELASTICSEARCH_INDEX:-searchjob_jobs_v1}
+      - JOBS_ELASTICSEARCH_API_KEY=${JOBS_ELASTICSEARCH_API_KEY:-}
+      - JOBS_CDC_CONSUMER_ENABLED=${JOBS_CDC_CONSUMER_ENABLED:-true}
+      - JOBS_CDC_CONSUMER_GROUP=${JOBS_CDC_CONSUMER_GROUP:-jobs-projection-v1}
       # Tăng heap cho jobs-service vì xử lý search + Elasticsearch nhiều hơn
       - JAVA_TOOL_OPTIONS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
-      - SPRING_DATASOURCE_URL=${JOBS_DB_URL}
+      - SPRING_DATASOURCE_URL=${JOBS_DB_URL:-jdbc:postgresql://postgres:5432/searchjob_jobs?currentSchema=jobs}
       - SPRING_DATASOURCE_USERNAME=${JOBS_DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${JOBS_DB_PASSWORD}
-      - SPRING_FLYWAY_URL=${JOBS_DB_URL}
+      - SPRING_FLYWAY_URL=${JOBS_DB_URL:-jdbc:postgresql://postgres:5432/searchjob_jobs?currentSchema=jobs}
       - SPRING_FLYWAY_USER=${JOBS_DB_USER}
       - SPRING_FLYWAY_PASSWORD=${JOBS_DB_PASSWORD}
       - JOBS_DB_USER=${JOBS_DB_USER}
@@ -450,7 +462,7 @@ services:
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
-      - SPRING_DATASOURCE_URL=${PAY_DB_URL}
+      - SPRING_DATASOURCE_URL=${PAY_DB_URL:-jdbc:postgresql://postgres:5432/searchjob_payments?currentSchema=payment}
       - SPRING_DATASOURCE_USERNAME=${PAY_DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${PAY_DB_PASSWORD}
       # JWT (verify only)
@@ -510,7 +522,7 @@ services:
       - JAVA_OPTS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL)
-      - SPRING_DATASOURCE_URL=${SUB_DB_URL}
+      - SPRING_DATASOURCE_URL=${SUB_DB_URL:-jdbc:postgresql://postgres:5432/searchjob_subscriptions?currentSchema=subscription}
       - SPRING_DATASOURCE_USERNAME=${SUB_DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${SUB_DB_PASSWORD}
       # JWT (verify only)

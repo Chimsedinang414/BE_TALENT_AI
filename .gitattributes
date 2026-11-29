@@ -1,1 +1,2 @@
 infrastructure/debezium/*.sh text eol=lf
+infrastructure/scripts/*.sh text eol=lf

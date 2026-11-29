@@ -22,3 +22,8 @@ cloudinary:
   api-key: test-key
   api-secret: test-secret
   folder-prefix: test
+
+company:
+  cqrs:
+    read-store: postgres
+    consumer-enabled: false

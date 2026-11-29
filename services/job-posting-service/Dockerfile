@@ -15,7 +15,7 @@ COPY services/job-posting-service/pom.xml ./
 COPY services/job-posting-service/src/ ./src/
 
 # Package jar (bỏ qua tests trong khâu đóng gói Docker)
-RUN mvn clean package -DskipTests -B
+RUN --mount=type=cache,id=talentai-maven-m2,target=/root/.m2,sharing=locked mvn clean package -DskipTests -B -ntp
 
 # Stage 2: Production Runtime
 FROM eclipse-temurin:21-jre-alpine AS production

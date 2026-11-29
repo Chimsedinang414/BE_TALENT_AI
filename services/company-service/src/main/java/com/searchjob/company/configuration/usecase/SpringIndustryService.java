@@ -5,7 +5,7 @@ import com.searchjob.company.application.dto.response.IndustryResponse;
 import com.searchjob.company.application.model.RequestContext;
 import com.searchjob.company.application.port.out.AuditLogWriter;
 import com.searchjob.company.application.port.out.CompanyEvents;
-import com.searchjob.company.application.port.out.CompanyRepository;
+import com.searchjob.company.application.port.out.CompanyCommandStore;
 import com.searchjob.company.application.port.out.IndustryRepository;
 import com.searchjob.company.application.service.IndustryService;
 import java.util.List;
@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class SpringIndustryService extends IndustryService {
     public SpringIndustryService(IndustryRepository industryRepository,
-                           CompanyRepository companyRepository,
+                           CompanyCommandStore companyRepository,
                            AuditLogWriter auditLogService, CompanyEvents eventOutbox) {
         super(industryRepository, companyRepository, auditLogService, eventOutbox);
     }

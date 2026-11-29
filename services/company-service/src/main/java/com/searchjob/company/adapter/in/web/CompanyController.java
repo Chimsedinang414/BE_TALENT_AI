@@ -11,7 +11,9 @@ import com.searchjob.company.application.dto.response.CompanySearchResponse;
 import com.searchjob.company.application.dto.response.IndustryResponse;
 import com.searchjob.company.application.dto.response.LocationResponse;
 import com.searchjob.company.application.port.in.CompanyImageUseCase;
-import com.searchjob.company.application.port.in.CompanyUseCase;
+import com.searchjob.company.application.port.in.CompanyCommandUseCase;
+import com.searchjob.company.application.port.in.CompanyQueryUseCase;
+import com.searchjob.company.application.port.in.CompanyCatalogQueryUseCase;
 import com.searchjob.company.domain.model.VerificationStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -34,11 +36,16 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api/v1")
 @Tag(name = "Company Management", description = "Endpoints quản lý hồ sơ doanh nghiệp, xác thực và danh mục")
 public class CompanyController {
-    private final CompanyUseCase service;
+    private final CompanyCommandUseCase commands;
+    private final CompanyQueryUseCase queries;
+    private final CompanyCatalogQueryUseCase catalogs;
     private final CompanyImageUseCase imageService;
 
-    public CompanyController(CompanyUseCase service, CompanyImageUseCase imageService) {
-        this.service = service;
+    public CompanyController(CompanyCommandUseCase commands, CompanyQueryUseCase queries,
+                             CompanyCatalogQueryUseCase catalogs, CompanyImageUseCase imageService) {
+        this.commands = commands;
+        this.queries = queries;
+        this.catalogs = catalogs;
         this.imageService = imageService;
     }
 
@@ -100,7 +107,7 @@ public class CompanyController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ApiResponse<CompanyResponse> getOwn(@AuthenticationPrincipal UUID userId) {
-        return ApiResponse.success(service.getOwn(userId));
+        return ApiResponse.success(queries.getOwn(userId));
     }
 
     @PutMapping("/recruiter/company")
@@ -121,7 +128,7 @@ public class CompanyController {
     public ApiResponse<CompanyResponse> upsert(
             @AuthenticationPrincipal UUID userId,
             @Valid @RequestBody CompanyUpsertRequest request) {
-        return ApiResponse.success(service.upsert(userId, RequestMapper.command(request)));
+        return ApiResponse.success(commands.upsert(userId, RequestMapper.command(request)));
     }
 
     @GetMapping("/companies")
@@ -134,7 +141,7 @@ public class CompanyController {
     })
     public ResponseEntity<Page<CompanySearchResponse>> searchCompanies(
             @Valid @ModelAttribute CompanySearchRequest request) {
-        return ResponseEntity.ok(WebMapping.page(service.searchCompanies(RequestMapper.command(request))));
+        return ResponseEntity.ok(WebMapping.page(queries.searchCompanies(RequestMapper.command(request))));
     }
 
     @GetMapping("/companies/{id}")
@@ -149,7 +156,7 @@ public class CompanyController {
     })
     public ApiResponse<CompanyResponse> getPublic(
             @Parameter(description = "ID của công ty", required = true) @PathVariable UUID id) {
-        return ApiResponse.success(service.getPublic(id));
+        return ApiResponse.success(queries.getPublic(id));
     }
 
     @GetMapping("/industries")
@@ -161,7 +168,7 @@ public class CompanyController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Danh sách ngành nghề")
     })
     public ApiResponse<List<IndustryResponse>> industries() {
-        return ApiResponse.success(service.listIndustries());
+        return ApiResponse.success(catalogs.listIndustries());
     }
 
     @GetMapping("/industries/{id}")
@@ -171,7 +178,7 @@ public class CompanyController {
     )
     public ApiResponse<IndustryResponse> getIndustry(
             @Parameter(description = "ID ngành nghề", required = true) @PathVariable Long id) {
-        return ApiResponse.success(service.getIndustry(id));
+        return ApiResponse.success(catalogs.getIndustry(id));
     }
 
     @GetMapping("/companies/industries")
@@ -180,7 +187,7 @@ public class CompanyController {
             description = "Chỉ trả về các ngành nghề có ít nhất 1 doanh nghiệp trên nền tảng"
     )
     public ApiResponse<List<IndustryResponse>> listIndustriesInCompanies() {
-        return ApiResponse.success(service.listIndustriesInCompanies());
+        return ApiResponse.success(catalogs.listIndustriesInCompanies());
     }
 
     @GetMapping("/locations")
@@ -192,7 +199,7 @@ public class CompanyController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Danh sách địa điểm")
     })
     public ApiResponse<List<LocationResponse>> locations() {
-        return ApiResponse.success(service.listLocations());
+        return ApiResponse.success(catalogs.listLocations());
     }
 
     @PostMapping("/recruiter/company/verification")
@@ -213,7 +220,7 @@ public class CompanyController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ApiResponse<CompanyResponse> submit(@AuthenticationPrincipal UUID userId) {
-        return ApiResponse.success(service.submitVerification(userId));
+        return ApiResponse.success(commands.submitVerification(userId));
     }
 
     @PatchMapping("/admin/companies/{id}/verification")
@@ -236,7 +243,7 @@ public class CompanyController {
     public ApiResponse<CompanyResponse> decide(
             @Parameter(description = "ID của công ty", required = true) @PathVariable UUID id,
             @Valid @RequestBody VerificationDecisionRequest request) {
-        return ApiResponse.success(service.decideVerification(id, RequestMapper.command(request).status()));
+        return ApiResponse.success(commands.decideVerification(id, RequestMapper.command(request).status()));
     }
 
     @GetMapping("/admin/companies")
@@ -257,6 +264,6 @@ public class CompanyController {
             @RequestParam(required = false) VerificationStatus verificationStatus,
             @Parameter(description = "Số trang (bắt đầu từ 0)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Số lượng phần tử mỗi trang") @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(service.listForAdmin(verificationStatus, page, size));
+        return ApiResponse.success(queries.listForAdmin(verificationStatus, page, size));
     }
 }

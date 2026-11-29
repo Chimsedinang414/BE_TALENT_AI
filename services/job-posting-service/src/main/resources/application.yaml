@@ -82,6 +82,14 @@ springdoc:
     try-it-out-enabled: true
 
 jobs:
+  cqrs:
+    read-store: ${JOBS_CQRS_READ_STORE:elasticsearch}
+    elasticsearch-url: ${JOBS_ELASTICSEARCH_URL:http://localhost:9200}
+    elasticsearch-api-key: ${JOBS_ELASTICSEARCH_API_KEY:}
+    index: ${JOBS_ELASTICSEARCH_INDEX:searchjob_jobs_v1}
+    consumer-enabled: ${JOBS_CDC_CONSUMER_ENABLED:true}
+    consumer-group: ${JOBS_CDC_CONSUMER_GROUP:jobs-projection-v1}
+    http-timeout: ${JOBS_ELASTICSEARCH_TIMEOUT:PT5S}
   company-events-topic: ${COMPANY_KAFKA_TOPIC:searchjob.company.events}
   grpc:
     enabled: ${JOBS_GRPC_ENABLED:true}

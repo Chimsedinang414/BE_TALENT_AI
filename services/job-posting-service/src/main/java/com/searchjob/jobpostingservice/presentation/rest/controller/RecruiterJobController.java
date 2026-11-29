@@ -1,6 +1,7 @@
 package com.searchjob.jobpostingservice.presentation.rest.controller;
 
-import com.searchjob.jobpostingservice.application.usecase.JobPostUseCase;
+import com.searchjob.jobpostingservice.application.usecase.JobCommandUseCase;
+import com.searchjob.jobpostingservice.application.usecase.JobReadUseCase;
 import com.searchjob.jobpostingservice.application.port.CompanyPort;
 import com.searchjob.jobpostingservice.presentation.rest.dto.request.JobCommandRequest;
 import com.searchjob.jobpostingservice.presentation.rest.dto.request.JobPostCreationRequest;
@@ -29,11 +30,13 @@ import java.util.UUID;
 @RequestMapping("/api/v1/recruiter/jobs")
 @Tag(name = "Recruiter Job Postings", description = "Endpoints quản lý và điều khiển vòng đời tin tuyển dụng dành cho nhà tuyển dụng")
 public class RecruiterJobController {
-    private final JobPostUseCase service;
+    private final JobCommandUseCase service;
+    private final JobReadUseCase queries;
     private final CompanyPort companies;
 
-    public RecruiterJobController(JobPostUseCase service, CompanyPort companies) {
+    public RecruiterJobController(JobCommandUseCase service, JobReadUseCase queries, CompanyPort companies) {
         this.service = service;
+        this.queries = queries;
         this.companies = companies;
     }
 
@@ -76,7 +79,7 @@ public class RecruiterJobController {
             @Parameter(description = "Lọc theo trạng thái (DRAFT, ACTIVE, PAUSED, CLOSED, EXPIRED)")
             @RequestParam(required = false) PostStatus status,
             @Valid @ModelAttribute JobSearchRequest query) {
-        return new ApiResponse<>(200, "Success", service.listOwn(companies.getOwn(authorization).id(), status, query.toApplication()));
+        return new ApiResponse<>(200, "Success", queries.listOwn(companies.getOwn(authorization).id(), status, query.toApplication()));
     }
 
     @GetMapping("/{id}")
@@ -94,7 +97,7 @@ public class RecruiterJobController {
     public ApiResponse<JobPostResponse> detail(
             @Parameter(description = "ID của tin tuyển dụng", required = true) @PathVariable UUID id,
             @Parameter(hidden = true) @RequestHeader("Authorization") String authorization) {
-        return new ApiResponse<>(200, "Success", service.getOwn(id, companies.getOwn(authorization).id()));
+        return new ApiResponse<>(200, "Success", queries.getOwn(id, companies.getOwn(authorization).id()));
     }
 
     @PutMapping("/{id}")

@@ -14,7 +14,7 @@ import java.util.*;
 import java.time.Instant;
 
 @Component
-public class JobPostPersistenceAdapter implements com.searchjob.jobpostingservice.application.port.JobPostRepository {
+public class JobPostPersistenceAdapter implements com.searchjob.jobpostingservice.application.port.JobCommandStore {
     private final JobPostRepository repository;
     private final EntityManager em;
     public JobPostPersistenceAdapter(JobPostRepository repository, EntityManager em) { this.repository = repository; this.em = em; }

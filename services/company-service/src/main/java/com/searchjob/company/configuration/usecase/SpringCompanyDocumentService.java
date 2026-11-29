@@ -6,7 +6,7 @@ import com.searchjob.company.application.model.RequestContext;
 import com.searchjob.company.application.model.UploadFile;
 import com.searchjob.company.application.port.out.AuditLogWriter;
 import com.searchjob.company.application.port.out.CompanyDocumentRepository;
-import com.searchjob.company.application.port.out.CompanyRepository;
+import com.searchjob.company.application.port.out.CompanyCommandStore;
 import com.searchjob.company.application.port.out.DocumentStorage;
 import com.searchjob.company.application.service.CompanyDocumentService;
 import com.searchjob.company.domain.model.CompanyDocumentType;
@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service("companyDocumentService")
 @Transactional(readOnly = true)
 public class SpringCompanyDocumentService extends CompanyDocumentService {
-    public SpringCompanyDocumentService(CompanyRepository companyRepository,
+    public SpringCompanyDocumentService(CompanyCommandStore companyRepository,
             CompanyDocumentRepository documentRepository,
             AuditLogWriter auditLogService,
             DocumentStorage storage) {
