@@ -291,14 +291,26 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Prepare QA databases for integration tests
-        if: matrix.name == 'job-posting-service' || matrix.name == 'application-service'
+        if: matrix.name == 'job-posting-service'
         env:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE jobs_qa;" || true
           psql -h 127.0.0.1 -U postgres -d jobs_qa -c "CREATE SCHEMA IF NOT EXISTS jobs;"
-          psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE application_qa;" || true
-          psql -h 127.0.0.1 -U postgres -d application_qa -c "CREATE SCHEMA IF NOT EXISTS application;"
+          psql -h 127.0.0.1 -U postgres -d jobs_qa <<'SQL'
+          CREATE TABLE IF NOT EXISTS jobs.outbox (
+            id BIGSERIAL PRIMARY KEY,
+            aggregate_type VARCHAR(100) NOT NULL,
+            aggregate_id VARCHAR(100) NOT NULL,
+            event_type VARCHAR(100) NOT NULL,
+            payload JSONB NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            published_at TIMESTAMPTZ,
+            retry_count INT NOT NULL DEFAULT 0
+          );
+          CREATE INDEX IF NOT EXISTS idx_outbox_unpublished ON jobs.outbox (created_at)
+            WHERE published_at IS NULL;
+          SQL
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -309,17 +321,26 @@ jobs:
           cache-dependency-path: ${{ matrix.dir }}/pom.xml
 
       - name: Build and test
+        if: matrix.name != 'application-service'
         env:
-          JWT_SECRET: ci-test-jwt-secret-key-at-least-32-characters-long
+          JWT_SECRET: ${{ matrix.name == 'company-service' && 'dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==' || 'ci-test-jwt-secret-key-at-least-32-characters-long' }}
           JOBS_GRPC_SERVICE_TOKEN: ci-test-grpc-service-token
           DB_URL: jdbc:postgresql://127.0.0.1:5432/jobs_qa?currentSchema=jobs&sslmode=disable
           DB_USERNAME: postgres
           DB_PASSWORD: postgres
-          APP_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/application_qa?currentSchema=application&sslmode=disable
-          APP_TEST_DB_USER: postgres
-          APP_TEST_DB_PASSWORD: postgres
         run: mvn -B verify
         working-directory: ${{ matrix.dir }}
+
+      - name: Build and test application service with CQRS infrastructure
+        if: matrix.name == 'application-service'
+        run: |
+          docker volume create talentai-cqrs-maven
+          docker compose -p talentai-application-cqrs-ci -f tests/cqrs/docker-compose.yml up -d --wait --wait-timeout 240 postgres kafka elasticsearch connect
+          docker compose -p talentai-application-cqrs-ci -f tests/cqrs/docker-compose.yml run --rm tests mvn -B verify
+
+      - name: Stop application CQRS test infrastructure
+        if: always() && matrix.name == 'application-service'
+        run: docker compose -p talentai-application-cqrs-ci -f tests/cqrs/docker-compose.yml down
 
       - name: Set up Docker Buildx
         if: github.event_name == 'push' || github.event_name == 'workflow_call' || github.event_name == 'workflow_dispatch'
