@@ -79,6 +79,7 @@ htmlcov/
 # ---- Logs ----
 logs/
 *.log
+/.tmp/
 
 # ---- Reports (Internal Documentation) ----
 /docs/job-application-grpc-work.md

@@ -2,7 +2,7 @@ package com.searchjob.jobpostingservice;
 
 import com.searchjob.job.grpc.JobServiceGrpc;
 import com.searchjob.job.grpc.JobServiceOuterClass.*;
-import com.searchjob.jobpostingservice.grpc.GrpcServerConfig;
+import com.searchjob.jobpostingservice.infrastructure.configuration.GrpcServerConfig;
 import com.sun.net.httpserver.HttpServer;
 import io.grpc.*;
 import io.grpc.netty.shaded.io.grpc.netty.*;
@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.springframework.test.context.TestPropertySource(properties = {"jobs.cqrs.read-store=postgres", "jobs.cqrs.consumer-enabled=false"})
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class JobGrpcIntegrationTests {
     static final String TOKEN = "job-grpc-integration-service-token-32-characters";

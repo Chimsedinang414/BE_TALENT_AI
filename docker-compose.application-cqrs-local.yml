@@ -1,0 +1,21 @@
+# Optional overlay: application writes and CDC both use the local PostgreSQL container,
+# even when the root .env configures cloud databases for other services.
+services:
+  application-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/searchjob_applications?currentSchema=application
+      SPRING_DATASOURCE_USERNAME: svc_application
+      SPRING_FLYWAY_USER: svc_application
+      APP_DB_USER: svc_application
+  debezium:
+    environment:
+      APP_CDC_DB_HOST: postgres
+      APP_CDC_DB_PORT: 5432
+      APP_CDC_DB_NAME: searchjob_applications
+      APP_CDC_DB_SSLMODE: disable
+  application-cdc-init:
+    environment:
+      APP_CDC_ADMIN_HOST: postgres
+      APP_CDC_ADMIN_PORT: 5432
+      APP_CDC_DB_NAME: searchjob_applications
+      PGSSLMODE: disable

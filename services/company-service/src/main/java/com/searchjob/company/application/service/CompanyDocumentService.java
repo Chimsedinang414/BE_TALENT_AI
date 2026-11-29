@@ -7,7 +7,7 @@ import com.searchjob.company.application.model.UploadFile;
 import com.searchjob.company.application.port.in.CompanyDocumentUseCase;
 import com.searchjob.company.application.port.out.AuditLogWriter;
 import com.searchjob.company.application.port.out.CompanyDocumentRepository;
-import com.searchjob.company.application.port.out.CompanyRepository;
+import com.searchjob.company.application.port.out.CompanyCommandStore;
 import com.searchjob.company.application.port.out.DocumentStorage;
 import com.searchjob.company.domain.exception.CompanyException;
 import com.searchjob.company.domain.exception.FailureType;
@@ -30,13 +30,13 @@ public class CompanyDocumentService implements CompanyDocumentUseCase {
             "image/webp"
     );
 
-    private final CompanyRepository companyRepository;
+    private final CompanyCommandStore companyRepository;
     private final CompanyDocumentRepository documentRepository;
     private final AuditLogWriter auditLogService;
     private final DocumentStorage storage;
 
     public CompanyDocumentService(
-            CompanyRepository companyRepository,
+            CompanyCommandStore companyRepository,
             CompanyDocumentRepository documentRepository,
             AuditLogWriter auditLogService,
             DocumentStorage storage) {

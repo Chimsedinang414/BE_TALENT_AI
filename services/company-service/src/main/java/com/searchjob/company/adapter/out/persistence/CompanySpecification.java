@@ -44,6 +44,9 @@ public class CompanySpecification {
             }
 
             // loc  theo so luong nhan su
+            if (request.getMinSize() != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("companySize"), request.getMinSize()));
+            }
             if (request.getMaxSize() != null) {
                 predicates.add(
                         cb.lessThanOrEqualTo(

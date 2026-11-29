@@ -273,8 +273,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.detect-changes.outputs.java_matrix) }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
+
+      - name: Prepare QA databases for integration tests
+        if: matrix.name == 'job-posting-service' || matrix.name == 'application-service'
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE jobs_qa;" || true
+          psql -h 127.0.0.1 -U postgres -d jobs_qa -c "CREATE SCHEMA IF NOT EXISTS jobs;"
+          psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE application_qa;" || true
+          psql -h 127.0.0.1 -U postgres -d application_qa -c "CREATE SCHEMA IF NOT EXISTS application;"
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -285,6 +309,13 @@ jobs:
           cache-dependency-path: ${{ matrix.dir }}/pom.xml
 
       - name: Build and test
+        env:
+          DB_URL: jdbc:postgresql://127.0.0.1:5432/jobs_qa?currentSchema=jobs&sslmode=disable
+          DB_USERNAME: postgres
+          DB_PASSWORD: postgres
+          APP_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/application_qa?currentSchema=application&sslmode=disable
+          APP_TEST_DB_USER: postgres
+          APP_TEST_DB_PASSWORD: postgres
         run: mvn -B verify
         working-directory: ${{ matrix.dir }}
 

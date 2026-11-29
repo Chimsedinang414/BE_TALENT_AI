@@ -99,7 +99,7 @@ class CompanyImageApiTests {
         when(uploads.upload(any(), eq(companyId), eq("logo")))
                 .thenReturn(new ImageUploadResult("new-logo", "https://example.com/new.png"));
         doThrow(new IllegalStateException("Simulated failure after flush"))
-                .when(companyService).getOwn(owner);
+                .when(companyService).response(any());
         mvc.perform(multipart(OWN + "/logo").file(file()).header("Authorization", token(owner, "RECRUITER")))
                 .andExpect(status().isInternalServerError());
         assertEquals("old-logo", companies.findById(companyId).orElseThrow().getLogoPublicId());

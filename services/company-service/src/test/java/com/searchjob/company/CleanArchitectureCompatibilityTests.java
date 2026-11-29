@@ -3,7 +3,7 @@ package com.searchjob.company;
 import com.searchjob.company.adapter.out.persistence.entity.Company;
 import com.searchjob.company.adapter.out.persistence.repository.CompanyRepository;
 import com.searchjob.company.application.port.out.CompanyEvents;
-import com.searchjob.company.application.port.in.CompanyUseCase;
+import com.searchjob.company.application.port.in.CompanyCommandUseCase;
 import com.searchjob.company.application.dto.request.CompanyUpsertRequest;
 import com.searchjob.company.domain.model.VerificationStatus;
 import io.jsonwebtoken.Jwts;
@@ -38,8 +38,8 @@ class CleanArchitectureCompatibilityTests {
     private static final String SECRET = "dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==";
     @Autowired MockMvc mvc;
     @Autowired CompanyRepository entities;
-    @Autowired com.searchjob.company.application.port.out.CompanyRepository companies;
-    @Autowired CompanyUseCase companyUseCase;
+    @Autowired com.searchjob.company.application.port.out.CompanyCommandStore companies;
+    @Autowired CompanyCommandUseCase companyUseCase;
     @MockitoBean CompanyEvents events;
     private UUID companyId;
     private String name;
@@ -109,7 +109,7 @@ class CleanArchitectureCompatibilityTests {
     }
 
     @Test
-    void evictsSearchCacheWhenCompanyDetailsChange() throws Exception {
+    void sqlReadAdapterReflectsCommittedCompanyDetails() throws Exception {
         mvc.perform(get("/api/v1/companies").param("name", name))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].description").value("Architecture compatibility"));

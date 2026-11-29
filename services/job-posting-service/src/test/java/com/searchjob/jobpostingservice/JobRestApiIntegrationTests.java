@@ -1,8 +1,8 @@
 package com.searchjob.jobpostingservice;
 
-import com.searchjob.jobpostingservice.client.CompanyClient;
-import com.searchjob.jobpostingservice.scheduler.JobMaintenance;
-import com.searchjob.jobpostingservice.service.CompanyVisibilityService;
+import com.searchjob.jobpostingservice.infrastructure.client.CompanyClient;
+import com.searchjob.jobpostingservice.infrastructure.scheduler.JobMaintenance;
+import com.searchjob.jobpostingservice.infrastructure.persistence.CompanyVisibilityService;
 import com.sun.net.httpserver.HttpServer;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -24,6 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 // Exercise REST binding and database filters independently of the deferred search-cache changes.
+@org.springframework.test.context.TestPropertySource(properties = {"jobs.cqrs.read-store=postgres", "jobs.cqrs.consumer-enabled=false"})
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"jobs.grpc.enabled=false", "spring.cache.type=none"})
 class JobRestApiIntegrationTests {
@@ -105,7 +106,7 @@ class JobRestApiIntegrationTests {
     @Autowired ObjectMapper mapper;
     @Autowired CompanyClient companyClient;
     @Autowired CompanyVisibilityService visibility;
-    @Autowired com.searchjob.jobpostingservice.service.IndustryEventConsumer industryEvents;
+    @Autowired com.searchjob.jobpostingservice.infrastructure.messaging.IndustryEventConsumer industryEvents;
     Long category;
     List<Long> skillIds;
     String recruiterA, recruiterB, candidateA, candidateB;
@@ -154,7 +155,8 @@ class JobRestApiIntegrationTests {
     JsonNode published(String title, boolean negotiable) throws Exception { return command(create(fullBody(title, negotiable)), "publish"); }
     String jobPath(JsonNode job) { return "/api/v1/recruiter/jobs/" + job.path("jobPostId").asText(); }
     String publicPath(JsonNode job) { return "/api/v1/jobs/" + job.path("jobPostId").asText(); }
-    JobMaintenance maintenance() { return new JobMaintenance(jdbc, companyClient, visibility, TEST_CLOCK); }
+    JobMaintenance maintenance() { return new JobMaintenance(new com.searchjob.jobpostingservice.application.service.JobMaintenanceService(
+            new com.searchjob.jobpostingservice.infrastructure.persistence.adapter.JobMaintenancePersistenceAdapter(jdbc), companyClient, visibility, TEST_CLOCK)); }
 
     String structuredBody(String title, String addresses) {
         return fullBody(title, false).replace("\"location\":\"Da Nang\"", "\"locations\":" + addresses);
@@ -515,7 +517,8 @@ class JobRestApiIntegrationTests {
         String id = job.path("jobPostId").asText();
         var detail = data(request("GET", publicPath(job), null, null), 200);
         assertEquals(2, detail.path("skills").size());
-        assertFalse(detail.has("version")); assertFalse(detail.has("createdBy"));
+        assertEquals(job.path("version").asLong(), detail.path("version").asLong());
+        assertFalse(detail.has("createdBy"));
         long beforeVersion = job.path("version").asLong();
         request("GET", publicPath(job), null, null);
         assertEquals(beforeVersion, jdbc.queryForObject("SELECT version FROM jobs.job_posts WHERE job_post_id=?", Long.class, UUID.fromString(id)));

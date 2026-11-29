@@ -5,13 +5,12 @@
 FROM maven:3.9-eclipse-temurin-21-alpine AS builder
 WORKDIR /app
 
-# Cache dependency layer
+# Keep dependency downloads in the shared BuildKit cache during packaging.
 COPY pom.xml ./
-RUN mvn dependency:go-offline -B
 
 # Copy source and package jar
 COPY src/ src/
-RUN mvn clean package -DskipTests -B
+RUN --mount=type=cache,id=talentai-maven-m2,target=/root/.m2,sharing=locked mvn clean package -DskipTests -B -ntp
 
 # Stage 2: Production Runtime
 FROM eclipse-temurin:21-jre-alpine AS production
