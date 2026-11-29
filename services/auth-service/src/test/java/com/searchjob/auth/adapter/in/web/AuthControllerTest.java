@@ -1,9 +1,15 @@
 package com.searchjob.auth.adapter.in.web;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.auth.adapter.in.web.dto.request.CheckPermissionRequest;
 import com.searchjob.auth.adapter.in.web.dto.request.LoginRequest;
 import com.searchjob.auth.adapter.in.web.dto.request.RefreshTokenRequest;
 import com.searchjob.auth.adapter.in.web.dto.request.RegisterRequest;
+import com.searchjob.auth.security.userdetails.CustomUserDetails;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.searchjob.auth.adapter.in.web.exception.GlobalExceptionHandler;
 import com.searchjob.auth.application.port.in.AuthUseCases;
 import com.searchjob.auth.application.port.in.ChangePasswordCommand;
@@ -41,13 +47,14 @@ class AuthControllerTest {
     private MockMvc mockMvc;
     private ObjectMapper objectMapper;
     private StubAuthUseCases authUseCases;
+    private AuthController controller;
 
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper().findAndRegisterModules();
         authUseCases = new StubAuthUseCases();
 
-        AuthController controller = new AuthController(
+        controller = new AuthController(
                 authUseCases,
                 (userId, resource, action) -> true,
                 new NoOpPasswordUseCases(),
@@ -110,6 +117,29 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.tokens.refreshToken").value("ref-123"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/auth/check-permission allows self and ADMIN, rejects non-admin checking another user")
+    void checkPermissionEnforcesOwnershipOrAdmin() {
+        UUID selfId = UUID.randomUUID();
+        UUID otherId = UUID.randomUUID();
+
+        CustomUserDetails candidate = new CustomUserDetails(
+                selfId, "cand@example.com", "hash", "Candidate", true,
+                Set.of(new SimpleGrantedAuthority("ROLE_CANDIDATE")));
+        CustomUserDetails admin = new CustomUserDetails(
+                UUID.randomUUID(), "admin@example.com", "hash", "Admin", true,
+                Set.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+
+        var selfRes = controller.checkPermission(candidate, new CheckPermissionRequest(selfId, "job", "read"));
+        assertEquals(200, selfRes.getStatusCode().value());
+
+        var adminRes = controller.checkPermission(admin, new CheckPermissionRequest(otherId, "job", "read"));
+        assertEquals(200, adminRes.getStatusCode().value());
+
+        assertThrows(AccessDeniedException.class, () ->
+                controller.checkPermission(candidate, new CheckPermissionRequest(otherId, "job", "read")));
     }
 
     private static class StubAuthUseCases implements AuthUseCases {

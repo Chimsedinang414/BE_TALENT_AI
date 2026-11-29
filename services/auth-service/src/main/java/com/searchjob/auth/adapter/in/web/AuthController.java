@@ -30,7 +30,7 @@ import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -311,16 +311,29 @@ public class AuthController {
     @Operation(
         summary = "Kiểm tra quyền của user",
         description = "Kiểm tra xem user có permission cụ thể hay không. "
-            + "API hiện yêu cầu đăng nhập; chưa giới hạn riêng tài khoản service. "
-            + "Khi thiếu quyền vẫn trả HTTP 200 với allowed=false, không phải HTTP 403."
+            + "Chỉ cho phép user tự kiểm tra quyền của chính mình hoặc tài khoản có role ADMIN."
     )
     @SecurityRequirement(name = "Bearer Authentication")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Kết quả kiểm tra quyền"),
-        @ApiResponse(responseCode = "401", description = "Chưa đăng nhập")
+        @ApiResponse(responseCode = "401", description = "Chưa đăng nhập"),
+        @ApiResponse(responseCode = "403", description = "Không có quyền kiểm tra user khác")
     })
     @PostMapping("/check-permission")
-    public ResponseEntity<Map<String, Object>> checkPermission(@Valid @RequestBody CheckPermissionRequest request) {
+    public ResponseEntity<Map<String, Object>> checkPermission(
+        @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails userDetails,
+        @Valid @RequestBody CheckPermissionRequest request
+    ) {
+        if (userDetails == null) {
+            throw new AccessDeniedException("Authentication required");
+        }
+        boolean isSelf = request.getUserId().equals(userDetails.getId());
+        boolean isAdmin = userDetails.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isSelf && !isAdmin) {
+            throw new AccessDeniedException("Cannot check permissions for another user");
+        }
+
         boolean allowed = rbacUseCases.checkPermission(
                 request.getUserId(), request.getResource(), request.getAction());
         CheckPermissionResponse response = new CheckPermissionResponse(
@@ -331,100 +344,6 @@ public class AuthController {
         return ResponseEntity.ok(Map.of(
             "success", true,
             "data", response
-        ));
-    }
-
-    @Tag(name = "RBAC")
-    @Operation(
-        summary = "Candidate Dashboard (test phân quyền)",
-        description = "Endpoint test: chỉ user có role CANDIDATE hoặc ADMIN mới truy cập được."
-    )
-    @SecurityRequirement(name = "Bearer Authentication")
-    @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Có quyền truy cập"),
-        @ApiResponse(responseCode = "401", description = "Chưa đăng nhập"),
-        @ApiResponse(responseCode = "403", description = "Không có quyền (role không phù hợp)")
-    })
-    @GetMapping("/candidate-dashboard")
-    @PreAuthorize("hasAnyRole('CANDIDATE', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getCandidateDashboard(
-        @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails user
-    ) {
-        return ResponseEntity.ok(Map.of(
-            "success", true,
-            "message", "Welcome to the Candidate Dashboard",
-            "userId", user.getId(),
-            "roles", user.getAuthorities()
-        ));
-    }
-
-    @Tag(name = "RBAC")
-    @Operation(
-        summary = "Recruiter Dashboard (test phân quyền)",
-        description = "Endpoint test: chỉ user có role RECRUITER hoặc ADMIN mới truy cập được."
-    )
-    @SecurityRequirement(name = "Bearer Authentication")
-    @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Có quyền truy cập"),
-        @ApiResponse(responseCode = "401", description = "Chưa đăng nhập"),
-        @ApiResponse(responseCode = "403", description = "Không có quyền (role không phù hợp)")
-    })
-    @GetMapping("/recruiter-dashboard")
-    @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getRecruiterDashboard(
-        @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails user
-    ) {
-        return ResponseEntity.ok(Map.of(
-            "success", true,
-            "message", "Welcome to the Recruiter Dashboard",
-            "userId", user.getId(),
-            "roles", user.getAuthorities()
-        ));
-    }
-
-    @Tag(name = "RBAC")
-    @Operation(
-        summary = "Admin Dashboard (test phân quyền)",
-        description = "Endpoint test: chỉ user có role ADMIN mới truy cập được."
-    )
-    @SecurityRequirement(name = "Bearer Authentication")
-    @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Có quyền truy cập"),
-        @ApiResponse(responseCode = "401", description = "Chưa đăng nhập"),
-        @ApiResponse(responseCode = "403", description = "Không có quyền (role không phù hợp)")
-    })
-    @GetMapping("/admin-dashboard")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> getAdminDashboard(
-        @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails user
-    ) {
-        return ResponseEntity.ok(Map.of(
-            "success", true,
-            "message", "Welcome to the Admin Dashboard",
-            "userId", user.getId()
-        ));
-    }
-
-    @Tag(name = "RBAC")
-    @Operation(
-        summary = "Create Job Test (test permission-based access)",
-        description = "Endpoint test: cần permission 'job_post:create' hoặc role ADMIN."
-    )
-    @SecurityRequirement(name = "Bearer Authentication")
-    @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Có quyền tạo job posting"),
-        @ApiResponse(responseCode = "401", description = "Chưa đăng nhập"),
-        @ApiResponse(responseCode = "403", description = "Không có quyền job_post:create")
-    })
-    @PostMapping("/create-job-test")
-    @PreAuthorize("hasAuthority('job_post:create') or hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> createJobTest(
-        @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails user
-    ) {
-        return ResponseEntity.ok(Map.of(
-            "success", true,
-            "message", "Authorized: You have permission to create a job posting!",
-            "userId", user.getId()
         ));
     }
 }
