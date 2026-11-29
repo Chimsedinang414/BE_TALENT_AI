@@ -4,6 +4,7 @@ import com.searchjob.subscription.application.port.in.SubscriptionUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Inbound scheduler adapter: periodically expires overdue subscriptions.
@@ -18,8 +19,9 @@ public class SubscriptionExpirationScheduler {
         this.subscriptionUseCase = subscriptionUseCase;
     }
 
-    /** Runs every hour. Marks expired subscriptions as EXPIRED in bulk. */
+    /** Runs every hour, marking overdue subscriptions as EXPIRED and enqueueing lifecycle events. */
     @Scheduled(cron = "${subscription.expiration.cron:0 0 * * * *}")
+    @Transactional
     public void expireOverdueSubscriptions() {
         log.info("Running subscription expiration job...");
         int count = subscriptionUseCase.expireOverdueSubscriptions();

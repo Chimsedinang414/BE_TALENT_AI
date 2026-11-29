@@ -13,6 +13,7 @@ import com.searchjob.subscription.domain.model.SubscriptionStatus;
 import com.searchjob.subscription.domain.model.SubscriptionView;
 import com.searchjob.subscription.domain.model.UsageCounter;
 import com.searchjob.subscription.domain.model.SubscriptionActivated;
+import com.searchjob.subscription.domain.model.SubscriptionExpired;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -109,6 +110,10 @@ class SubscriptionApplicationServiceTest {
 
         assertThat(count).isEqualTo(1);
         assertThat(subscriptionRepo.lastBulkUpdatedIds).contains(s1.getId());
+        assertThat(lifecycleOutbox.expiredEvents).hasSize(1);
+        assertThat(lifecycleOutbox.expiredEvents.get(0).subscriptionId()).isEqualTo(s1.getId());
+        assertThat(lifecycleOutbox.expiredEvents.get(0).userId()).isEqualTo(s1.getUserId());
+        assertThat(lifecycleOutbox.expiredEvents.get(0).planName()).isEqualTo(freePlan.name());
     }
 
     // --- Fakes ---
@@ -169,10 +174,16 @@ class SubscriptionApplicationServiceTest {
 
     static class FakeLifecycleOutboxPort implements SubscriptionLifecycleOutboxPort {
         final List<SubscriptionActivated> events = new ArrayList<>();
+        final List<SubscriptionExpired> expiredEvents = new ArrayList<>();
 
         @Override
         public void enqueueActivated(SubscriptionActivated event) {
             events.add(event);
+        }
+
+        @Override
+        public void enqueueExpired(SubscriptionExpired event) {
+            expiredEvents.add(event);
         }
     }
 }

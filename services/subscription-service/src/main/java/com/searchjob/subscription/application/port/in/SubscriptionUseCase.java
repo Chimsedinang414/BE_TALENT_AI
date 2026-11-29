@@ -29,7 +29,7 @@ public interface SubscriptionUseCase {
                               UUID orderId, Instant paymentTime);
 
     /**
-     * Marks all expired subscriptions as EXPIRED in a batch job.
+     * Marks overdue subscriptions as EXPIRED and enqueues lifecycle events for those updated.
      * Returns how many subscriptions were updated.
      */
     int expireOverdueSubscriptions();

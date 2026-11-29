@@ -14,6 +14,7 @@ services:
   # API Gateway (Node.js / Express)
   # ============================================================
   api-gateway:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-api-gateway:${IMAGE_TAG:-latest}
     build:
       context: ./gateway
       dockerfile: Dockerfile
@@ -70,6 +71,7 @@ services:
   # Auth Service (Spring Boot / Java 21)
   # ============================================================
   auth-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-auth-service:${IMAGE_TAG:-latest}
     build:
       context: ./services/auth-service
       dockerfile: Dockerfile
@@ -128,6 +130,7 @@ services:
   # Profile Service (Spring Boot / Java 21)
   # ============================================================
   profile-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-profile-service:${IMAGE_TAG:-latest}
     build:
       context: ./services/profile-service
       dockerfile: Dockerfile
@@ -173,6 +176,7 @@ services:
   # Company Service (Spring Boot / Java 21)
   # ============================================================
   company-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-company-service:${IMAGE_TAG:-latest}
     build:
       context: ./services/company-service
       dockerfile: Dockerfile
@@ -220,6 +224,7 @@ services:
   # Job Posting Service (Spring Boot / Java 21)
   # ============================================================
   job-posting-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-job-posting-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: ./services/job-posting-service/Dockerfile
@@ -279,6 +284,7 @@ services:
   # Application Service (Spring Boot / Java 21)
   # ============================================================
   application-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-application-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: ./services/application-service/Dockerfile
@@ -342,6 +348,7 @@ services:
   # AI Matching Service (NestJS)
   # ============================================================
   ai-matching-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-ai-matching-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: ./services/ai-matching-service/Dockerfile
@@ -400,6 +407,7 @@ services:
   # Notification Service (Spring Boot / Java 21)
   # ============================================================
   notification-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-notification-service:${IMAGE_TAG:-latest}
     build:
       context: ./services/notification-service
       dockerfile: Dockerfile
@@ -444,6 +452,7 @@ services:
   # Payment Service (Spring Boot / Java 21)
   # ============================================================
   payment-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-payment-service:${IMAGE_TAG:-latest}
     build:
       context: ./services/payment-service
       dockerfile: Dockerfile
@@ -504,6 +513,7 @@ services:
   # Subscription Service (Spring Boot / Java 21)
   # ============================================================
   subscription-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-subscription-service:${IMAGE_TAG:-latest}
     build:
       context: ./services/subscription-service
       dockerfile: Dockerfile

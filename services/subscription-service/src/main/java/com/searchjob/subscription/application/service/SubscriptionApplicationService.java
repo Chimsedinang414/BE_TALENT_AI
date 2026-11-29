@@ -15,6 +15,7 @@ import com.searchjob.subscription.domain.model.Subscription;
 import com.searchjob.subscription.domain.model.SubscriptionStatus;
 import com.searchjob.subscription.domain.model.UsageCounter;
 import com.searchjob.subscription.domain.model.SubscriptionActivated;
+import com.searchjob.subscription.domain.model.SubscriptionExpired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -122,10 +123,31 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
         if (expired.isEmpty()) {
             return 0;
         }
-        List<UUID> ids = expired.stream().map(Subscription::getId).toList();
-        int count = subscriptionRepository.bulkUpdateStatus(ids, SubscriptionStatus.EXPIRED);
+        int count = 0;
+        for (Subscription subscription : expired) {
+            int updated = subscriptionRepository.bulkUpdateStatus(
+                    List.of(subscription.getId()), SubscriptionStatus.EXPIRED);
+            if (updated == 0) {
+                continue;
+            }
+            count += updated;
+            enqueueExpiredEvent(subscription, now);
+        }
         log.info("Expired {} overdue subscriptions.", count);
         return count;
+    }
+
+    private void enqueueExpiredEvent(Subscription subscription, Instant timestamp) {
+        if (lifecycleOutbox == null) {
+            return;
+        }
+        lifecycleOutbox.enqueueExpired(new SubscriptionExpired(
+                UUID.randomUUID(),
+                timestamp,
+                subscription.getId(),
+                subscription.getUserId(),
+                subscription.getPlan().name(),
+                subscription.getExpiresAt()));
     }
 
     // ── Internal helpers ─────────────────────────────────────────────────────

@@ -3,6 +3,7 @@ package com.searchjob.subscription.adapter.out.messaging;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.subscription.application.port.out.SubscriptionLifecycleOutboxPort;
 import com.searchjob.subscription.domain.model.SubscriptionActivated;
+import com.searchjob.subscription.domain.model.SubscriptionExpired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.LinkedHashMap;
@@ -47,6 +48,31 @@ public class SubscriptionLifecycleOutboxAdapter implements SubscriptionLifecycle
                     event.subscriptionId().toString(), "subscription.activated", json);
         } catch (Exception e) {
             throw new IllegalStateException("Could not save subscription.activated event to outbox", e);
+        }
+    }
+
+    @Override
+    public void enqueueExpired(SubscriptionExpired event) {
+        try {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("event_id", event.eventId());
+            payload.put("event_type", "subscription.expired");
+            payload.put("event_version", "1.0");
+            payload.put("timestamp", event.timestamp());
+            payload.put("source_service", "subscription-service");
+            payload.put("correlation_id", event.eventId());
+            Map<String, Object> eventPayload = new HashMap<>();
+            eventPayload.put("subscription_id", event.subscriptionId());
+            eventPayload.put("user_id", event.userId());
+            eventPayload.put("plan_name", event.planName());
+            eventPayload.put("expires_at", event.expiresAt());
+            payload.put("payload", eventPayload);
+            String json = objectMapper.writeValueAsString(payload);
+            jdbcTemplate.update(
+                    "INSERT INTO subscription.outbox(aggregate_id, event_type, payload) VALUES (?, ?, CAST(? AS jsonb))",
+                    event.subscriptionId().toString(), "subscription.expired", json);
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not save subscription.expired event to outbox", e);
         }
     }
 }

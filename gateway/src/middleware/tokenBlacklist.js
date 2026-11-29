@@ -16,6 +16,8 @@ const { createClient } = require('redis');
 
 let redisClient = null;
 let redisReady = false;
+let lastConnectFailedAt = 0;
+const CONNECT_RETRY_COOLDOWN_MS = 10000;
 
 /**
  * Initialize Redis connection lazily on first request.
@@ -28,6 +30,14 @@ async function getRedisClient() {
 
   if (redisClient) {
     // Connection in progress or reconnecting — wait a bit
+    return null;
+  }
+
+  if (process.env.NODE_ENV === 'test' && !process.env.REDIS_HOST) {
+    return null;
+  }
+
+  if (lastConnectFailedAt && Date.now() - lastConnectFailedAt < CONNECT_RETRY_COOLDOWN_MS) {
     return null;
   }
 
@@ -82,7 +92,9 @@ async function getRedisClient() {
 
   try {
     await client.connect();
+    lastConnectFailedAt = 0;
   } catch (err) {
+    lastConnectFailedAt = Date.now();
     console.error(JSON.stringify({
       level: 'error',
       message: `Failed to connect to Redis for blacklist: ${err.message}`,
@@ -230,8 +242,10 @@ async function closeRedisConnection() {
 function setRedisClient(client) {
   redisClient = client;
   redisReady = client !== null;
+  lastConnectFailedAt = 0;
 }
 
 module.exports = tokenBlacklist;
 module.exports.closeRedisConnection = closeRedisConnection;
 module.exports.setRedisClient = setRedisClient;
+module.exports.getRedisClient = getRedisClient;
