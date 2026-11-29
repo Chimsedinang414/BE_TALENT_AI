@@ -35,6 +35,9 @@ jobs:
   detect-changes:
     name: Detect Changed Services
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       gateway: ${{ steps.set-matrix.outputs.gateway }}
       ai_matching: ${{ steps.set-matrix.outputs.ai_matching }}
