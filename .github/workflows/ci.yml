@@ -310,6 +310,8 @@ jobs:
 
       - name: Build and test
         env:
+          JWT_SECRET: ci-test-jwt-secret-key-at-least-32-characters-long
+          JOBS_GRPC_SERVICE_TOKEN: ci-test-grpc-service-token
           DB_URL: jdbc:postgresql://127.0.0.1:5432/jobs_qa?currentSchema=jobs&sslmode=disable
           DB_USERNAME: postgres
           DB_PASSWORD: postgres
