@@ -31,7 +31,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             bytes = Decoders.BASE64.decode(secret);
             if (bytes.length < 32) bytes = secret.getBytes(StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | io.jsonwebtoken.io.DecodingException ex) {
             bytes = secret.getBytes(StandardCharsets.UTF_8);
         }
         if (bytes.length < 32) {

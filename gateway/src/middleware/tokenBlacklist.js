@@ -16,6 +16,8 @@ const { createClient } = require('redis');
 
 let redisClient = null;
 let redisReady = false;
+let lastConnectFailedAt = 0;
+const CONNECT_RETRY_COOLDOWN_MS = 10000;
 
 /**
  * Initialize Redis connection lazily on first request.
@@ -31,6 +33,14 @@ async function getRedisClient() {
     return null;
   }
 
+  if (process.env.NODE_ENV === 'test' && !process.env.REDIS_HOST) {
+    return null;
+  }
+
+  if (lastConnectFailedAt && Date.now() - lastConnectFailedAt < CONNECT_RETRY_COOLDOWN_MS) {
+    return null;
+  }
+
   const host = process.env.REDIS_HOST || 'localhost';
   const port = parseInt(process.env.REDIS_PORT || '6379', 10);
   const password = process.env.REDIS_PASSWORD || undefined;
@@ -39,51 +49,61 @@ async function getRedisClient() {
     ? `redis://:${encodeURIComponent(password)}@${host}:${port}`
     : `redis://${host}:${port}`;
 
-  redisClient = createClient({
+  const client = createClient({
     url,
     socket: {
       connectTimeout: 2000,
       reconnectStrategy: (retries) => {
-        if (retries > 3) {
-          return false; // Stop reconnecting after 3 attempts
-        }
-        return Math.min(retries * 200, 1000);
+        // [Fix H-04] Never stop reconnecting permanently; cap backoff at 5s so Redis recovers after restart
+        return Math.min(200 * Math.pow(2, Math.min(retries, 5)), 5000);
       },
     },
   });
+  redisClient = client;
 
-  redisClient.on('error', (err) => {
+  client.on('error', (err) => {
     console.error(JSON.stringify({
       level: 'error',
       message: `Redis blacklist client error: ${err.message}`,
       timestamp: new Date().toISOString(),
     }));
-    redisReady = false;
+    if (redisClient === client) {
+      redisReady = false;
+    }
   });
 
-  redisClient.on('ready', () => {
+  client.on('ready', () => {
     console.log(JSON.stringify({
       level: 'info',
       message: 'Redis blacklist client connected',
       timestamp: new Date().toISOString(),
     }));
-    redisReady = true;
+    if (redisClient === client) {
+      redisReady = true;
+    }
   });
 
-  redisClient.on('end', () => {
-    redisReady = false;
+  client.on('end', () => {
+    if (redisClient === client) {
+      redisReady = false;
+      redisClient = null;
+    }
   });
 
   try {
-    await redisClient.connect();
+    await client.connect();
+    lastConnectFailedAt = 0;
   } catch (err) {
+    lastConnectFailedAt = Date.now();
     console.error(JSON.stringify({
       level: 'error',
       message: `Failed to connect to Redis for blacklist: ${err.message}`,
       timestamp: new Date().toISOString(),
     }));
-    redisClient = null;
-    redisReady = false;
+    if (redisClient === client) {
+      redisClient = null;
+      redisReady = false;
+    }
   }
 
   return redisReady ? redisClient : null;
@@ -113,12 +133,18 @@ function decodeJwtPayload(token) {
  * Express middleware: check if the bearer token is blacklisted.
  *
  * Design decisions:
- * - If Redis is unavailable, we ALLOW the request (fail-open) to avoid
- *   total service outage. Downstream services still verify JWT signatures.
+ * - If Redis is unavailable, reject authenticated requests rather than
+ *   bypassing token revocation and account-lock checks.
  * - Only requests with an Authorization header are checked.
  * - Public endpoints (no Authorization header) pass through untouched.
  */
 async function tokenBlacklist(req, res, next) {
+  // Payment provider webhooks are public endpoints authenticated via HMAC signature, not user JWT
+  const url = req.originalUrl || req.path || '';
+  if (url === '/api/v1/webhooks' || url.startsWith('/api/v1/webhooks/')) {
+    return next();
+  }
+
   const authorization = req.headers.authorization;
   if (!authorization || !authorization.startsWith('Bearer ')) {
     return next();
@@ -138,8 +164,13 @@ async function tokenBlacklist(req, res, next) {
   try {
     const client = await getRedisClient();
     if (!client) {
-      // Redis unavailable — fail-open to avoid total outage
-      return next();
+      return res.status(503).json({
+        error: {
+          code: 'TOKEN_STATUS_UNAVAILABLE',
+          message: 'Không thể xác thực trạng thái phiên đăng nhập lúc này',
+          timestamp: new Date().toISOString(),
+        },
+      });
     }
 
     // Check token-level blacklist (logout)
@@ -178,8 +209,13 @@ async function tokenBlacklist(req, res, next) {
       message: `Token blacklist check failed: ${err.message}`,
       timestamp: new Date().toISOString(),
     }));
-    // Fail-open: Redis error should not block legitimate requests
-    next();
+    return res.status(503).json({
+      error: {
+        code: 'TOKEN_STATUS_UNAVAILABLE',
+        message: 'Không thể xác thực trạng thái phiên đăng nhập lúc này',
+        timestamp: new Date().toISOString(),
+      },
+    });
   }
 }
 
@@ -206,8 +242,10 @@ async function closeRedisConnection() {
 function setRedisClient(client) {
   redisClient = client;
   redisReady = client !== null;
+  lastConnectFailedAt = 0;
 }
 
 module.exports = tokenBlacklist;
 module.exports.closeRedisConnection = closeRedisConnection;
 module.exports.setRedisClient = setRedisClient;
+module.exports.getRedisClient = getRedisClient;

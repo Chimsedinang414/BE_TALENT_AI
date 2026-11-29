@@ -1,6 +1,5 @@
 package com.searchjob.subscription.dto.response;
 
-import com.searchjob.subscription.entity.Plan;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -34,32 +33,27 @@ public record PlanResponse(
         @Schema(description = "Danh sách quyền lợi và hạn mức cấu hình")
         Map<String, Object> features
 ) {
-    public static PlanResponse from(Plan plan) {
+    /** Factory from domain model (Clean Architecture path). */
+    public static PlanResponse from(com.searchjob.subscription.domain.model.PlanSummary summary) {
         Map<String, Object> featuresMap = new LinkedHashMap<>();
-        if (plan.getFeatures() != null) {
-            for (var feature : plan.getFeatures()) {
-                String val = feature.getLimitValue();
+        if (summary.features() != null) {
+            for (var f : summary.features()) {
+                String val = f.limitValue();
                 if ("true".equalsIgnoreCase(val) || "false".equalsIgnoreCase(val)) {
-                    featuresMap.put(feature.getFeatureKey(), Boolean.parseBoolean(val));
+                    featuresMap.put(f.featureKey(), Boolean.parseBoolean(val));
                 } else {
                     try {
-                        featuresMap.put(feature.getFeatureKey(), Integer.parseInt(val));
+                        featuresMap.put(f.featureKey(), Integer.parseInt(val));
                     } catch (NumberFormatException e) {
-                        featuresMap.put(feature.getFeatureKey(), val);
+                        featuresMap.put(f.featureKey(), val);
                     }
                 }
             }
         }
         return new PlanResponse(
-                plan.getId(),
-                plan.getCode(),
-                plan.getName(),
-                plan.getDescription(),
-                plan.getPrice(),
-                plan.getCurrency(),
-                plan.getDurationDays(),
-                featuresMap
-        );
+                summary.id(), summary.code(), summary.name(), summary.description(),
+                summary.price(), summary.currency(), summary.durationDays(), featuresMap);
     }
+
 }
 

@@ -1,7 +1,7 @@
 package com.searchjob.company;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.searchjob.company.service.CompanyEventOutbox;
+import com.searchjob.company.adapter.out.messaging.CompanyEventOutbox;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;

@@ -1,11 +1,11 @@
 package com.searchjob.company;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.searchjob.company.dto.request.CreateReportRequest;
-import com.searchjob.company.dto.request.IndustryUpsertRequest;
-import com.searchjob.company.dto.request.ReportResolutionRequest;
-import com.searchjob.company.entity.ReportReason;
-import com.searchjob.company.entity.ReportStatus;
+import com.searchjob.company.adapter.in.web.dto.request.CreateReportRequest;
+import com.searchjob.company.adapter.in.web.dto.request.IndustryUpsertRequest;
+import com.searchjob.company.adapter.in.web.dto.request.ReportResolutionRequest;
+import com.searchjob.company.domain.model.ReportReason;
+import com.searchjob.company.domain.model.ReportStatus;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -62,13 +62,13 @@ class CompanyFeaturesTests {
                 .andExpect(jsonPath("$.data.address").isNotEmpty())
                 .andExpect(jsonPath("$.data.taxDepartment").isNotEmpty())
                 .andExpect(jsonPath("$.data.status").isNotEmpty())
-                .andExpect(jsonPath("$.data.active").value(true));
+                .andExpect(jsonPath("$.data.isActive").value(true));
 
         // Valid 13-digit branch tax code
         mvc.perform(get("/api/v1/tax-lookup/0101234567-001"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.taxCode").value("0101234567-001"))
-                .andExpect(jsonPath("$.data.branch").value(true));
+                .andExpect(jsonPath("$.data.isBranch").value(true));
 
         // Tax industries endpoint
         mvc.perform(get("/api/v1/tax-lookup/0101234567/industries"))

@@ -1,10 +1,8 @@
 package com.searchjob.subscription.dto.response;
 
-import com.searchjob.subscription.entity.Subscription;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 
@@ -39,21 +37,5 @@ public record SubscriptionResponse(
             String name
     ) {}
 
-    public static SubscriptionResponse of(Subscription subscription, Map<String, QuotaInfo> quotas) {
-        long days = 0;
-        if (subscription.getExpiresAt() != null) {
-            long seconds = ChronoUnit.SECONDS.between(Instant.now(), subscription.getExpiresAt());
-            days = Math.max(0, seconds / 86400L);
-        }
-        return new SubscriptionResponse(
-                subscription.getId(),
-                new PlanSummary(subscription.getPlan().getCode(), subscription.getPlan().getName()),
-                subscription.getStatus().name(),
-                subscription.getStartedAt(),
-                subscription.getExpiresAt(),
-                days,
-                quotas
-        );
-    }
 }
 

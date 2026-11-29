@@ -3,11 +3,14 @@ package com.searchjob.notification.service;
 import com.searchjob.notification.dto.CreateNotificationRequest;
 import com.searchjob.notification.dto.NotificationListResponse;
 import com.searchjob.notification.dto.NotificationResponse;
+import com.searchjob.notification.entity.EmailDelivery;
 import com.searchjob.notification.entity.Notification;
+import com.searchjob.notification.repository.EmailDeliveryRepository;
 import com.searchjob.notification.repository.NotificationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -22,14 +25,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class NotificationServiceTest {
 
     private FakeNotificationRepository repository;
+    private FakeEmailDeliveryRepository emailDeliveryRepository;
     private FakeEmailService emailService;
+    private EmailDeliveryService emailDeliveryService;
     private NotificationService service;
 
     @BeforeEach
     void setUp() {
         repository = new FakeNotificationRepository();
+        emailDeliveryRepository = new FakeEmailDeliveryRepository();
         emailService = new FakeEmailService();
-        service = new NotificationService(repository, emailService);
+        emailDeliveryService = new EmailDeliveryService(emailDeliveryRepository, emailService);
+        service = new NotificationService(repository, emailService, null, emailDeliveryService);
     }
 
     @Test
@@ -138,6 +145,76 @@ class NotificationServiceTest {
         assertThat(service.getUnreadCount("user-1")).isEqualTo(0);
     }
 
+    @Test
+    @DisplayName("Should prevent duplicate in-app notification and duplicate email when same event is replayed")
+    void should_be_idempotent_for_in_app_and_email_when_same_event_replayed() {
+        CreateNotificationRequest request = new CreateNotificationRequest(
+                "user-1",
+                "candidate@talentai.vn",
+                "payment_success",
+                "in_app_and_email",
+                "Thanh toán thành công",
+                "Gói PRO đã được kích hoạt",
+                "/recruiter/subscription",
+                Map.of("eventId", "evt-pay-001", "orderId", "ord-001")
+        );
+
+        Notification first = service.create(request);
+        Notification second = service.create(request);
+
+        assertThat(second.id).isEqualTo(first.id);
+        assertThat(repository.count()).isEqualTo(1);
+        assertThat(emailDeliveryRepository.count()).isEqualTo(1);
+        assertThat(emailService.sentCount).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Should persist pending email retry without throwing on SMTP failure and send on subsequent retry")
+    void should_schedule_email_retry_when_smtp_fails_and_send_on_retry() {
+        emailService.shouldThrow = true;
+
+        CreateNotificationRequest request = new CreateNotificationRequest(
+                "user-2",
+                "recruiter@talentai.vn",
+                "payment_success",
+                "in_app_and_email",
+                "Kích hoạt gói PRO",
+                "Đơn hàng đã được thanh toán",
+                "/recruiter/subscription",
+                Map.of("orderId", "ord-retry-999")
+        );
+
+        // Step 1 succeeds and Step 2 records failure as PENDING without propagating exception to Kafka
+        Notification saved = service.create(request);
+        assertThat(saved.id).isNotNull();
+        assertThat(repository.count()).isEqualTo(1);
+        assertThat(emailDeliveryRepository.count()).isEqualTo(1);
+        assertThat(emailService.sentCount).isEqualTo(0);
+
+        EmailDelivery failedAttempt = emailDeliveryRepository.findAll().get(0);
+        assertThat(failedAttempt.status).isEqualTo(EmailDelivery.STATUS_PENDING);
+        assertThat(failedAttempt.retryCount).isEqualTo(1);
+        assertThat(failedAttempt.nextRetryAt).isAfter(Instant.now().minusSeconds(1));
+
+        // Replaying the Kafka event (e.g. crash before offset commit) must NOT create second email delivery
+        service.create(request);
+        assertThat(repository.count()).isEqualTo(1);
+        assertThat(emailDeliveryRepository.count()).isEqualTo(1);
+        assertThat(emailService.sentCount).isEqualTo(0);
+
+        // Restore SMTP and move retry window into the past
+        emailService.shouldThrow = false;
+        failedAttempt.nextRetryAt = Instant.now().minusSeconds(5);
+        emailDeliveryRepository.save(failedAttempt);
+
+        emailDeliveryService.retryPendingDeliveries();
+
+        EmailDelivery completed = emailDeliveryRepository.findById(failedAttempt.id).orElseThrow();
+        assertThat(completed.status).isEqualTo(EmailDelivery.STATUS_SENT);
+        assertThat(completed.sentAt).isNotNull();
+        assertThat(emailService.sentCount).isEqualTo(1);
+    }
+
     private Notification createNotification(String recipientId, String subject, boolean read) {
         Notification n = new Notification();
         n.id = UUID.randomUUID().toString();
@@ -161,6 +238,7 @@ class NotificationServiceTest {
         public int sentCount = 0;
         public String lastToEmail;
         public String lastSubject;
+        public boolean shouldThrow = false;
 
         public FakeEmailService() {
             super(null);
@@ -168,9 +246,23 @@ class NotificationServiceTest {
 
         @Override
         public void sendEmail(String toEmail, String subject, String bodyHtml) {
+            if (shouldThrow) {
+                throw new IllegalStateException("Simulated SMTP error");
+            }
             this.sentCount++;
             this.lastToEmail = toEmail;
             this.lastSubject = subject;
+        }
+
+        @Override
+        public boolean sendEmailSync(String toEmail, String subject, String bodyHtml) {
+            if (shouldThrow) {
+                throw new IllegalStateException("Simulated SMTP error");
+            }
+            this.sentCount++;
+            this.lastToEmail = toEmail;
+            this.lastSubject = subject;
+            return true;
         }
     }
 
@@ -250,7 +342,14 @@ class NotificationServiceTest {
         @Override public void deleteAll() { storage.clear(); }
         @Override public List<Notification> findAll(org.springframework.data.domain.Sort sort) { return List.of(); }
         @Override public Page<Notification> findAll(Pageable pageable) { return null; }
-        @Override public <S extends Notification> S insert(S entity) { return save(entity); }
+        @Override
+        @SuppressWarnings("unchecked")
+        public <S extends Notification> S insert(S entity) {
+            if (entity.id != null && storage.containsKey(entity.id)) {
+                throw new DuplicateKeyException("Duplicate notification key: " + entity.id);
+            }
+            return save(entity);
+        }
         @Override public <S extends Notification> List<S> insert(Iterable<S> entities) { return List.of(); }
         @Override public <S extends Notification> Optional<S> findOne(org.springframework.data.domain.Example<S> example) { return Optional.empty(); }
         @Override public <S extends Notification> List<S> findAll(org.springframework.data.domain.Example<S> example) { return List.of(); }
@@ -259,6 +358,62 @@ class NotificationServiceTest {
         @Override public <S extends Notification> long count(org.springframework.data.domain.Example<S> example) { return 0; }
         @Override public <S extends Notification> boolean exists(org.springframework.data.domain.Example<S> example) { return false; }
         @Override public <S extends Notification, R> R findBy(org.springframework.data.domain.Example<S> example, java.util.function.Function<org.springframework.data.repository.query.FluentQuery.FetchableFluentQuery<S>, R> queryFunction) { return null; }
+    }
+
+    private static class FakeEmailDeliveryRepository implements EmailDeliveryRepository {
+        private final Map<String, EmailDelivery> storage = new LinkedHashMap<>();
+
+        @Override
+        public List<EmailDelivery> findByStatusAndNextRetryAtLessThanEqualOrderByCreatedAtAsc(
+                String status, Instant now, Pageable pageable) {
+            return storage.values().stream()
+                    .filter(d -> status.equals(d.status) && d.nextRetryAt != null && !d.nextRetryAt.isAfter(now))
+                    .limit(pageable.getPageSize())
+                    .toList();
+        }
+
+        @Override
+        public <S extends EmailDelivery> S save(S entity) {
+            if (entity.id == null) {
+                entity.id = UUID.randomUUID().toString();
+            }
+            storage.put(entity.id, entity);
+            return entity;
+        }
+
+        @Override
+        public <S extends EmailDelivery> S insert(S entity) {
+            if (entity.id != null && storage.containsKey(entity.id)) {
+                throw new DuplicateKeyException("Duplicate email delivery key: " + entity.id);
+            }
+            return save(entity);
+        }
+
+        @Override public <S extends EmailDelivery> List<S> insert(Iterable<S> entities) { return saveAll(entities); }
+        @Override public <S extends EmailDelivery> List<S> saveAll(Iterable<S> entities) {
+            List<S> res = new ArrayList<>();
+            for (S e : entities) res.add(save(e));
+            return res;
+        }
+        @Override public Optional<EmailDelivery> findById(String s) { return Optional.ofNullable(storage.get(s)); }
+        @Override public boolean existsById(String s) { return storage.containsKey(s); }
+        @Override public List<EmailDelivery> findAll() { return new ArrayList<>(storage.values()); }
+        @Override public List<EmailDelivery> findAllById(Iterable<String> strings) { return List.of(); }
+        @Override public long count() { return storage.size(); }
+        @Override public void deleteById(String s) { storage.remove(s); }
+        @Override public void delete(EmailDelivery entity) { storage.remove(entity.id); }
+        @Override public void deleteAllById(Iterable<? extends String> strings) {}
+        @Override public void deleteAll(Iterable<? extends EmailDelivery> entities) {}
+        @Override public void deleteAll() { storage.clear(); }
+        @Override public List<EmailDelivery> findAll(org.springframework.data.domain.Sort sort) { return findAll(); }
+        @Override public Page<EmailDelivery> findAll(Pageable pageable) { return Page.empty(); }
+        @Override public <S extends EmailDelivery> Optional<S> findOne(org.springframework.data.domain.Example<S> example) { return Optional.empty(); }
+        @Override public <S extends EmailDelivery> List<S> findAll(org.springframework.data.domain.Example<S> example) { return List.of(); }
+        @Override public <S extends EmailDelivery> List<S> findAll(org.springframework.data.domain.Example<S> example, org.springframework.data.domain.Sort sort) { return List.of(); }
+        @Override public <S extends EmailDelivery> Page<S> findAll(org.springframework.data.domain.Example<S> example, Pageable pageable) { return Page.empty(); }
+        @Override public <S extends EmailDelivery> long count(org.springframework.data.domain.Example<S> example) { return 0; }
+        @Override public <S extends EmailDelivery> boolean exists(org.springframework.data.domain.Example<S> example) { return false; }
+        @Override public <S extends EmailDelivery, R> R findBy(org.springframework.data.domain.Example<S> example, java.util.function.Function<org.springframework.data.repository.query.FluentQuery.FetchableFluentQuery<S>, R> queryFunction) { return null; }
     }
 }
 

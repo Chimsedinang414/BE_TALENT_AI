@@ -6,10 +6,14 @@ const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const morgan = require('morgan');
-const rateLimit = require('express-rate-limit');
 
 const correlationId = require('./middleware/correlationId');
+const jwtVerify = require('./middleware/jwtVerify');
 const tokenBlacklist = require('./middleware/tokenBlacklist');
+const { getRedisClient } = require('./middleware/tokenBlacklist');
+const { createRateLimiter } = require('./middleware/redisRateLimit');
+const { metricsMiddleware, renderPrometheusMetrics } = require('./middleware/metrics');
+const { getCircuitBreakerStates } = require('./middleware/proxy');
 const errorHandler = require('./middleware/errorHandler');
 const apiRoutes = require('./routes/index');
 const documentationRoutes = require('./routes/documentation');
@@ -19,6 +23,11 @@ const documentationRoutes = require('./routes/documentation');
 // ============================================================
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
+const MAX_BODY_BYTES = parseInt(process.env.GATEWAY_MAX_BODY_BYTES || String(10 * 1024 * 1024), 10);
+
+// Trust 1 reverse-proxy hop (Nginx / Cloudflare / ALB) so rate limiter uses real client IP
+const trustProxyHops = parseInt(process.env.TRUST_PROXY || '1', 10);
+app.set('trust proxy', Number.isNaN(trustProxyHops) ? 1 : trustProxyHops);
 
 // ---- Security headers ----
 app.use(helmet());
@@ -31,7 +40,7 @@ const allowedOrigins = [...new Set(
   rawOrigins
     .split(',')
     .map((origin) => origin.trim())
-    .filter(Boolean)
+    .filter(Boolean),
 )];
 app.use(cors({
   origin: allowedOrigins,
@@ -41,33 +50,100 @@ app.use(cors({
 // ---- Request logging (structured) ----
 morgan.token('correlation-id', (req) => req.correlationId || '-');
 app.use(morgan(':method :url :status :response-time ms — corr=:correlation-id', {
-  skip: (req) => req.path === '/health',
+  skip: (req) => req.path === '/health' || req.path === '/health/ready' || req.path === '/metrics',
 }));
 
-// ---- Correlation ID ----
+// ---- Correlation ID & Metrics ----
 app.use(correlationId);
+app.use(metricsMiddleware);
 
-// ---- Rate Limiting ----
-const limiter = rateLimit({
-  windowMs: parseInt(process.env.GATEWAY_RATE_LIMIT_WINDOW_MS || '60000', 10),
-  max: parseInt(process.env.GATEWAY_RATE_LIMIT_MAX || '100', 10),
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    error: {
-      code: 'TOO_MANY_REQUESTS',
-      message: 'Quá nhiều request, vui lòng thử lại sau',
-      timestamp: new Date().toISOString(),
-    },
-  },
+// ---- Payload Size Guard ----
+app.use((req, res, next) => {
+  const contentLength = parseInt(req.headers['content-length'] || '0', 10);
+  if (!Number.isNaN(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return res.status(413).json({
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Kích thước dữ liệu gửi lên vượt quá giới hạn cho phép',
+        timestamp: new Date().toISOString(),
+      },
+    });
+  }
+  return next();
 });
+
+// ---- JWT Signature & Expiration Verification ----
+app.use('/api/', jwtVerify);
+
+// ---- Rate Limiting (Redis-backed with in-memory fallback) ----
+const isWebhookRequest = (req) => {
+  const url = req.originalUrl || req.path || '';
+  return url === '/api/v1/webhooks' || url.startsWith('/api/v1/webhooks/');
+};
+
+const windowMs = parseInt(process.env.GATEWAY_RATE_LIMIT_WINDOW_MS || '60000', 10);
+
+const limiter = createRateLimiter({
+  prefix: 'rl:api',
+  windowMs,
+  max: parseInt(process.env.GATEWAY_RATE_LIMIT_MAX || '100', 10),
+  message: 'Quá nhiều request, vui lòng thử lại sau',
+  skip: isWebhookRequest,
+});
+
+const authLimiter = createRateLimiter({
+  prefix: 'rl:auth',
+  windowMs,
+  max: parseInt(process.env.GATEWAY_AUTH_RATE_LIMIT_MAX || '20', 10),
+  message: 'Quá nhiều yêu cầu xác thực, vui lòng thử lại sau',
+});
+
+const webhookLimiter = createRateLimiter({
+  prefix: 'rl:webhook',
+  windowMs,
+  max: parseInt(process.env.GATEWAY_WEBHOOK_RATE_LIMIT_MAX || '1000', 10),
+  message: 'Quá nhiều webhook request, vui lòng thử lại sau',
+});
+
+app.use('/api/v1/webhooks', webhookLimiter);
+app.use('/api/v1/auth/login', authLimiter);
+app.use('/api/v1/auth/register', authLimiter);
+app.use('/api/v1/auth/forgot-password', authLimiter);
+app.use('/api/v1/auth/reset-password', authLimiter);
 app.use('/api/', limiter);
 
 // ============================================================
-// Health Check — phục vụ Docker HEALTHCHECK và load balancer
+// Health Checks & Prometheus Metrics
 // ============================================================
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+app.get('/health/ready', async (_req, res) => {
+  let redisStatus = 'down';
+  try {
+    const client = await getRedisClient();
+    if (client && typeof client.ping === 'function') {
+      await client.ping();
+      redisStatus = 'up';
+    }
+  } catch {
+    redisStatus = 'down';
+  }
+
+  const circuits = getCircuitBreakerStates();
+  const status = redisStatus === 'up' ? 'ready' : 'degraded';
+  res.status(redisStatus === 'up' ? 200 : 503).json({
+    status,
+    redis: redisStatus,
+    circuits,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/metrics', (_req, res) => {
+  res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+  res.send(renderPrometheusMetrics(getCircuitBreakerStates()));
 });
 
 // ============================================================
@@ -90,6 +166,14 @@ app.use(errorHandler);
 // Start Server
 // ============================================================
 if (require.main === module) {
+  if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+    console.warn(JSON.stringify({
+      level: 'warn',
+      message: 'JWT_SECRET is not set — edge JWT signature verification is disabled',
+      timestamp: new Date().toISOString(),
+    }));
+  }
+
   app.listen(PORT, () => {
     console.log(JSON.stringify({
       level: 'info',
@@ -110,4 +194,3 @@ if (require.main === module) {
 }
 
 module.exports = app;
-

@@ -18,7 +18,7 @@ if (!migrationLedger.findOne({ _id: migrationName })) {
             'interview_result', 'job_recommended', 'recruiter_new_application',
             'application_withdrawn', 'interview_response', 'company_verification',
             'job_moderated', 'payment_completed', 'payment_failed',
-            'subscription_expiring', 'auth_otp_requested', 'password_changed',
+            'subscription_expiring', 'subscription_expired', 'auth_otp_requested', 'password_changed',
             'account_locked', 'report_update', 'system',
             // Legacy codes from V001, retained for existing records.
             'application_created', 'job_recommendation'

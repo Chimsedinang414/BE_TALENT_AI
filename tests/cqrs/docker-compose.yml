@@ -1,0 +1,98 @@
+name: talentai-application-cqrs-qa
+services:
+  postgres:
+    image: postgres:16-alpine
+    command: [postgres, -c, wal_level=logical, -c, max_replication_slots=10, -c, max_wal_senders=10]
+    environment:
+      POSTGRES_DB: application_qa_cqrs
+      POSTGRES_PASSWORD: cqrs_qa_only
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/01-cqrs.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U postgres -d application_qa_cqrs"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xms192m -Xmx384m
+    healthcheck:
+      test: [CMD-SHELL, "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms256m -Xmx256m
+    healthcheck:
+      test: [CMD-SHELL, "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null"]
+      interval: 5s
+      timeout: 10s
+      retries: 40
+  connect:
+    image: quay.io/debezium/connect:3.0.8.Final
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: cqrs-qa-connect
+      CONFIG_STORAGE_TOPIC: cqrs-qa-connect-configs
+      OFFSET_STORAGE_TOPIC: cqrs-qa-connect-offsets
+      STATUS_STORAGE_TOPIC: cqrs-qa-connect-status
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_FLUSH_INTERVAL_MS: 1000
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      APP_CDC_DB_HOST: postgres
+      APP_CDC_DB_PORT: 5432
+      APP_CDC_DB_NAME: application_qa_cqrs
+      APP_CDC_DB_USER: svc_application_cdc
+      APP_CDC_DB_PASSWORD: cqrs_qa_only
+      APP_CDC_DB_SSLMODE: disable
+      HEAP_OPTS: -Xms256m -Xmx512m
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, "curl -fsS http://localhost:8083/connectors >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+  tests:
+    image: maven:3.9-eclipse-temurin-21
+    profiles: [test]
+    working_dir: /workspace/services/application-service
+    volumes:
+      - ../..:/workspace
+      - maven-cache:/root/.m2
+    environment:
+      APP_TEST_DB_URL: jdbc:postgresql://postgres:5432/application_qa_cqrs?currentSchema=application
+      APP_TEST_DB_USER: postgres
+      APP_TEST_DB_PASSWORD: cqrs_qa_only
+      APP_TEST_ELASTICSEARCH_URL: http://elasticsearch:9200
+      APP_TEST_KAFKA_BROKERS: kafka:9092
+      APP_TEST_CONNECT_URL: http://connect:8083
+    command: [mvn, -B, test]
+volumes:
+  maven-cache:
+    name: talentai-cqrs-maven
+    external: true

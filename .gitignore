@@ -79,6 +79,7 @@ htmlcov/
 # ---- Logs ----
 logs/
 *.log
+/.tmp/
 
 # ---- Reports (Internal Documentation) ----
 /docs/job-application-grpc-work.md
@@ -109,3 +110,6 @@ infrastructure/scripts/.demo-companies-*
 /services/ai-matching-service/.windsurf/
 /services/ai-matching-service/skills-lock.json
 
+
+# Locally downloaded ngrok binary
+/.tools/ngrok/

@@ -6,7 +6,7 @@ spring:
     name: notification-service
   data:
     mongodb:
-      uri: ${NTF_MONGO_URL:${PROFILE_MONGO_URL:mongodb://localhost:27017/searchjob_notifications}}
+      uri: ${NTF_MONGO_URI:${NTF_MONGO_URL:mongodb://localhost:27017/searchjob_notifications}}
   mail:
     host: ${SMTP_HOST:${MAIL_HOST:smtp.gmail.com}}
     port: ${SMTP_PORT:${MAIL_PORT:587}}

@@ -1,0 +1,35 @@
+# Keep writes, CDC and projection hydration on the same local databases.
+services:
+  company-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/searchjob_company?currentSchema=company
+      SPRING_DATASOURCE_USERNAME: svc_company
+      SPRING_DATASOURCE_PASSWORD: ${COMPANY_DB_PASSWORD}
+  job-posting-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/searchjob_jobs?currentSchema=jobs
+      SPRING_DATASOURCE_USERNAME: svc_jobs
+      SPRING_DATASOURCE_PASSWORD: ${JOBS_DB_PASSWORD}
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres:5432/searchjob_jobs?currentSchema=jobs
+  debezium:
+    environment:
+      COMPANY_CDC_DB_HOST: postgres
+      COMPANY_CDC_DB_PORT: 5432
+      COMPANY_CDC_DB_NAME: searchjob_company
+      COMPANY_CDC_DB_SSLMODE: disable
+      JOBS_CDC_DB_HOST: postgres
+      JOBS_CDC_DB_PORT: 5432
+      JOBS_CDC_DB_NAME: searchjob_jobs
+      JOBS_CDC_DB_SSLMODE: disable
+  company-cdc-init:
+    environment:
+      CDC_ADMIN_HOST: postgres
+      CDC_ADMIN_PORT: 5432
+      CDC_DB_NAME: searchjob_company
+      PGSSLMODE: disable
+  jobs-cdc-init:
+    environment:
+      CDC_ADMIN_HOST: postgres
+      CDC_ADMIN_PORT: 5432
+      CDC_DB_NAME: searchjob_jobs
+      PGSSLMODE: disable

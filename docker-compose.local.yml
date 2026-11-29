@@ -1,0 +1,74 @@
+# Full local backend overlay. Load after the CQRS overlays.
+# Container connections always use Docker DNS rather than host-side localhost URLs.
+name: talentai-integration-local
+
+services:
+  postgres:
+    container_name: ${COMPOSE_PROJECT_NAME}-postgres-1
+  mongodb:
+    container_name: ${COMPOSE_PROJECT_NAME}-mongodb-1
+    volumes:
+      - ./infrastructure/scripts:/local-setup:ro
+  redis:
+    container_name: ${COMPOSE_PROJECT_NAME}-redis-1
+  kafka:
+    container_name: ${COMPOSE_PROJECT_NAME}-kafka-1
+  elasticsearch:
+    container_name: ${COMPOSE_PROJECT_NAME}-elasticsearch-1
+  debezium:
+    container_name: ${COMPOSE_PROJECT_NAME}-debezium-1
+  jaeger:
+    container_name: ${COMPOSE_PROJECT_NAME}-jaeger-1
+  api-gateway:
+    container_name: ${COMPOSE_PROJECT_NAME}-api-gateway-1
+  auth-service:
+    container_name: ${COMPOSE_PROJECT_NAME}-auth-service-1
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/searchjob_auth?currentSchema=auth
+      SPRING_DATASOURCE_USERNAME: svc_auth
+      SPRING_DATASOURCE_PASSWORD: ${AUTH_DB_PASSWORD}
+  profile-service:
+    container_name: ${COMPOSE_PROJECT_NAME}-profile-service-1
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://svc_profile:${PROFILE_DB_PASSWORD}@mongodb:27017/searchjob_profiles?authSource=searchjob_profiles
+  company-service:
+    container_name: ${COMPOSE_PROJECT_NAME}-company-service-1
+    environment:
+      COMPANY_ELASTICSEARCH_URL: http://elasticsearch:9200
+  job-posting-service:
+    container_name: ${COMPOSE_PROJECT_NAME}-job-posting-service-1
+    environment:
+      JOBS_ELASTICSEARCH_URL: http://elasticsearch:9200
+      SPRING_FLYWAY_USER: svc_jobs
+      JOBS_GRPC_ALLOW_PLAINTEXT: "true"
+  application-service:
+    container_name: ${COMPOSE_PROJECT_NAME}-application-service-1
+    environment:
+      JOB_GRPC_ALLOW_PLAINTEXT: "true"
+  ai-matching-service:
+    container_name: ${COMPOSE_PROJECT_NAME}-ai-matching-service-1
+    environment:
+      MATCHING_DB_HOST: postgres
+      MATCHING_DB_PORT: 5432
+      MATCHING_DB_NAME: searchjob_matching
+      MATCHING_DB_USER: svc_matching
+  notification-service:
+    container_name: ${COMPOSE_PROJECT_NAME}-notification-service-1
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://svc_notification:${NTF_DB_PASSWORD}@mongodb:27017/searchjob_notifications?authSource=searchjob_notifications
+  payment-service:
+    container_name: ${COMPOSE_PROJECT_NAME}-payment-service-1
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/searchjob_payments?currentSchema=payment
+      SPRING_DATASOURCE_USERNAME: svc_payment
+      SPRING_DATASOURCE_PASSWORD: ${PAY_DB_PASSWORD}
+  subscription-service:
+    container_name: ${COMPOSE_PROJECT_NAME}-subscription-service-1
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/searchjob_subscriptions?currentSchema=subscription
+      SPRING_DATASOURCE_USERNAME: svc_subscription
+      SPRING_DATASOURCE_PASSWORD: ${SUB_DB_PASSWORD}
+
+networks:
+  searchjob-network:
+    name: ${COMPOSE_PROJECT_NAME}_searchjob-network

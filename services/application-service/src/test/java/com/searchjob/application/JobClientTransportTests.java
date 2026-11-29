@@ -1,7 +1,7 @@
 package com.searchjob.application;
 
-import com.searchjob.application.client.JobClient;
-import com.searchjob.application.exception.ApplicationException;
+import com.searchjob.application.infrastructure.client.JobClient;
+import com.searchjob.application.domain.ApplicationException;
 import com.searchjob.job.grpc.JobServiceGrpc;
 import com.searchjob.job.grpc.JobServiceOuterClass.*;
 import io.grpc.*;
@@ -41,7 +41,7 @@ class JobClientTransportTests {
         var wrong=new JobClient("localhost",server.getPort(),TOKEN+"wrong",false,CERT,Duration.ofSeconds(3));
         try {
             assertTrue(client.status(JOB).getIsAccepting()); assertEquals("TLS Job",client.snapshot(JOB).getTitle());
-            assertEquals(503,assertThrows(ApplicationException.class,()->wrong.status(JOB)).status());
+            assertEquals(ApplicationException.Kind.UNAVAILABLE,assertThrows(ApplicationException.class,()->wrong.status(JOB)).kind());
         } finally { client.close(); wrong.close(); server.shutdownNow().awaitTermination(5,TimeUnit.SECONDS); }
     }
     @Test void rpcErrorsMapToRestBusinessErrors() throws Exception {
@@ -61,7 +61,7 @@ class JobClientTransportTests {
         var client=new JobClient("127.0.0.1",port,TOKEN,true,"",Duration.ofMillis(100));
         long start=System.nanoTime();
         try {
-            assertEquals(503,assertThrows(ApplicationException.class,()->client.status(JOB)).status());
+            assertEquals(ApplicationException.Kind.UNAVAILABLE,assertThrows(ApplicationException.class,()->client.status(JOB)).kind());
             assertTrue(Duration.ofNanos(System.nanoTime()-start).compareTo(Duration.ofSeconds(3))<0);
         } finally { client.close(); }
     }

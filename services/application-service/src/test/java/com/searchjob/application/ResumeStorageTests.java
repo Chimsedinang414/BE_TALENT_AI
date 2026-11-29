@@ -2,10 +2,10 @@ package com.searchjob.application;
 
 import com.cloudinary.*;
 import com.cloudinary.api.ApiResponse;
-import com.searchjob.application.client.ProfileCompanyClient.Resume;
-import com.searchjob.application.entity.JobApplication;
-import com.searchjob.application.exception.ApplicationException;
-import com.searchjob.application.service.ResumeStorage;
+import com.searchjob.application.usecase.model.Resume;
+import com.searchjob.application.usecase.model.ResumeReference;
+import com.searchjob.application.domain.ApplicationException;
+import com.searchjob.application.infrastructure.storage.ResumeStorage;
 import org.junit.jupiter.api.*;
 import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -62,8 +62,8 @@ class ResumeStorageTests {
                 URL.replace("res.cloudinary.com","res.cloudinary.com.evil.test"),URL+"?redirect=1",
                 URL.replace("/raw/upload/","/image/upload/"),URL.replace("/v123/","/../"),
                 "https://res.cloudinary.com@test.invalid/test-cloud/raw/upload/v1/"+SOURCE)) {
-            assertEquals(503,assertThrows(ApplicationException.class,()->storage.copy(ID,USER,
-                    resume(url,"CLOUDINARY",USER,42,"application/pdf"))).status());
+            assertEquals(ApplicationException.Kind.UNAVAILABLE,assertThrows(ApplicationException.class,()->storage.copy(ID,USER,
+                    resume(url,"CLOUDINARY",USER,42,"application/pdf"))).kind());
         }
         assertThrows(ApplicationException.class,()->storage.copy(ID,USER,resume(URL,"CLOUDINARY",UUID.randomUUID(),42,"application/pdf")));
         assertThrows(ApplicationException.class,()->storage.copy(ID,USER,resume(URL,"UNSUPPORTED",USER,42,"application/pdf")));
@@ -95,8 +95,7 @@ class ResumeStorageTests {
     }
 
     @Test void privateDownloadUsesRealSdkSignatureAndFiveMinuteExpiry() throws Exception {
-        var application = new JobApplication();
-        application.setResumeObjectKey(KEY);
+        var application = new ResumeReference(KEY);
         when(api.resource(eq(KEY),anyMap())).thenReturn(mock(ApiResponse.class));
         var download = storage.download(application);
         assertEquals(NOW.plusSeconds(300),download.expiresAt());
@@ -110,11 +109,11 @@ class ResumeStorageTests {
 
     @Test void disabledStorageRejectsOperationsWithoutRemoteCalls() {
         storage = new ResumeStorage(cloudinary, "", "searchjob", Clock.fixed(NOW, ZoneOffset.UTC), false);
-        assertEquals(503, assertThrows(ApplicationException.class, () -> storage.copy(ID, USER,
-                resume(URL, "CLOUDINARY", USER, 42, "application/pdf"))).status());
-        assertEquals(503, assertThrows(ApplicationException.class,
-                () -> storage.download(new JobApplication())).status());
-        assertEquals(503, assertThrows(ApplicationException.class, storage::checkReady).status());
+        assertEquals(ApplicationException.Kind.UNAVAILABLE, assertThrows(ApplicationException.class, () -> storage.copy(ID, USER,
+                resume(URL, "CLOUDINARY", USER, 42, "application/pdf"))).kind());
+        assertEquals(ApplicationException.Kind.UNAVAILABLE, assertThrows(ApplicationException.class,
+                () -> storage.download(new ResumeReference("key"))).kind());
+        assertEquals(ApplicationException.Kind.UNAVAILABLE, assertThrows(ApplicationException.class, storage::checkReady).kind());
         storage.discard(KEY);
         verifyNoInteractions(uploader, api);
     }
