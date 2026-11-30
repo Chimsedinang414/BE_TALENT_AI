@@ -10,6 +10,7 @@ const morgan = require('morgan');
 const correlationId = require('./middleware/correlationId');
 const jwtVerify = require('./middleware/jwtVerify');
 const tokenBlacklist = require('./middleware/tokenBlacklist');
+const adminAuth = require('./middleware/adminAuth');
 const { getRedisClient } = require('./middleware/tokenBlacklist');
 const { createRateLimiter } = require('./middleware/redisRateLimit');
 const { metricsMiddleware, renderPrometheusMetrics } = require('./middleware/metrics');
@@ -105,10 +106,19 @@ const webhookLimiter = createRateLimiter({
   message: 'Quá nhiều webhook request, vui lòng thử lại sau',
 });
 
+const adminLimiter = createRateLimiter({
+  prefix: 'rl:admin',
+  windowMs,
+  max: parseInt(process.env.GATEWAY_ADMIN_RATE_LIMIT_MAX || '60', 10),
+  message: 'Quá nhiều yêu cầu quản trị, vui lòng thử lại sau',
+});
+
 app.use('/api/v1/webhooks', webhookLimiter);
+app.use('/api/v1/admin', adminLimiter);
 app.use('/api/v1/auth/login', authLimiter);
 app.use('/api/v1/auth/register', authLimiter);
 app.use('/api/v1/auth/forgot-password', authLimiter);
+app.use('/api/v1/auth/verify-otp', authLimiter);
 app.use('/api/v1/auth/reset-password', authLimiter);
 app.use('/api/', limiter);
 
@@ -150,6 +160,24 @@ app.get('/metrics', (_req, res) => {
 // Token Blacklist — reject revoked JWTs before proxying
 // ============================================================
 app.use('/api/', tokenBlacklist);
+
+app.use('/api/v1/internal', (_req, res) => {
+  res.status(404).json({
+    error: {
+      code: 'NOT_FOUND',
+      message: 'Endpoint không tồn tại',
+      timestamp: new Date().toISOString(),
+    },
+  });
+});
+
+// Enforce ADMIN role at Gateway edge when JWT_SECRET is configured
+app.use('/api/v1/admin', (req, res, next) => {
+  if (!process.env.JWT_SECRET) {
+    return next();
+  }
+  return adminAuth(req, res, next);
+});
 
 // ============================================================
 // Proxy Routes

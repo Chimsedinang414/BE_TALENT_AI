@@ -76,10 +76,14 @@ public class CompanyImageService implements CompanyImageUseCase {
   }
 
   private Company ownedBy(UUID userId) {
-    return companies
+    Company company = companies
         .findByUserId(userId)
         .orElseThrow(
             () -> CompanyException.notFound("COMPANY_NOT_FOUND", "Company profile not found"));
+    if (company.isSuspended()) {
+      throw CompanyService.suspendedForOwner();
+    }
+    return company;
   }
 
   private record SavedImage(String oldPublicId, CompanyResponse company) {}

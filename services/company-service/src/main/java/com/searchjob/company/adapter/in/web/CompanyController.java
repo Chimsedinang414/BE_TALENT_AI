@@ -1,5 +1,6 @@
 package com.searchjob.company.adapter.in.web;
 
+import com.searchjob.company.adapter.in.web.dto.request.CompanyReasonRequest;
 import com.searchjob.company.adapter.in.web.dto.request.CompanySearchRequest;
 import com.searchjob.company.adapter.in.web.dto.request.CompanyUpsertRequest;
 import com.searchjob.company.adapter.in.web.dto.request.VerificationDecisionRequest;
@@ -14,7 +15,9 @@ import com.searchjob.company.application.port.in.CompanyImageUseCase;
 import com.searchjob.company.application.port.in.CompanyCommandUseCase;
 import com.searchjob.company.application.port.in.CompanyQueryUseCase;
 import com.searchjob.company.application.port.in.CompanyCatalogQueryUseCase;
+import com.searchjob.company.domain.model.CompanyStatus;
 import com.searchjob.company.domain.model.VerificationStatus;
+import jakarta.servlet.http.HttpServletRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -248,8 +251,8 @@ public class CompanyController {
 
     @GetMapping("/admin/companies")
     @Operation(
-            summary = "Admin tra cứu danh sách công ty theo trạng thái xác thực",
-            description = "Lấy danh sách các công ty kèm phân trang để xem xét phê duyệt",
+            summary = "Admin tra cứu danh sách công ty theo trạng thái xác thực và trạng thái hoạt động",
+            description = "Lấy danh sách các công ty kèm phân trang để xem xét phê duyệt hoặc đình chỉ",
             security = @SecurityRequirement(name = "Bearer Authentication")
     )
     @ApiResponses({
@@ -262,8 +265,42 @@ public class CompanyController {
     public ApiResponse<CompanyPageResponse> listForAdmin(
             @Parameter(description = "Lọc theo trạng thái xác thực (PENDING, VERIFIED, REJECTED)")
             @RequestParam(required = false) VerificationStatus verificationStatus,
+            @Parameter(description = "Lọc theo trạng thái hoạt động (ACTIVE, SUSPENDED)")
+            @RequestParam(required = false) CompanyStatus status,
+            @Parameter(description = "Tìm kiếm theo tên công ty hoặc mã số thuế")
+            @RequestParam(required = false) String q,
             @Parameter(description = "Số trang (bắt đầu từ 0)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Số lượng phần tử mỗi trang") @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(queries.listForAdmin(verificationStatus, page, size));
+        return ApiResponse.success(queries.listForAdmin(verificationStatus, status, q, page, size));
+    }
+
+    @PatchMapping("/admin/companies/{id}/suspend")
+    @Operation(
+            summary = "Admin đình chỉ hoạt động doanh nghiệp",
+            description = "Chuyển trạng thái doanh nghiệp sang SUSPENDED kèm lý do và ghi nhật ký hệ thống",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    public ApiResponse<CompanyResponse> suspendCompany(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UUID adminId,
+            @Valid @RequestBody CompanyReasonRequest request,
+            HttpServletRequest servletRequest) {
+        return ApiResponse.success(
+                commands.suspendCompany(id, adminId, request.reason(), WebMapping.context(servletRequest)));
+    }
+
+    @PatchMapping("/admin/companies/{id}/restore")
+    @Operation(
+            summary = "Admin khôi phục hoạt động doanh nghiệp",
+            description = "Chuyển trạng thái doanh nghiệp từ SUSPENDED về ACTIVE, giữ nguyên verificationStatus",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    public ApiResponse<CompanyResponse> restoreCompany(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UUID adminId,
+            @Valid @RequestBody CompanyReasonRequest request,
+            HttpServletRequest servletRequest) {
+        return ApiResponse.success(
+                commands.restoreCompany(id, adminId, request.reason(), WebMapping.context(servletRequest)));
     }
 }

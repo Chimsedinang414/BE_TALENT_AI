@@ -68,6 +68,9 @@ public class CompanyDocumentService implements CompanyDocumentUseCase {
 
         Company company = companyRepository.findByUserId(userId)
                 .orElseThrow(() -> new CompanyException(FailureType.NOT_FOUND, "COMPANY_NOT_FOUND", "Chưa tạo hồ sơ doanh nghiệp"));
+        if (company.isSuspended()) {
+            throw CompanyService.suspendedForOwner();
+        }
 
         String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
         String fileUrl = storage.upload(file, company.getId());
@@ -101,6 +104,9 @@ public class CompanyDocumentService implements CompanyDocumentUseCase {
     public List<CompanyDocumentResponse> getMyDocuments(UUID userId) {
         Company company = companyRepository.findByUserId(userId)
                 .orElseThrow(() -> new CompanyException(FailureType.NOT_FOUND, "COMPANY_NOT_FOUND", "Chưa tạo hồ sơ doanh nghiệp"));
+        if (company.isSuspended()) {
+            throw CompanyService.suspendedForOwner();
+        }
         return documentRepository.findByCompanyIdOrderByUploadedAtDesc(company.getId())
                 .stream().map(this::toResponse).toList();
     }
@@ -113,6 +119,9 @@ public class CompanyDocumentService implements CompanyDocumentUseCase {
     public void deleteDocument(UUID userId, UUID documentId, RequestContext servletRequest) {
         Company company = companyRepository.findByUserId(userId)
                 .orElseThrow(() -> new CompanyException(FailureType.NOT_FOUND, "COMPANY_NOT_FOUND", "Chưa tạo hồ sơ doanh nghiệp"));
+        if (company.isSuspended()) {
+            throw CompanyService.suspendedForOwner();
+        }
 
         CompanyDocument doc = documentRepository.findByIdAndCompanyId(documentId, company.getId())
                 .orElseThrow(() -> new CompanyException(FailureType.NOT_FOUND, "DOCUMENT_NOT_FOUND", "Không tìm thấy tài liệu"));

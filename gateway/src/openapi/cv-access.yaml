@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: TalentAI CV Access
+  version: 1.0.0
+  description: >
+    Cách đọc CV sau khi siết quyền. GET /api/v1/cvs/{id} chỉ chủ CV.
+    Nhà tuyển dụng lấy bản sao đã nộp bằng GET /api/v1/applications/{applicationId}/resume.
+servers:
+  - url: /
+    description: TalentAI API Gateway
+tags:
+  - name: CV
+  - name: Applications
+paths:
+  /api/v1/cvs/{id}:
+    get:
+      tags: [CV]
+      operationId: getOwnCv
+      summary: Lấy chi tiết CV của chính ứng viên
+      description: >
+        Chỉ chủ CV (ROLE_CANDIDATE) được gọi. Nhà tuyển dụng không dùng endpoint này.
+        CV đã nộp xem qua GET /api/v1/applications/{applicationId}/resume.
+        Không phải chủ CV trả 404.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Mã định danh của CV
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Lấy chi tiết CV thành công
+        '401':
+          description: Chưa xác thực hoặc token không hợp lệ
+        '404':
+          description: Không tìm thấy CV hoặc người gọi không phải chủ CV
+  /api/v1/applications/{applicationId}/resume:
+    get:
+      tags: [Applications]
+      operationId: downloadSubmittedResume
+      summary: Lấy bản sao CV đã nộp
+      description: >
+        Nhà tuyển dụng của đúng công ty và ứng viên sở hữu đơn gọi endpoint này.
+        Trả thông tin tải bản sao CV lưu lúc nộp, không đọc GET /api/v1/cvs/{id}.
+        Không thuộc phạm vi đơn trả 404.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: applicationId
+          in: path
+          required: true
+          description: ID hồ sơ ứng tuyển
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Thành công
+        '401':
+          description: Chưa xác thực hoặc token không hợp lệ
+        '404':
+          description: Tài nguyên không tồn tại hoặc không thuộc phạm vi truy cập
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

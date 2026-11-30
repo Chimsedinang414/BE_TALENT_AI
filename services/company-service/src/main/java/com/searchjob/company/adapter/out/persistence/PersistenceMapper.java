@@ -50,6 +50,10 @@ public final class PersistenceMapper {
         target.setName(source.getName());
         target.setUserId(source.getUserId());
         target.setVerificationStatus(source.getVerificationStatus());
+        target.setStatus(source.getStatus());
+        target.setSuspendedAt(source.getSuspendedAt());
+        target.setSuspendedReason(source.getSuspendedReason());
+        target.setSuspendedBy(source.getSuspendedBy());
         target.setLogoUrl(source.getLogoUrl());
         target.setCoverImageUrl(source.getCoverImageUrl());
         target.setLogoPublicId(source.getLogoPublicId());
@@ -77,6 +81,10 @@ public final class PersistenceMapper {
         target.setName(source.getName());
         target.setUserId(source.getUserId());
         target.setVerificationStatus(source.getVerificationStatus());
+        target.setStatus(source.getStatus());
+        target.setSuspendedAt(source.getSuspendedAt());
+        target.setSuspendedReason(source.getSuspendedReason());
+        target.setSuspendedBy(source.getSuspendedBy());
         target.setLogoUrl(source.getLogoUrl());
         target.setCoverImageUrl(source.getCoverImageUrl());
         target.setLogoPublicId(source.getLogoPublicId());

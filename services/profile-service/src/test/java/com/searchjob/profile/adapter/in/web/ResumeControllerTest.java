@@ -80,16 +80,26 @@ class ResumeControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/v1/cvs/{id} allows ROLE_RECRUITER via getResumeForRecruiter")
-    void getResumeAllowsRecruiterRole() throws Exception {
+    @DisplayName("GET /api/v1/cvs/{id} returns 404 for ROLE_RECRUITER without ownership")
+    void getResumeRejectsRecruiterRole() throws Exception {
         var recruiterAuth = new UsernamePasswordAuthenticationToken(
                 "recruiter-1", null, List.of(new SimpleGrantedAuthority("ROLE_RECRUITER")));
 
         mockMvc.perform(get("/api/v1/cvs/cv-123").principal(recruiterAuth))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/cvs/{id} returns the CV for its owner")
+    void getResumeAllowsOwner() throws Exception {
+        var ownerAuth = new UsernamePasswordAuthenticationToken(
+                new ProfilePrincipal("candidate-1", null), null,
+                List.of(new SimpleGrantedAuthority("ROLE_CANDIDATE")));
+
+        mockMvc.perform(get("/api/v1/cvs/cv-123").principal(ownerAuth))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value("cv-123"))
-                .andExpect(jsonPath("$.data.cvTitle").value("Recruiter View CV"));
+                .andExpect(jsonPath("$.data.cvTitle").value("Candidate CV"));
     }
 
     @Test

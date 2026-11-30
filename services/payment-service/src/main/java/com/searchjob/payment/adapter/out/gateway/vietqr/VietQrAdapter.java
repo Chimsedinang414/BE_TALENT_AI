@@ -2,6 +2,7 @@ package com.searchjob.payment.adapter.out.gateway.vietqr;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.payment.adapter.out.gateway.DemoCheckoutTokenHelper;
 import com.searchjob.payment.adapter.out.gateway.PaymentSignatureUtils;
 import com.searchjob.payment.application.port.out.PaymentGatewayPort;
 import com.searchjob.payment.config.VietQrProperties;
@@ -14,6 +15,7 @@ import com.searchjob.payment.domain.model.RefundCommand;
 import com.searchjob.payment.domain.model.RefundResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -32,10 +34,20 @@ public class VietQrAdapter implements PaymentGatewayPort {
 
     private final VietQrProperties properties;
     private final ObjectMapper objectMapper;
+    private final DemoCheckoutTokenHelper demoCheckoutTokenHelper;
 
     public VietQrAdapter(VietQrProperties properties, ObjectMapper objectMapper) {
+        this(properties, objectMapper, null);
+    }
+
+    @Autowired
+    public VietQrAdapter(
+            VietQrProperties properties,
+            ObjectMapper objectMapper,
+            @Autowired(required = false) DemoCheckoutTokenHelper demoCheckoutTokenHelper) {
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.demoCheckoutTokenHelper = demoCheckoutTokenHelper;
     }
 
     @Override
@@ -46,6 +58,23 @@ public class VietQrAdapter implements PaymentGatewayPort {
     @Override
     public PaymentLinkResult createPaymentLink(PaymentLinkCommand command) {
         try {
+            if (demoCheckoutTokenHelper != null && demoCheckoutTokenHelper.isEnabled()) {
+                String demoCheckoutUrl = demoCheckoutTokenHelper.buildCheckoutUrl(
+                        command.orderCode(), command.amount());
+                String demoQrImageUrl = demoCheckoutTokenHelper.buildQrImageUrl(demoCheckoutUrl);
+
+                log.info("Generated demo QR checkout link for orderCode: {}, checkoutUrl: {}",
+                        command.orderCode(), demoCheckoutUrl);
+
+                return new PaymentLinkResult(
+                        command.orderCode(),
+                        demoCheckoutUrl,
+                        demoQrImageUrl,
+                        "vietqr-" + command.orderCode(),
+                        "PENDING"
+                );
+            }
+
             long amount = command.amount().longValueExact();
             String quickLink = buildQuickLinkUrl(command.orderCode(), amount);
 

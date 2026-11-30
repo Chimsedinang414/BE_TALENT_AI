@@ -18,8 +18,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 public class CompanyClient implements com.searchjob.jobpostingservice.application.port.CompanyPort {
     private final RestClient client;
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record CompanyData(UUID id, String verificationStatus, String name) {
-        Company value() { return new Company(id, verificationStatus, name); }
+    public record CompanyData(UUID id, String verificationStatus, String status, String name) {
+        Company value() { return new Company(id, verificationStatus, status != null ? status : "ACTIVE", name); }
     }
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record IndustryData(Long id, String name) {

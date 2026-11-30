@@ -37,6 +37,7 @@ public class SecurityConfig {
                                 "/api/v1/tax-lookup/**",
                                 "/api/v1/locations").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/api/v1/internal/**").permitAll()
                         .requestMatchers("/api/v1/recruiter/company", "/api/v1/recruiter/company/**")
                                 .hasRole("RECRUITER")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

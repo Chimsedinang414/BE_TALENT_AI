@@ -85,6 +85,17 @@ function createProxy(target) {
     on: {
       proxyReq: (proxyReq, req) => {
         proxyReq.removeHeader('x-internal-secret');
+        for (const headerName of Object.keys(req.headers || {})) {
+          if (headerName.toLowerCase().startsWith('x-user-')) {
+            proxyReq.removeHeader(headerName);
+          }
+        }
+        if (req.jwtPayload && req.jwtPayload.sub) {
+          proxyReq.setHeader('X-User-Id', String(req.jwtPayload.sub));
+          if (Array.isArray(req.jwtPayload.roles)) {
+            proxyReq.setHeader('X-User-Roles', req.jwtPayload.roles.join(','));
+          }
+        }
 
         if (req.correlationId) {
           proxyReq.setHeader(

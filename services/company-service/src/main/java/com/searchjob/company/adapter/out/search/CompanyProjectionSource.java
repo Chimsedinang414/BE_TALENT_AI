@@ -40,6 +40,7 @@ public class CompanyProjectionSource {
               d.put("name", data.name().toLowerCase(Locale.ROOT));
               d.put("sortName", data.name());
               d.put("status", data.verificationStatus());
+              d.put("operationalStatus", data.status().name());
               d.put("industryId", data.industry() == null ? null : data.industry().id());
               d.put("locationId", data.location() == null ? null : data.location().id());
               d.put("companySize", data.companySize());

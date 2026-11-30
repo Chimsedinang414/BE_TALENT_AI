@@ -218,6 +218,14 @@ public class OrderApplicationService implements OrderUseCases {
     }
 
     @Override
+    public Optional<Order> findOrderByOrderCode(Long orderCode) {
+        if (orderCode == null) {
+            return Optional.empty();
+        }
+        return transactionPort.inTransaction(() -> orderRepository.findByOrderCode(orderCode));
+    }
+
+    @Override
     public Order cancelOrder(UUID orderId, UUID currentUserId, boolean isAdmin, String cancellationReason) {
         return transactionPort.inTransaction(() -> {
             Order order = orderRepository.findByIdWithLock(orderId)

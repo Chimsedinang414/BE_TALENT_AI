@@ -164,13 +164,7 @@ async function tokenBlacklist(req, res, next) {
   try {
     const client = await getRedisClient();
     if (!client) {
-      return res.status(503).json({
-        error: {
-          code: 'TOKEN_STATUS_UNAVAILABLE',
-          message: 'Không thể xác thực trạng thái phiên đăng nhập lúc này',
-          timestamp: new Date().toISOString(),
-        },
-      });
+      return rejectTokenStatusUnavailable(req, res, 'redis-client-unavailable');
     }
 
     // Check token-level blacklist (logout)
@@ -187,8 +181,23 @@ async function tokenBlacklist(req, res, next) {
       }
     }
 
-    // Check user-level blacklist (account locked/disabled)
+    // Check timestamp-based session revocation (lock / role change)
     if (payload.sub) {
+      const revokedEpochRaw = await client.get(`revoked:user:${payload.sub}`);
+      if (revokedEpochRaw !== null && revokedEpochRaw !== undefined) {
+        const revokedEpoch = Number(revokedEpochRaw);
+        if (!Number.isNaN(revokedEpoch) && (typeof payload.iat !== 'number' || payload.iat <= revokedEpoch)) {
+          return res.status(401).json({
+            error: {
+              code: 'TOKEN_REVOKED',
+              message: 'Phiên đăng nhập đã bị thu hồi',
+              timestamp: new Date().toISOString(),
+            },
+          });
+        }
+      }
+
+      // Legacy user-level blacklist check (account locked/disabled)
       const userBlacklisted = await client.get(`blacklist:user:${payload.sub}`);
       if (userBlacklisted) {
         return res.status(401).json({
@@ -209,14 +218,25 @@ async function tokenBlacklist(req, res, next) {
       message: `Token blacklist check failed: ${err.message}`,
       timestamp: new Date().toISOString(),
     }));
-    return res.status(503).json({
-      error: {
-        code: 'TOKEN_STATUS_UNAVAILABLE',
-        message: 'Không thể xác thực trạng thái phiên đăng nhập lúc này',
-        timestamp: new Date().toISOString(),
-      },
-    });
+    return rejectTokenStatusUnavailable(req, res, 'redis-check-threw');
   }
+}
+
+function rejectTokenStatusUnavailable(req, res, reason) {
+  console.warn(JSON.stringify({
+    level: 'warn',
+    correlationId: req.correlationId,
+    message: 'Redis unavailable; failing closed for authenticated route',
+    reason,
+    timestamp: new Date().toISOString(),
+  }));
+  return res.status(503).json({
+    error: {
+      code: 'TOKEN_STATUS_UNAVAILABLE',
+      message: 'Không thể xác thực trạng thái phiên đăng nhập lúc này',
+      timestamp: new Date().toISOString(),
+    },
+  });
 }
 
 /**

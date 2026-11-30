@@ -6,6 +6,7 @@ import com.searchjob.company.application.dto.request.CompanySearchRequest;
 import com.searchjob.company.application.dto.response.*;
 import com.searchjob.company.application.model.*;
 import com.searchjob.company.application.port.out.CompanyQueries;
+import com.searchjob.company.domain.model.CompanyStatus;
 import com.searchjob.company.domain.model.VerificationStatus;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -47,9 +48,16 @@ public final class ElasticsearchCompanyQueries implements CompanyQueries {
   }
 
   public PageResult<CompanyResponse> list(VerificationStatus status, PageQuery page) {
+    return list(status, null, null, page);
+  }
+
+  public PageResult<CompanyResponse> list(
+      VerificationStatus verificationStatus, CompanyStatus status, String q, PageQuery page) {
     var filters = new ArrayList<Object>();
     filters.add(term("deleted", false));
-    if (status != null) filters.add(term("status", status.name()));
+    if (verificationStatus != null) filters.add(term("status", verificationStatus.name()));
+    if (status != null) filters.add(term("operationalStatus", status.name()));
+    if (q != null && !q.isBlank()) filters.add(contains("name", q));
     var result =
         elastic.page(
             bool(filters),
@@ -63,6 +71,7 @@ public final class ElasticsearchCompanyQueries implements CompanyQueries {
   public PageResult<CompanySearchResponse> search(CompanySearchRequest q, PageQuery page) {
     var filters = new ArrayList<Object>();
     filters.add(term("deleted", false));
+    filters.add(term("operationalStatus", CompanyStatus.ACTIVE.name()));
     if (q.getName() != null && !q.getName().isBlank()) filters.add(contains("name", q.getName()));
     if (q.getIndustryId() != null) filters.add(term("industryId", q.getIndustryId()));
     if (q.getLocationId() != null) filters.add(term("locationId", q.getLocationId()));

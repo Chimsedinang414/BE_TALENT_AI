@@ -80,4 +80,34 @@ public class CompanyEventOutbox implements CompanyEvents {
             throw new IllegalStateException("Could not save industry deletion event", e);
         }
     }
+
+    @Override
+    public void recordSuspension(Company company) {
+        recordLifecycleEvent(company, "company.suspended", "CompanySuspended");
+    }
+
+    @Override
+    public void recordRestoration(Company company) {
+        recordLifecycleEvent(company, "company.restored", "CompanyRestored");
+    }
+
+    private void recordLifecycleEvent(Company company, String eventType, String label) {
+        try {
+            String event = objectMapper.writeValueAsString(Map.of(
+                    "event_id", UUID.randomUUID().toString(),
+                    "event_type", eventType,
+                    "event_version", "1.0",
+                    "timestamp", Instant.now().toString(),
+                    "source_service", "company-service",
+                    "correlation_id", UUID.randomUUID().toString(),
+                    "payload", Map.of(
+                            "company_id", company.getId().toString(),
+                            "user_id", company.getUserId().toString(),
+                            "status", company.getStatus().name())));
+            jdbc.update("INSERT INTO company.outbox(aggregate_type, aggregate_id, event_type, payload) VALUES (?, ?, ?, CAST(? AS jsonb))",
+                    "company", company.getId().toString(), eventType, event);
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not save " + label + " event", e);
+        }
+    }
 }

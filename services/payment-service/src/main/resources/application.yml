@@ -7,6 +7,9 @@ spring:
   application:
     name: payment-service
 
+app:
+  expose-api-docs: ${EXPOSE_API_DOCS:true}
+
   datasource:
     url: ${PAY_DB_URL:jdbc:postgresql://${PAY_DB_HOST:localhost}:${PAY_DB_PORT:15432}/${PAY_DB_NAME:searchjob_payments}?currentSchema=${PAY_DB_SCHEMA:payment}&sslmode=${PAY_DB_SSLMODE:prefer}}
     username: ${PAY_DB_USER:svc_payment}
@@ -75,6 +78,11 @@ payment:
     template: ${VIETQR_TEMPLATE:compact2}
     webhook-secret: ${VIETQR_WEBHOOK_SECRET:}
     base-url: ${VIETQR_BASE_URL:https://img.vietqr.io}
+  demo-checkout:
+    enabled: ${PAYMENT_DEMO_MODE:false}
+    public-base-url: ${PAYMENT_PUBLIC_BASE_URL:http://localhost:8000}
+    qr-image-base-url: ${PAYMENT_DEMO_QR_IMAGE_BASE_URL:https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=}
+    signing-secret: ${PAYMENT_DEMO_SECRET:}
   casso:
     webhook-secret: ${CASSO_WEBHOOK_SECRET:}
   momo:

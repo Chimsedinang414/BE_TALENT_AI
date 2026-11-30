@@ -33,6 +33,16 @@ public class CompanyPersistenceAdapter implements CompanyCommandStore {
   }
 
   @Override
+  public Optional<Company> findByIdForUpdate(UUID id) {
+    return repository.findByIdForUpdate(id).map(PersistenceMapper::toDomain);
+  }
+
+  @Override
+  public java.util.List<UUID> findOwnedCompanyIdsByUserId(UUID userId) {
+    return repository.findIdsByUserId(userId);
+  }
+
+  @Override
   @Transactional
   public Company saveAndFlush(Company company) {
     return PersistenceMapper.toDomain(

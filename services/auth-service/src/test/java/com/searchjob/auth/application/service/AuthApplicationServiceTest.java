@@ -137,13 +137,17 @@ class AuthApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("Should reject login for disabled account")
+    @DisplayName("Should reject login for disabled account only after password verification")
     void should_throwAccountDisabled_when_userDisabled() {
         AuthResult registered = authService.register(
                 new RegisterCommand("locked@example.com", "Secret@123", "Locked", RoleName.CANDIDATE));
         User stored = userPort.findById(registered.user().getId()).orElseThrow();
         stored.setStatus(UserStatus.DISABLED);
         userPort.save(stored);
+
+        // Wrong password must return InvalidCredentialsException so lock status is not leaked
+        assertThatThrownBy(() -> authService.login(new LoginCommand("locked@example.com", "Wrong@123")))
+                .isInstanceOf(InvalidCredentialsException.class);
 
         assertThatThrownBy(() -> authService.login(new LoginCommand("locked@example.com", "Secret@123")))
                 .isInstanceOf(AccountDisabledException.class);

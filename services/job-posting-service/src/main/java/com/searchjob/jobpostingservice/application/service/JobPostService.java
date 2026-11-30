@@ -19,6 +19,7 @@ public class JobPostService
   private final JobCategoryRepository categories;
   private final SkillRepository skills;
   private final CompanyVisibilityPort visibility;
+  private final UserVisibilityPort userVisibility;
   private final Clock clock;
   private final JobLocationService jobLocations;
 
@@ -29,16 +30,30 @@ public class JobPostService
       CompanyVisibilityPort visibility,
       Clock clock,
       JobLocationService jobLocations) {
+    this(jobs, categories, skills, visibility, new UserVisibilityPort() {}, clock, jobLocations);
+  }
+
+  public JobPostService(
+      JobCommandStore jobs,
+      JobCategoryRepository categories,
+      SkillRepository skills,
+      CompanyVisibilityPort visibility,
+      UserVisibilityPort userVisibility,
+      Clock clock,
+      JobLocationService jobLocations) {
     this.jobs = jobs;
     this.categories = categories;
     this.skills = skills;
     this.visibility = visibility;
+    this.userVisibility = userVisibility;
     this.clock = clock;
     this.jobLocations = jobLocations;
   }
 
   public JobPostResponse createDraft(
       UUID userId, CompanyPort.Company company, JobPostCreationRequest request) {
+    requireUserNotLocked(userId);
+    requireCompanyNotSuspended(company);
     JobPost job = new JobPost();
     job.setCompanyId(company.id());
     job.setCreatedBy(userId);
@@ -48,7 +63,9 @@ public class JobPostService
 
   public JobPostResponse update(
       UUID id, CompanyPort.Company company, JobPostUpdateRequest request) {
+    requireCompanyNotSuspended(company);
     var job = owned(id, company.id(), false);
+    requireUserNotLocked(job.getCreatedBy());
     version(job, request.getVersion());
     boolean expired = effectiveStatus(job) == PostStatus.EXPIRED;
     requireEditable(job);
@@ -68,17 +85,18 @@ public class JobPostService
 
   public JobPostResponse command(
       UUID id, CompanyPort.Company company, String command, JobCommandRequest request) {
+    requireCompanyNotSuspended(company);
     var job = owned(id, company.id(), false);
+    requireUserNotLocked(job.getCreatedBy());
     version(job, request.version());
     var status = effectiveStatus(job);
     var now = clock.instant();
     switch (command) {
       case "publish" -> {
-        requireStatus(status, PostStatus.DRAFT);
+        if (status != PostStatus.DRAFT && status != PostStatus.REJECTED) throw transition();
         requireVerified(company);
         validatePublish(job);
-        job.setStatus(PostStatus.ACTIVE);
-        job.setPublishedAt(now);
+        job.setStatus(PostStatus.PENDING_REVIEW);
         visibility.record(company, clock.instant());
       }
       case "resume" -> {
@@ -108,6 +126,7 @@ public class JobPostService
 
   public void delete(UUID id, UUID companyId, long expectedVersion) {
     var job = owned(id, companyId, true);
+    requireUserNotLocked(job.getCreatedBy());
     if (job.isDeleted()) return;
     version(job, expectedVersion);
     job.setDeleted(true);
@@ -202,7 +221,8 @@ public class JobPostService
   }
 
   private void requireEditable(JobPost job) {
-    if (effectiveStatus(job) == PostStatus.CLOSED) throw transition();
+    PostStatus status = effectiveStatus(job);
+    if (status == PostStatus.CLOSED || status == PostStatus.HIDDEN) throw transition();
   }
 
   private static void version(JobPost job, Long expected) {
@@ -210,7 +230,20 @@ public class JobPostService
       throw new JobException(CONFLICT, "STALE_VERSION", "Job changed; reload before retrying");
   }
 
+  private void requireUserNotLocked(UUID userId) {
+    if (userId != null && userVisibility.isLocked(userId)) {
+      throw new JobException(FORBIDDEN, "ACCOUNT_LOCKED", "Account is locked");
+    }
+  }
+
+  private static void requireCompanyNotSuspended(CompanyPort.Company company) {
+    if (company != null && "SUSPENDED".equals(company.status())) {
+      throw new JobException(FORBIDDEN, "COMPANY_SUSPENDED", "Company is currently suspended");
+    }
+  }
+
   private static void requireVerified(CompanyPort.Company company) {
+    requireCompanyNotSuspended(company);
     if (!"VERIFIED".equals(company.verificationStatus()))
       throw new JobException(FORBIDDEN, "COMPANY_NOT_VERIFIED", "Verified company is required");
   }

@@ -83,6 +83,7 @@ services:
       # JVM Memory Optimization — giới hạn heap + metaspace phù hợp VPS 8GB RAM
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
+      - EXPOSE_API_DOCS=false
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${AUTH_DB_URL:-jdbc:postgresql://postgres:5432/${AUTH_DB_NAME:-searchjob_auth}?currentSchema=${AUTH_DB_SCHEMA:-auth}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USER:-svc_auth}
@@ -141,6 +142,7 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
+      - EXPOSE_API_DOCS=false
       # Database (MongoDB Atlas hoặc container mongodb nội bộ)
       - SPRING_DATA_MONGODB_URI=${PROFILE_MONGO_URI:-${PROFILE_MONGO_URL:-mongodb://${PROFILE_DB_USER:-svc_profile}:${PROFILE_DB_PASSWORD:-}@mongodb:27017/${PROFILE_DB_NAME:-searchjob_profiles}?authSource=${PROFILE_DB_NAME:-searchjob_profiles}}}
       # JWT (verify only)
@@ -463,6 +465,7 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
+      - EXPOSE_API_DOCS=false
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${PAY_DB_URL:-jdbc:postgresql://postgres:5432/${PAY_DB_NAME:-searchjob_payments}?currentSchema=${PAY_DB_SCHEMA:-payment}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${PAY_DB_USER:-svc_payment}
@@ -473,8 +476,17 @@ services:
       # Payment Gateway
       - PAYMENT_GATEWAY_API_KEY=${PAYMENT_GATEWAY_API_KEY}
       - PAYMENT_WEBHOOK_SECRET=${PAYMENT_WEBHOOK_SECRET}
+      - VIETQR_BANK_ID=${VIETQR_BANK_ID:-970422}
+      - VIETQR_ACCOUNT_NO=${VIETQR_ACCOUNT_NO:-0123456789}
+      - VIETQR_ACCOUNT_NAME=${VIETQR_ACCOUNT_NAME:-TALENTAI}
+      - VIETQR_TEMPLATE=${VIETQR_TEMPLATE:-compact2}
+      - VIETQR_BASE_URL=${VIETQR_BASE_URL:-https://img.vietqr.io}
       - VIETQR_WEBHOOK_SECRET=${VIETQR_WEBHOOK_SECRET:-}
       - CASSO_WEBHOOK_SECRET=${CASSO_WEBHOOK_SECRET:-}
+      - PAYMENT_DEMO_MODE=${PAYMENT_DEMO_MODE:-false}
+      - PAYMENT_PUBLIC_BASE_URL=${PAYMENT_PUBLIC_BASE_URL:-http://localhost:8000}
+      - PAYMENT_DEMO_QR_IMAGE_BASE_URL=${PAYMENT_DEMO_QR_IMAGE_BASE_URL:-https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=}
+      - PAYMENT_DEMO_SECRET=${PAYMENT_DEMO_SECRET:-}
       - MOMO_PARTNER_CODE=${MOMO_PARTNER_CODE:-MOMO}
       - MOMO_ACCESS_KEY=${MOMO_ACCESS_KEY:-F8BBA842ECF85}
       - MOMO_SECRET_KEY=${MOMO_SECRET_KEY:-K951B6PE1waDMi640xX08PD3vg6EkVlz}
@@ -526,6 +538,7 @@ services:
       # subscription-service dùng JAVA_OPTS riêng trong Dockerfile — override tại đây
       - JAVA_OPTS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
+      - EXPOSE_API_DOCS=false
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${SUB_DB_URL:-jdbc:postgresql://postgres:5432/${SUB_DB_NAME:-searchjob_subscriptions}?currentSchema=${SUB_DB_SCHEMA:-subscription}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${SUB_DB_USER:-svc_subscription}
