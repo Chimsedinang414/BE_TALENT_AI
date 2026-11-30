@@ -9,6 +9,10 @@ public class Company {
     private String name;
     private UUID userId;
     private VerificationStatus verificationStatus = VerificationStatus.UNVERIFIED;
+    private CompanyStatus status = CompanyStatus.ACTIVE;
+    private Instant suspendedAt;
+    private String suspendedReason;
+    private UUID suspendedBy;
     private String logoUrl;
     private String coverImageUrl;
     private String logoPublicId;
@@ -40,6 +44,36 @@ public class Company {
 
     public VerificationStatus getVerificationStatus() { return verificationStatus; }
     public void setVerificationStatus(VerificationStatus verificationStatus) { this.verificationStatus = verificationStatus; }
+
+    public CompanyStatus getStatus() { return status; }
+    public void setStatus(CompanyStatus status) { this.status = status != null ? status : CompanyStatus.ACTIVE; }
+
+    public Instant getSuspendedAt() { return suspendedAt; }
+    public void setSuspendedAt(Instant suspendedAt) { this.suspendedAt = suspendedAt; }
+
+    public String getSuspendedReason() { return suspendedReason; }
+    public void setSuspendedReason(String suspendedReason) { this.suspendedReason = suspendedReason; }
+
+    public UUID getSuspendedBy() { return suspendedBy; }
+    public void setSuspendedBy(UUID suspendedBy) { this.suspendedBy = suspendedBy; }
+
+    public boolean isSuspended() {
+        return status == CompanyStatus.SUSPENDED;
+    }
+
+    public void suspend(UUID adminId, String reason, Instant now) {
+        this.status = CompanyStatus.SUSPENDED;
+        this.suspendedAt = now;
+        this.suspendedReason = reason;
+        this.suspendedBy = adminId;
+    }
+
+    public void restore() {
+        this.status = CompanyStatus.ACTIVE;
+        this.suspendedAt = null;
+        this.suspendedReason = null;
+        this.suspendedBy = null;
+    }
 
     public String getLogoUrl() { return logoUrl; }
     public void setLogoUrl(String logoUrl) { this.logoUrl = logoUrl; }

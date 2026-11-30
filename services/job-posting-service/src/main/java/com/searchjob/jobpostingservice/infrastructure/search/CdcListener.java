@@ -15,7 +15,7 @@ public final class CdcListener {
       id = "jobsProjection",
       groupId = "${jobs.cqrs.consumer-group:jobs-projection-v1}",
       topicPattern =
-          "${jobs.cqrs.topic-pattern:jobs-cdc\\.jobs\\.(job_posts|job_requirement_skills|job_post_locations|skills|job_categories|company_visibility)}",
+          "${jobs.cqrs.topic-pattern:jobs-cdc\\.jobs\\.(job_posts|job_requirement_skills|job_post_locations|skills|job_categories|company_visibility|user_visibility)}",
       autoStartup = "${jobs.cqrs.consumer-enabled:true}",
       containerFactory = "jobsCdcListenerFactory")
   public void consume(org.apache.kafka.clients.consumer.ConsumerRecord<String, String> record) {

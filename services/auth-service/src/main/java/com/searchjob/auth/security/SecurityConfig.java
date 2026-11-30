@@ -54,7 +54,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            @Value("${app.expose-api-docs:true}") boolean exposeApiDocs) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -71,13 +73,17 @@ public class SecurityConfig {
                     "/api/v1/auth/verify-otp",
                     "/api/v1/auth/reset-password"
                 ).permitAll()
-                .requestMatchers("/actuator/**", "/health", "/ready").permitAll()
+                .requestMatchers("/health", "/ready", "/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/actuator/**").access((authentication, context) ->
+                        new org.springframework.security.authorization.AuthorizationDecision(exposeApiDocs))
                 .requestMatchers(
                     "/swagger-ui/**",
                     "/swagger-ui.html",
                     "/v3/api-docs/**"
-                ).permitAll()
+                ).access((authentication, context) ->
+                        new org.springframework.security.authorization.AuthorizationDecision(exposeApiDocs))
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             );
 

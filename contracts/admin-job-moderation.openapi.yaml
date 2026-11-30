@@ -1,0 +1,220 @@
+openapi: 3.0.3
+info:
+  title: TalentAI Admin Job Moderation API
+  version: 1.0.0
+  description: REST contract for Admin Job Moderation in job-posting-service. Requires ROLE_ADMIN.
+paths:
+  /api/v1/admin/jobs:
+    get:
+      operationId: listAdminJobs
+      summary: List job postings across all statuses with search, company/status filters, and pagination
+      tags: [Admin Job Moderation]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 100 }
+        - name: companyId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, enum: [DRAFT, PENDING_REVIEW, ACTIVE, REJECTED, PAUSED, CLOSED, EXPIRED, HIDDEN] }
+        - name: includeDeleted
+          in: query
+          schema: { type: boolean, default: false }
+        - name: page
+          in: query
+          schema: { type: integer, default: 0, minimum: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
+        - name: sort
+          in: query
+          schema: { type: string, default: 'createdAt,desc' }
+      responses:
+        '200':
+          description: Paginated list of jobs
+
+  /api/v1/admin/jobs/{id}:
+    get:
+      operationId: getAdminJobDetail
+      summary: Get full job posting detail including moderation and soft-delete fields
+      tags: [Admin Job Moderation]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Job detail
+        '404':
+          description: JOB_NOT_FOUND
+
+  /api/v1/admin/jobs/{id}/approve:
+    patch:
+      operationId: approveAdminJob
+      summary: Approve a PENDING_REVIEW job posting
+      tags: [Admin Job Moderation]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminJobApproveRequest'
+      responses:
+        '200':
+          description: Job approved (ACTIVE)
+        '409':
+          description: INVALID_JOB_TRANSITION
+
+  /api/v1/admin/jobs/{id}/reject:
+    patch:
+      operationId: rejectAdminJob
+      summary: Reject a PENDING_REVIEW job posting with reason
+      tags: [Admin Job Moderation]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminJobReasonRequest'
+      responses:
+        '200':
+          description: Job rejected (REJECTED)
+        '409':
+          description: INVALID_JOB_TRANSITION
+
+  /api/v1/admin/jobs/{id}/hide:
+    patch:
+      operationId: hideAdminJob
+      summary: Hide/lock a job posting with reason
+      tags: [Admin Job Moderation]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminJobReasonRequest'
+      responses:
+        '200':
+          description: Job hidden (HIDDEN)
+        '409':
+          description: JOB_ALREADY_HIDDEN
+
+  /api/v1/admin/jobs/{id}/unhide:
+    patch:
+      operationId: unhideAdminJob
+      summary: Unhide a HIDDEN job posting back to PAUSED
+      tags: [Admin Job Moderation]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminJobReasonRequest'
+      responses:
+        '200':
+          description: Job unhidden (PAUSED)
+        '409':
+          description: JOB_NOT_HIDDEN
+
+  /api/v1/admin/jobs/{id}/soft-delete:
+    post:
+      operationId: softDeleteAdminJob
+      summary: Soft-delete a job posting with reason and preserve data as evidence
+      tags: [Admin Job Moderation]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminJobReasonRequest'
+      responses:
+        '200':
+          description: Job soft-deleted
+        '409':
+          description: JOB_ALREADY_DELETED
+
+  /api/v1/admin/jobs/{id}/history:
+    get:
+      operationId: getAdminJobHistory
+      summary: Get moderation action history for a job posting
+      tags: [Admin Job Moderation]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: page
+          in: query
+          schema: { type: integer, default: 0, minimum: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
+      responses:
+        '200':
+          description: Paginated moderation logs
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    AdminJobReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+    AdminJobApproveRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500

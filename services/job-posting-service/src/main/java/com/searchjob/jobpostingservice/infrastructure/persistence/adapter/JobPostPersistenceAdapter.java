@@ -74,8 +74,16 @@ public class JobPostPersistenceAdapter implements com.searchjob.jobpostingservic
         target.setUpdatedAt(source.getUpdatedAt());
         target.setDeleted(source.isDeleted());
         target.setDeletedAt(source.getDeletedAt());
+        target.setDeletedBy(source.getDeletedBy());
+        target.setDeleteReason(source.getDeleteReason());
         target.setClosedAt(source.getClosedAt());
         target.setCloseReason(source.getCloseReason());
+        target.setReviewedBy(source.getReviewedBy());
+        target.setReviewedAt(source.getReviewedAt());
+        target.setModerationNote(source.getModerationNote());
+        target.setHiddenAt(source.getHiddenAt());
+        target.setHiddenBy(source.getHiddenBy());
+        target.setHiddenReason(source.getHiddenReason());
         target.setCreatedBy(source.getCreatedBy());
         target.setCategory(source.getCategory() == null ? null : em.getReference(com.searchjob.jobpostingservice.infrastructure.persistence.entity.JobCategory.class, source.getCategory().getCategoryId()));
         Set<Long> desired = new HashSet<>();

@@ -1,0 +1,259 @@
+openapi: 3.0.3
+info:
+  title: TalentAI Admin User & Company Management API
+  version: 1.0.0
+  description: >
+    REST contract for Admin User Management (auth-service) and Company Suspension/Restoration
+    (company-service). All timestamps are ISO-8601 UTC. Requires ROLE_ADMIN.
+paths:
+  /api/v1/admin/users:
+    get:
+      operationId: listAdminUsers
+      summary: List users with search, filters, and pagination
+      tags: [Admin User Management]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, minLength: 2, maxLength: 100 }
+        - name: role
+          in: query
+          schema: { type: string, enum: [CANDIDATE, RECRUITER, ADMIN] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, DISABLED] }
+        - name: locked
+          in: query
+          schema: { type: boolean }
+        - name: page
+          in: query
+          schema: { type: integer, default: 0, minimum: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
+        - name: sort
+          in: query
+          schema: { type: string, default: 'createdAt,desc' }
+      responses:
+        '200':
+          description: Paginated list of users
+        '400':
+          description: VALIDATION_FAILED or INVALID_SORT
+        '401':
+          description: Unauthorized or TOKEN_REVOKED
+        '403':
+          description: Forbidden (requires ROLE_ADMIN)
+
+  /api/v1/admin/users/{id}:
+    get:
+      operationId: getAdminUserDetail
+      summary: Get user account details (excludes passwordHash and tokens)
+      tags: [Admin User Management]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: User details
+        '404':
+          description: USER_NOT_FOUND
+
+  /api/v1/admin/users/{id}/lock:
+    patch:
+      operationId: lockAdminUser
+      summary: Lock a non-ADMIN user account with reason and revoke sessions
+      tags: [Admin User Management]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminReasonRequest'
+      responses:
+        '200':
+          description: Account locked; includes best-effort ownedCompanyIds
+        '400':
+          description: VALIDATION_FAILED or SELF_ACTION_FORBIDDEN
+        '403':
+          description: ADMIN_LOCK_FORBIDDEN
+        '404':
+          description: USER_NOT_FOUND
+        '409':
+          description: ALREADY_LOCKED or ACCOUNT_ALREADY_DISABLED
+
+  /api/v1/admin/users/{id}/unlock:
+    patch:
+      operationId: unlockAdminUser
+      summary: Unlock a locked user account
+      tags: [Admin User Management]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminReasonRequest'
+      responses:
+        '200':
+          description: Account unlocked
+        '404':
+          description: USER_NOT_FOUND
+        '409':
+          description: ACCOUNT_NOT_LOCKED
+
+  /api/v1/admin/users/{id}/roles:
+    put:
+      operationId: updateAdminUserRoles
+      summary: Update user roles (including granting/revoking ADMIN)
+      tags: [Admin User Management]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRolesRequest'
+      responses:
+        '200':
+          description: Roles updated and existing sessions revoked
+        '400':
+          description: VALIDATION_FAILED or SELF_DEMOTE_FORBIDDEN
+        '404':
+          description: USER_NOT_FOUND
+        '409':
+          description: ROLES_UNCHANGED, LAST_ADMIN_FORBIDDEN, or USER_OWNS_COMPANY
+        '503':
+          description: UPSTREAM_UNAVAILABLE
+
+  /api/v1/admin/users/{id}/history:
+    get:
+      operationId: getAdminUserHistory
+      summary: Get user moderation action history
+      tags: [Admin User Management]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: action
+          in: query
+          schema: { type: string, enum: [LOCK, UNLOCK, ROLE_UPDATE] }
+        - name: page
+          in: query
+          schema: { type: integer, default: 0, minimum: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
+      responses:
+        '200':
+          description: Paginated action history
+        '404':
+          description: USER_NOT_FOUND
+
+  /api/v1/admin/companies/{id}/suspend:
+    patch:
+      operationId: suspendCompany
+      summary: Suspend a company profile
+      tags: [Admin Company Management]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminReasonRequest'
+      responses:
+        '200':
+          description: Company suspended
+        '404':
+          description: COMPANY_NOT_FOUND
+        '409':
+          description: COMPANY_ALREADY_SUSPENDED
+
+  /api/v1/admin/companies/{id}/restore:
+    patch:
+      operationId: restoreCompany
+      summary: Restore a suspended company profile (preserves verificationStatus)
+      tags: [Admin Company Management]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminReasonRequest'
+      responses:
+        '200':
+          description: Company restored
+        '404':
+          description: COMPANY_NOT_FOUND
+        '409':
+          description: COMPANY_NOT_SUSPENDED
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    AdminReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+    UpdateUserRolesRequest:
+      type: object
+      required: [roles, reason]
+      properties:
+        roles:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [CANDIDATE, RECRUITER, ADMIN]
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500

@@ -22,9 +22,10 @@ public class ManagedJobPostService extends JobPostService {
       JobCategoryRepository categories,
       SkillRepository skills,
       CompanyVisibilityPort visibility,
+      UserVisibilityPort userVisibility,
       Clock clock,
       JobLocationService jobLocations) {
-    super(jobs, categories, skills, visibility, clock, jobLocations);
+    super(jobs, categories, skills, visibility, userVisibility, clock, jobLocations);
   }
 
   @Override

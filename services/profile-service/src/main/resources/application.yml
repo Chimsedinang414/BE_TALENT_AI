@@ -25,6 +25,9 @@ management:
       probes:
         enabled: true
 
+app:
+  expose-api-docs: ${EXPOSE_API_DOCS:true}
+
 jwt:
   secret: ${JWT_SECRET}
 

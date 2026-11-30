@@ -1,10 +1,13 @@
 package com.searchjob.auth.config;
 
+import com.searchjob.auth.application.port.in.AdminUserUseCases;
 import com.searchjob.auth.application.port.in.AuthUseCases;
 import com.searchjob.auth.application.port.in.PasswordUseCases;
 import com.searchjob.auth.application.port.in.RbacUseCases;
 import com.searchjob.auth.application.port.in.SeedRbacUseCase;
 import com.searchjob.auth.application.port.in.SocialAuthUseCase;
+import com.searchjob.auth.application.port.out.AuthOutboxPersistencePort;
+import com.searchjob.auth.application.port.out.CompanyOwnershipPort;
 import com.searchjob.auth.application.port.out.EmailNotificationPort;
 import com.searchjob.auth.application.port.out.LoginAttemptPort;
 import com.searchjob.auth.application.port.out.PasswordHasherPort;
@@ -17,7 +20,9 @@ import com.searchjob.auth.application.port.out.SocialTokenVerifierPort;
 import com.searchjob.auth.application.port.out.TokenProviderPort;
 import com.searchjob.auth.application.port.out.TokenRevocationPort;
 import com.searchjob.auth.application.port.out.TransactionPort;
+import com.searchjob.auth.application.port.out.UserActionLogPersistencePort;
 import com.searchjob.auth.application.port.out.UserPersistencePort;
+import com.searchjob.auth.application.service.AdminUserApplicationService;
 import com.searchjob.auth.application.service.AuthApplicationService;
 import com.searchjob.auth.application.service.PasswordApplicationService;
 import com.searchjob.auth.application.service.RbacApplicationService;
@@ -27,6 +32,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Clock;
 import java.util.List;
 
 /**
@@ -108,5 +114,30 @@ public class AuthUseCaseConfig {
             PermissionPersistencePort permissionPort,
             TransactionPort transactionPort) {
         return new RbacSeedApplicationService(rolePort, permissionPort, transactionPort);
+    }
+
+    @Bean
+    public AdminUserUseCases adminUserUseCases(
+            UserPersistencePort userPort,
+            RolePersistencePort rolePort,
+            RefreshTokenPersistencePort refreshTokenPort,
+            TokenRevocationPort tokenRevocationPort,
+            TokenProviderPort tokenProviderPort,
+            UserActionLogPersistencePort actionLogPort,
+            AuthOutboxPersistencePort outboxPort,
+            CompanyOwnershipPort companyOwnershipPort,
+            TransactionPort transactionPort) {
+        return new AdminUserApplicationService(
+                userPort,
+                rolePort,
+                refreshTokenPort,
+                tokenRevocationPort,
+                tokenProviderPort,
+                actionLogPort,
+                outboxPort,
+                companyOwnershipPort,
+                transactionPort,
+                Clock.systemUTC()
+        );
     }
 }

@@ -6,6 +6,7 @@ import com.searchjob.company.application.model.*;
 import com.searchjob.company.application.port.in.CompanyQueryUseCase;
 import com.searchjob.company.application.port.out.CompanyQueries;
 import com.searchjob.company.domain.exception.CompanyException;
+import com.searchjob.company.domain.model.CompanyStatus;
 import com.searchjob.company.domain.model.VerificationStatus;
 import java.util.UUID;
 
@@ -26,12 +27,20 @@ public final class CompanyQueryService implements CompanyQueryUseCase {
   public CompanyResponse getPublic(UUID id) {
     return queries
         .findById(id)
+        .filter(c -> c.status() != CompanyStatus.SUSPENDED)
         .orElseThrow(() -> CompanyException.notFound("COMPANY_NOT_FOUND", "Company not found"));
   }
 
   public CompanyPageResponse listForAdmin(VerificationStatus status, int page, int size) {
+    return listForAdmin(status, null, null, page, size);
+  }
+
+  @Override
+  public CompanyPageResponse listForAdmin(
+      VerificationStatus verificationStatus, CompanyStatus status, String q, int page, int size) {
     validate(page, size);
-    var result = queries.list(status, PageQuery.of(page, size, "-createdAt", "-id"));
+    var result =
+        queries.list(verificationStatus, status, q, PageQuery.of(page, size, "-createdAt", "-id"));
     return new CompanyPageResponse(
         result.content(), page, size, result.totalElements(), result.getTotalPages());
   }

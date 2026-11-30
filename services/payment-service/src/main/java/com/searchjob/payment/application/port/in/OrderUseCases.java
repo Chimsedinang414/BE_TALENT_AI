@@ -9,6 +9,7 @@ import com.searchjob.payment.domain.model.Transaction;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Inbound port for order lifecycle, querying, and administrative statistics use cases. */
@@ -19,6 +20,10 @@ public interface OrderUseCases {
     Order getOrderById(UUID orderId, UUID currentUserId, boolean isAdmin);
 
     Order getOrderStatus(UUID orderId, UUID currentUserId, boolean isAdmin);
+
+    default Optional<Order> findOrderByOrderCode(Long orderCode) {
+        return Optional.empty();
+    }
 
     Order cancelOrder(UUID orderId, UUID currentUserId, boolean isAdmin, String cancellationReason);
 

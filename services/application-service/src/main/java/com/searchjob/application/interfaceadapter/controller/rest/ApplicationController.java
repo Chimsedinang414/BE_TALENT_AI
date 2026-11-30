@@ -99,7 +99,7 @@ public class ApplicationController {
         return historyUseCase.execute(new GetApplicationHistory.Input(id, actor(auth), bearer), historyPresenter);
     }
     @Tag(name="Hồ sơ ứng tuyển")
-    @Operation(summary="Lấy thông tin tải CV đã nộp", description="Quyền truy cập giống API chi tiết. Trả thông tin tải bản sao CV đã lưu khi ứng tuyển, không trả trực tiếp nội dung file.")
+    @Operation(summary="Lấy bản sao CV đã nộp", description="Nhà tuyển dụng của đúng công ty và ứng viên sở hữu đơn gọi endpoint này. Trả thông tin tải bản sao CV lưu lúc nộp, không đọc GET /api/v1/cvs/{id}. Không thuộc phạm vi đơn trả 404.")
     @ApiResponse(responseCode="200", description="Thành công")
     @ApiResponse(responseCode="404", description="Tài nguyên không tồn tại hoặc không thuộc phạm vi truy cập", content=@Content(schema=@Schema(implementation=ApiErrors.ErrorBody.class)))
     @GetMapping("/applications/{id}/resume") @PreAuthorize(READ)

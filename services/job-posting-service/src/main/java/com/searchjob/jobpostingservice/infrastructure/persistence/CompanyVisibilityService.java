@@ -11,19 +11,37 @@ import java.util.UUID;
 public class CompanyVisibilityService implements com.searchjob.jobpostingservice.application.port.CompanyVisibilityPort {
     private final JdbcTemplate jdbc;
     private final Clock clock;
+
     public CompanyVisibilityService(JdbcTemplate jdbc, Clock clock) {
         this.jdbc = jdbc;
         this.clock = clock;
     }
+
     public void record(CompanyClient.Company company) {
-        record(company.id(), "VERIFIED".equals(company.verificationStatus()), clock.instant());
+        boolean eligible = "VERIFIED".equals(company.verificationStatus())
+                && !"SUSPENDED".equals(company.status());
+        record(company.id(), eligible, clock.instant());
     }
+
     public void record(UUID companyId, boolean eligible, Instant observedAt) {
         jdbc.update("""
-                INSERT INTO jobs.company_visibility(company_id,eligible,checked_at) VALUES (?,?,?)
+                INSERT INTO jobs.company_visibility(company_id,eligible,company_status,checked_at) VALUES (?,?,'ACTIVE',?)
                 ON CONFLICT (company_id) DO UPDATE SET eligible=excluded.eligible,
                     checked_at=excluded.checked_at
                 WHERE jobs.company_visibility.checked_at <= excluded.checked_at
                 """, companyId, eligible, Timestamp.from(observedAt));
+    }
+
+    @Override
+    public void recordStatus(UUID companyId, String companyStatus, Instant observedAt) {
+        String normalizedStatus = "SUSPENDED".equals(companyStatus) ? "SUSPENDED" : "ACTIVE";
+        boolean eligible = "ACTIVE".equals(normalizedStatus);
+        jdbc.update("""
+                INSERT INTO jobs.company_visibility(company_id,eligible,company_status,checked_at) VALUES (?,?,?,?)
+                ON CONFLICT (company_id) DO UPDATE SET company_status=excluded.company_status,
+                    eligible=excluded.eligible,
+                    checked_at=excluded.checked_at
+                WHERE jobs.company_visibility.checked_at <= excluded.checked_at
+                """, companyId, eligible, normalizedStatus, Timestamp.from(observedAt));
     }
 }

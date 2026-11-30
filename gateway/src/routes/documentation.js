@@ -1,9 +1,17 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const swaggerUi = require('swagger-ui-dist');
+const { parse } = require('yaml');
 const { services } = require('../config/routes');
 const { attachSwaggerAuth, isSwaggerAuthEnabled, LOGOUT_PATH } = require('../middleware/swaggerAuth');
+
+const staticDocuments = [
+  { key: 'admin', name: 'Admin API', file: path.join(__dirname, '..', 'openapi', 'admin-api.yaml') },
+  { key: 'cv', name: 'CV Access', file: path.join(__dirname, '..', 'openapi', 'cv-access.yaml') },
+];
 
 const documents = [
   { key: 'auth', name: 'Auth Service' },
@@ -44,8 +52,8 @@ function createDocumentationRouter(upstreams = services, options = {}) {
 <script src="/docs/assets/swagger-ui-standalone-preset.js"></script><script src="/docs/initializer.js"></script></body></html>`));
   router.get('/docs/initializer.js', (_req, res) => {
     const options = {
-      urls: documents.map(({ key, name }) => ({ name, url: `/docs/openapi/${key}` })),
-      'urls.primaryName': 'Auth Service',
+      urls: [...staticDocuments, ...documents].map(({ key, name }) => ({ name, url: `/docs/openapi/${key}` })),
+      'urls.primaryName': 'Admin API',
       dom_id: '#swagger-ui',
       deepLinking: true,
       validatorUrl: null,
@@ -58,6 +66,12 @@ function createDocumentationRouter(upstreams = services, options = {}) {
     };`);
   });
   router.get('/docs/openapi/:service', async (req, res) => {
+    const staticDocument = staticDocuments.find(({ key }) => key === req.params.service);
+    if (staticDocument) {
+      const specification = parse(fs.readFileSync(staticDocument.file, 'utf8'));
+      specification.servers = [{ url: '/', description: 'TalentAI API Gateway' }];
+      return res.set('Cache-Control', 'no-store').json(specification);
+    }
     const document = documents.find(({ key }) => key === req.params.service);
     if (!document) return res.status(404).json({ error: { code: 'DOCUMENTATION_NOT_FOUND' } });
     try {

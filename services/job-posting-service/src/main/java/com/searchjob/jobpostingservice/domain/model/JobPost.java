@@ -71,9 +71,25 @@ public class JobPost {
 
     private Instant deletedAt;
 
+    private UUID deletedBy;
+
+    private String deleteReason;
+
     private Instant closedAt;
 
     private String closeReason;
+
+    private UUID reviewedBy;
+
+    private Instant reviewedAt;
+
+    private String moderationNote;
+
+    private Instant hiddenAt;
+
+    private UUID hiddenBy;
+
+    private String hiddenReason;
 
     private UUID createdBy;
 

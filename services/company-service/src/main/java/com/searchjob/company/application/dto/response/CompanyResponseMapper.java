@@ -12,6 +12,8 @@ public final class CompanyResponseMapper {
         c.getId(),
         c.getName(),
         c.getVerificationStatus(),
+        c.getStatus(),
+        c.getSuspendedAt(),
         c.getLogoUrl(),
         c.getCoverImageUrl(),
         c.getDescription(),

@@ -8,6 +8,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -20,6 +21,7 @@ public class RedisTokenRevocationAdapter implements TokenRevocationPort {
 
     private static final String TOKEN_PREFIX = "blacklist:token:";
     private static final String USER_PREFIX = "blacklist:user:";
+    private static final String REVOKED_USER_PREFIX = "revoked:user:";
 
     private final ObjectProvider<StringRedisTemplate> redisTemplateProvider;
 
@@ -67,6 +69,27 @@ public class RedisTokenRevocationAdapter implements TokenRevocationPort {
             log.info("[TokenBlacklist] User blacklisted: userId={}, ttl={}s", userId, effectiveTtl);
         } catch (Exception e) {
             log.error("[TokenBlacklist] Failed to blacklist userId={}: {}", userId, e.getMessage());
+        }
+    }
+
+    @Override
+    public void revokeUserTokensAfter(UUID userId, Instant validAfter, long ttlSeconds) {
+        if (userId == null || validAfter == null) {
+            return;
+        }
+        StringRedisTemplate redisTemplate = redisTemplateProvider.getIfAvailable();
+        if (redisTemplate == null) {
+            log.warn("[TokenRevocation] StringRedisTemplate is not available; skipping revocation for userId={}", userId);
+            return;
+        }
+
+        long effectiveTtl = Math.max(ttlSeconds, 1);
+        String epochSec = String.valueOf(validAfter.getEpochSecond());
+        try {
+            redisTemplate.opsForValue().set(REVOKED_USER_PREFIX + userId, epochSec, Duration.ofSeconds(effectiveTtl));
+            log.info("[TokenRevocation] User tokens revoked up to epoch={} for userId={}, ttl={}s", epochSec, userId, effectiveTtl);
+        } catch (Exception e) {
+            log.error("[TokenRevocation] Failed to write revoked:user:{} to Redis: {}", userId, e.getMessage());
         }
     }
 }

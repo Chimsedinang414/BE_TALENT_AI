@@ -73,7 +73,7 @@ public class AuthPersistenceMapper {
         Set<Role> roles = entity.getRoles() != null
                 ? entity.getRoles().stream().map(this::toDomain).collect(Collectors.toSet())
                 : new HashSet<>();
-        return new User(
+        User user = new User(
                 entity.getId(),
                 entity.getEmail(),
                 entity.getPasswordHash(),
@@ -87,6 +87,12 @@ public class AuthPersistenceMapper {
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
         );
+        user.setLockedAt(entity.getLockedAt());
+        user.setLockedReason(entity.getLockedReason());
+        user.setLockedBy(entity.getLockedBy());
+        user.setTokensValidAfter(entity.getTokensValidAfter());
+        user.setVersion(entity.getVersion());
+        return user;
     }
 
     public UserJpaEntity toEntity(User domain) {
@@ -107,6 +113,11 @@ public class AuthPersistenceMapper {
                 ? domain.getRoles().stream().map(this::toEntity).collect(Collectors.toSet())
                 : new HashSet<>();
         entity.setRoles(roles);
+        entity.setLockedAt(domain.getLockedAt());
+        entity.setLockedReason(domain.getLockedReason());
+        entity.setLockedBy(domain.getLockedBy());
+        entity.setTokensValidAfter(domain.getTokensValidAfter());
+        entity.setVersion(domain.getVersion());
         entity.setCreatedAt(domain.getCreatedAt());
         entity.setUpdatedAt(domain.getUpdatedAt());
         return entity;

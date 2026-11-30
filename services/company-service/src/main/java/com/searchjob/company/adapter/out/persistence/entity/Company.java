@@ -1,5 +1,6 @@
 package com.searchjob.company.adapter.out.persistence.entity;
 
+import com.searchjob.company.domain.model.CompanyStatus;
 import com.searchjob.company.domain.model.VerificationStatus;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
@@ -50,6 +51,21 @@ public class Company {
     @Enumerated(EnumType.STRING)
     @Column(name = "verification_status", nullable = false, length = 20)
     private VerificationStatus verificationStatus = VerificationStatus.UNVERIFIED;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 30)
+    private CompanyStatus status = CompanyStatus.ACTIVE;
+
+    @Column(name = "suspended_at")
+    private Instant suspendedAt;
+
+    @Size(max = 500)
+    @Column(name = "suspended_reason", length = 500)
+    private String suspendedReason;
+
+    @Column(name = "suspended_by")
+    private UUID suspendedBy;
 
     @Size(max = 2048)
     @Column(name = "logo_url", length = 2048)

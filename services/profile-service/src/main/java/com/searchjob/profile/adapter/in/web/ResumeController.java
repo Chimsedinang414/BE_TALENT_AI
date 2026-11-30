@@ -89,31 +89,23 @@ public class ResumeController {
     }
 
     @Operation(
-            summary = "Lấy chi tiết một CV (Dành cho Ứng viên hoặc Nhà tuyển dụng)",
-            description = "Trả về thông tin chi tiết của một CV theo ID. Yêu cầu đăng nhập. Nếu là Ứng viên (ROLE_CANDIDATE) thì chỉ xem được CV của chính mình. Nếu là Nhà tuyển dụng (ROLE_RECRUITER) hoặc Quản trị viên (ROLE_ADMIN) thì có thể xem CV của ứng viên."
+            summary = "Lấy chi tiết CV của chính ứng viên",
+            description = "Chỉ chủ CV (ROLE_CANDIDATE) được gọi. Nhà tuyển dụng không dùng endpoint này. CV đã nộp xem qua GET /api/v1/applications/{applicationId}/resume trên Application Service. Không phải chủ CV trả 404."
     )
     @ApiResponse(responseCode = "200", description = "Lấy chi tiết CV thành công")
     @ApiResponse(responseCode = "401", description = "Chưa xác thực hoặc token không hợp lệ", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    @ApiResponse(responseCode = "403", description = "Không có quyền truy cập CV này", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    @ApiResponse(responseCode = "404", description = "Không tìm thấy CV", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy CV hoặc người gọi không phải chủ CV", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/{id}")
     public Map<String, Object> get(
             @Parameter(hidden = true) Authentication authentication,
             @Parameter(description = "Mã định danh (ID) của CV", example = "d4e5f6a7-b8c9-0d1e-2f3a-4b5c6d7e8f9a")
             @PathVariable String id) {
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập để xem CV");
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof ProfilePrincipal principal)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "CV not found");
         }
-        boolean isRecruiterOrAdmin = authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER") || a.getAuthority().equals("ROLE_ADMIN"));
-        if (isRecruiterOrAdmin) {
-            return webMapper.envelope(webMapper.toResponse(resumeUseCases.getResumeForRecruiter(id)));
-        }
-        if (authentication.getPrincipal() instanceof ProfilePrincipal principal) {
-            return webMapper.envelope(webMapper.toResponse(
-                    resumeUseCases.getCandidateResume(principal.userId(), id)));
-        }
-        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền truy cập tài nguyên này");
+        return webMapper.envelope(webMapper.toResponse(
+                resumeUseCases.getCandidateResume(principal.userId(), id)));
     }
 
     @Operation(

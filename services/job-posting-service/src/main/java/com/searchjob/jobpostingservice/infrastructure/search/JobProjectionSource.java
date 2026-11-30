@@ -25,13 +25,21 @@ public class JobProjectionSource {
     var rows = entities.fetchDetailsByIds(List.of(id));
     if (rows.isEmpty()) return Optional.empty();
     var job = JobPersistenceMapper.toDomain(rows.getFirst());
-    boolean eligible =
+    boolean companyEligible =
         Boolean.TRUE.equals(
             jdbc.queryForObject(
                 "SELECT EXISTS(SELECT 1 FROM jobs.company_visibility WHERE company_id=? AND"
-                    + " eligible=true)",
+                    + " eligible=true AND company_status='ACTIVE')",
                 Boolean.class,
                 job.getCompanyId()));
+    boolean creatorLocked =
+        job.getCreatedBy() != null
+            && Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                    "SELECT EXISTS(SELECT 1 FROM jobs.user_visibility WHERE user_id=? AND locked=true)",
+                    Boolean.class,
+                    job.getCreatedBy()));
+    boolean eligible = companyEligible && !creatorLocked;
     // Preserve stored status; time-dependent expiration is evaluated by the query, not frozen at
     // projection time.
     var data = JobPostResponse.from(job, Instant.MIN);
@@ -109,6 +117,13 @@ public class JobProjectionSource {
         ids.addAll(
             jdbc.queryForList(
                 "SELECT job_post_id FROM jobs.job_posts WHERE company_id=?",
+                UUID.class,
+                UUID.fromString(id)));
+    if (event.table().equals("user_visibility"))
+      for (String id : event.values("user_id"))
+        ids.addAll(
+            jdbc.queryForList(
+                "SELECT job_post_id FROM jobs.job_posts WHERE created_by=?",
                 UUID.class,
                 UUID.fromString(id)));
     return ids;

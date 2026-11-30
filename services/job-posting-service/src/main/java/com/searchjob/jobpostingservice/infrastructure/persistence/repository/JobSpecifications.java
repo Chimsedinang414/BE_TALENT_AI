@@ -15,9 +15,21 @@ public final class JobSpecifications {
         var company = companies.from(CompanyVisibility.class);
         companies.select(company.get("companyId")).where(
                 cb.equal(company.get("companyId"), job.get("companyId")),
-                cb.isTrue(company.get("eligible")));
-        return cb.and(cb.isFalse(job.get("isDeleted")), cb.equal(job.get("status"), PostStatus.ACTIVE),
-                cb.greaterThan(job.get("deadline"), now), cb.exists(companies));
+                cb.isTrue(company.get("eligible")),
+                cb.equal(company.get("companyStatus"), "ACTIVE"));
+
+        var lockedUsers = query.subquery(java.util.UUID.class);
+        var lockedUser = lockedUsers.from(UserVisibility.class);
+        lockedUsers.select(lockedUser.get("userId")).where(
+                cb.equal(lockedUser.get("userId"), job.get("createdBy")),
+                cb.isTrue(lockedUser.get("locked")));
+
+        return cb.and(
+                cb.isFalse(job.get("isDeleted")),
+                cb.equal(job.get("status"), PostStatus.ACTIVE),
+                cb.greaterThan(job.get("deadline"), now),
+                cb.exists(companies),
+                cb.not(cb.exists(lockedUsers)));
     }
     public static Specification<JobPost> visible(Instant now) {
         return (root, query, cb) -> visible(root, query, cb, now);
@@ -73,6 +85,32 @@ public final class JobSpecifications {
             return cb.and(predicates.toArray(Predicate[]::new));
         };
     }
+    public static Specification<JobPost> adminFilter(
+            String q,
+            java.util.UUID companyId,
+            PostStatus status,
+            boolean includeDeleted) {
+        return (root, query, cb) -> {
+            var predicates = new java.util.ArrayList<Predicate>();
+            if (!includeDeleted) {
+                predicates.add(cb.isFalse(root.get("isDeleted")));
+            }
+            if (companyId != null) {
+                predicates.add(cb.equal(root.get("companyId"), companyId));
+            }
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (text(q)) {
+                String pattern = pattern(q);
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("title")), pattern, '\\'),
+                        cb.like(cb.lower(root.get("description")), pattern, '\\')));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+    }
+
     private static boolean text(String value) { return value != null && !value.isBlank(); }
     private static String pattern(String value) {
         return "%" + value.strip().toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";

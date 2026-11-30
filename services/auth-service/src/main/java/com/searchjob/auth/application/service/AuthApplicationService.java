@@ -108,8 +108,6 @@ public class AuthApplicationService implements AuthUseCases {
                 throw new InvalidCredentialsException("Invalid email or password");
             }
 
-            user.assertActive("Your account has been disabled");
-
             if (user.getPasswordHash() == null) {
                 throw new InvalidCredentialsException(
                         "Account was registered using a social provider. Please sign in with Google or Facebook, or reset your password.");
@@ -118,6 +116,9 @@ public class AuthApplicationService implements AuthUseCases {
                 recordFailedAttemptAndThrowIfLocked(email);
                 throw new InvalidCredentialsException("Invalid email or password");
             }
+
+            // Check lock/disabled status only after password verification to avoid leaking account status.
+            user.assertActive("Your account has been disabled");
 
             if (loginAttemptPort != null) {
                 loginAttemptPort.clearFailedAttempts(email);

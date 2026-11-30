@@ -38,8 +38,16 @@ public final class JobPersistenceMapper {
         result.setUpdatedAt(source.getUpdatedAt());
         result.setDeleted(source.isDeleted());
         result.setDeletedAt(source.getDeletedAt());
+        result.setDeletedBy(source.getDeletedBy());
+        result.setDeleteReason(source.getDeleteReason());
         result.setClosedAt(source.getClosedAt());
         result.setCloseReason(source.getCloseReason());
+        result.setReviewedBy(source.getReviewedBy());
+        result.setReviewedAt(source.getReviewedAt());
+        result.setModerationNote(source.getModerationNote());
+        result.setHiddenAt(source.getHiddenAt());
+        result.setHiddenBy(source.getHiddenBy());
+        result.setHiddenReason(source.getHiddenReason());
         result.setCreatedBy(source.getCreatedBy());
         result.setVersion(source.getVersion());
         if (details) result.setCategory(toDomain(source.getCategory()));

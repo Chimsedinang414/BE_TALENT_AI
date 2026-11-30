@@ -22,6 +22,11 @@ public class User {
     private UserStatus status = UserStatus.ACTIVE;
     private boolean emailVerified;
     private Set<Role> roles = new HashSet<>();
+    private Instant lockedAt;
+    private String lockedReason;
+    private UUID lockedBy;
+    private Instant tokensValidAfter;
+    private long version;
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -147,6 +152,40 @@ public class User {
                 .anyMatch(permission -> permission.matches(resource, action));
     }
 
+    public boolean isLocked() {
+        return status == UserStatus.DISABLED && lockedAt != null;
+    }
+
+    public boolean hasRole(RoleName roleName) {
+        return roles.stream().anyMatch(role -> role.getName() == roleName);
+    }
+
+    public void lock(UUID adminId, String reason, Instant now) {
+        this.status = UserStatus.DISABLED;
+        this.lockedAt = now;
+        this.lockedReason = reason;
+        this.lockedBy = adminId;
+        this.tokensValidAfter = now;
+    }
+
+    public void unlock() {
+        this.status = UserStatus.ACTIVE;
+        this.lockedAt = null;
+        this.lockedReason = null;
+        this.lockedBy = null;
+    }
+
+    public void updateRoles(Set<Role> newRoles, Instant now) {
+        this.roles = newRoles != null ? new HashSet<>(newRoles) : new HashSet<>();
+        this.tokensValidAfter = now;
+    }
+
+    public boolean isTokenRevoked(Instant issuedAt) {
+        return tokensValidAfter != null
+                && issuedAt != null
+                && issuedAt.getEpochSecond() <= tokensValidAfter.getEpochSecond();
+    }
+
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public String getEmail() { return email; }
@@ -167,6 +206,16 @@ public class User {
     public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
     public Set<Role> getRoles() { return roles; }
     public void setRoles(Set<Role> roles) { this.roles = roles != null ? roles : new HashSet<>(); }
+    public Instant getLockedAt() { return lockedAt; }
+    public void setLockedAt(Instant lockedAt) { this.lockedAt = lockedAt; }
+    public String getLockedReason() { return lockedReason; }
+    public void setLockedReason(String lockedReason) { this.lockedReason = lockedReason; }
+    public UUID getLockedBy() { return lockedBy; }
+    public void setLockedBy(UUID lockedBy) { this.lockedBy = lockedBy; }
+    public Instant getTokensValidAfter() { return tokensValidAfter; }
+    public void setTokensValidAfter(Instant tokensValidAfter) { this.tokensValidAfter = tokensValidAfter; }
+    public long getVersion() { return version; }
+    public void setVersion(long version) { this.version = version; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

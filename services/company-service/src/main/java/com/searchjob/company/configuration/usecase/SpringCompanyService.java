@@ -2,6 +2,7 @@ package com.searchjob.company.configuration.usecase;
 
 import com.searchjob.company.application.dto.request.CompanyUpsertRequest;
 import com.searchjob.company.application.dto.response.CompanyResponse;
+import com.searchjob.company.application.model.RequestContext;
 import com.searchjob.company.application.port.out.*;
 import com.searchjob.company.application.service.CompanyService;
 import com.searchjob.company.domain.model.VerificationStatus;
@@ -16,8 +17,9 @@ public class SpringCompanyService extends CompanyService {
       CompanyCommandStore companies,
       IndustryRepository industries,
       LocationRepository locations,
-      CompanyEvents events) {
-    super(companies, industries, locations, events);
+      CompanyEvents events,
+      AuditLogWriter auditLogWriter) {
+    super(companies, industries, locations, events, auditLogWriter);
   }
 
   @Override
@@ -33,5 +35,15 @@ public class SpringCompanyService extends CompanyService {
   @Override
   public CompanyResponse decideVerification(UUID id, VerificationStatus status) {
     return super.decideVerification(id, status);
+  }
+
+  @Override
+  public CompanyResponse suspendCompany(UUID companyId, UUID adminId, String reason, RequestContext context) {
+    return super.suspendCompany(companyId, adminId, reason, context);
+  }
+
+  @Override
+  public CompanyResponse restoreCompany(UUID companyId, UUID adminId, String reason, RequestContext context) {
+    return super.restoreCompany(companyId, adminId, reason, context);
   }
 }

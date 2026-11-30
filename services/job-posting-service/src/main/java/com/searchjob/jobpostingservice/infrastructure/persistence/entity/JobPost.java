@@ -105,10 +105,29 @@ public class JobPost {
 
     private Instant deletedAt;
 
+    private UUID deletedBy;
+
+    @Column(length = 500)
+    private String deleteReason;
+
     private Instant closedAt;
 
     @Column(length = 500)
     private String closeReason;
+
+    private UUID reviewedBy;
+
+    private Instant reviewedAt;
+
+    @Column(length = 500)
+    private String moderationNote;
+
+    private Instant hiddenAt;
+
+    private UUID hiddenBy;
+
+    @Column(length = 500)
+    private String hiddenReason;
 
     @Column(nullable = false, updatable = false)
     private UUID createdBy;

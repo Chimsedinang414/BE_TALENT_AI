@@ -15,6 +15,8 @@ public class CompanyVisibility {
     private UUID companyId;
     @Column(nullable = false)
     private boolean eligible;
+    @Column(name = "company_status", nullable = false, length = 30)
+    private String companyStatus = "ACTIVE";
     @Column(nullable = false)
     private Instant checkedAt;
 }

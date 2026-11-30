@@ -1,7 +1,9 @@
 package com.searchjob.payment.adapter.out.gateway.vietqr;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.payment.adapter.out.gateway.DemoCheckoutTokenHelper;
 import com.searchjob.payment.adapter.out.gateway.PaymentSignatureUtils;
+import com.searchjob.payment.config.DemoCheckoutProperties;
 import com.searchjob.payment.config.VietQrProperties;
 import com.searchjob.payment.domain.exception.InvalidSignatureException;
 import com.searchjob.payment.domain.exception.PaymentGatewayException;
@@ -231,6 +233,35 @@ class VietQrAdapterTest {
         assertThatThrownBy(() -> adapter.parseAndVerifyWebhook(payload))
                 .isInstanceOf(InvalidSignatureException.class)
                 .hasMessageContaining("secret is not configured");
+    }
+
+    @Test
+    @DisplayName("should generate signed demo checkout URL and QR image URL when demo mode is enabled")
+    void should_generate_demo_checkout_and_qr_url_when_demo_mode_enabled() {
+        DemoCheckoutProperties demoProps = new DemoCheckoutProperties();
+        demoProps.setEnabled(true);
+        demoProps.setPublicBaseUrl("https://api.talentai.me/");
+        demoProps.setQrImageBaseUrl("https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=");
+        demoProps.setSigningSecret("demo-secret-key-2026");
+
+        DemoCheckoutTokenHelper helper = new DemoCheckoutTokenHelper(demoProps, properties, "");
+        VietQrAdapter demoAdapter = new VietQrAdapter(
+                properties, new ObjectMapper().findAndRegisterModules(), helper);
+
+        PaymentLinkCommand command = new PaymentLinkCommand(
+                1729482103948L, new BigDecimal("499000.00"), "Thanh toan don hang",
+                "https://talentai.vn/return", "https://talentai.vn/cancel");
+
+        PaymentLinkResult result = demoAdapter.createPaymentLink(command);
+
+        assertThat(result.checkoutUrl())
+                .startsWith("https://api.talentai.me/api/v1/webhooks/demo-checkout?")
+                .contains("orderCode=1729482103948")
+                .contains("amount=499000")
+                .contains("sig=");
+        assertThat(result.qrCode())
+                .startsWith("https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=")
+                .contains("demo-checkout");
     }
 
     private String signature(long orderCode, long amount, String reference) {
