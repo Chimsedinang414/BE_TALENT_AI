@@ -439,6 +439,10 @@ paths:
     patch:
       tags: [Companies]
       operationId: suspendCompany
+      description: >-
+        Frontend yêu cầu Admin nhập lý do và xác nhận trước khi gửi.
+        Chỉ đình chỉ doanh nghiệp ACTIVE; giữ nguyên verificationStatus.
+        Trạng thái, lịch sử xử lý và sự kiện outbox được lưu trong cùng giao dịch.
       summary: Đình chỉ doanh nghiệp
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/CompanyId' }]
@@ -450,10 +454,25 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CompanyEnvelope' }
 
+        '400':
+          description: VALIDATION_FAILED - lý do bắt buộc từ 5 đến 500 ký tự, hoặc request không hợp lệ
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: COMPANY_NOT_FOUND
+        '409':
+          description: COMPANY_ALREADY_SUSPENDED
+        '500':
+          description: INTERNAL_ERROR - giao dịch bị rollback nếu không lưu được trạng thái, lịch sử hoặc sự kiện
+
   /api/v1/admin/companies/{id}/restore:
     patch:
       tags: [Companies]
       operationId: restoreCompany
+      description: >-
+        Frontend yêu cầu Admin nhập lý do và xác nhận trước khi gửi.
+        Chỉ khôi phục doanh nghiệp SUSPENDED; giữ nguyên verificationStatus.
+        Trạng thái, lịch sử xử lý và sự kiện outbox được lưu trong cùng giao dịch.
       summary: Khôi phục doanh nghiệp SUSPENDED về ACTIVE
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/CompanyId' }]
@@ -464,6 +483,17 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CompanyEnvelope' }
+
+        '400':
+          description: VALIDATION_FAILED - lý do bắt buộc từ 5 đến 500 ký tự, hoặc request không hợp lệ
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: COMPANY_NOT_FOUND
+        '409':
+          description: COMPANY_NOT_SUSPENDED
+        '500':
+          description: INTERNAL_ERROR - giao dịch bị rollback nếu không lưu được trạng thái, lịch sử hoặc sự kiện
 
   /api/v1/admin/companies/{companyId}/documents:
     get:
