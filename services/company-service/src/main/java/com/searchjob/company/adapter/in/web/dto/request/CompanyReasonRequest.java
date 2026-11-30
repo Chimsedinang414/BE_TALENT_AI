@@ -8,4 +8,7 @@ public record CompanyReasonRequest(
         @Size(min = 5, max = 500, message = "Lý do phải từ 5 đến 500 ký tự")
         String reason
 ) {
+    public CompanyReasonRequest {
+        reason = reason == null ? null : reason.strip();
+    }
 }

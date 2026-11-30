@@ -275,6 +275,15 @@ public class CompanyController {
     }
 
     @PatchMapping("/admin/companies/{id}/suspend")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Doanh nghiệp đã chuyển sang SUSPENDED, giữ nguyên trạng thái xác thực"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Lý do bắt buộc từ 5 đến 500 ký tự sau khi bỏ khoảng trắng đầu/cuối"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa đăng nhập"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Yêu cầu quyền ADMIN"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "COMPANY_NOT_FOUND"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "COMPANY_ALREADY_SUSPENDED"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500", description = "Lỗi lưu trạng thái, lịch sử hoặc sự kiện; giao dịch bị rollback")
+    })
     @Operation(
             summary = "Admin đình chỉ hoạt động doanh nghiệp",
             description = "Chuyển trạng thái doanh nghiệp sang SUSPENDED kèm lý do và ghi nhật ký hệ thống",
@@ -290,6 +299,15 @@ public class CompanyController {
     }
 
     @PatchMapping("/admin/companies/{id}/restore")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Doanh nghiệp đã chuyển sang ACTIVE, giữ nguyên trạng thái xác thực"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Lý do bắt buộc từ 5 đến 500 ký tự sau khi bỏ khoảng trắng đầu/cuối"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa đăng nhập"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Yêu cầu quyền ADMIN"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "COMPANY_NOT_FOUND"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "COMPANY_NOT_SUSPENDED"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500", description = "Lỗi lưu trạng thái, lịch sử hoặc sự kiện; giao dịch bị rollback")
+    })
     @Operation(
             summary = "Admin khôi phục hoạt động doanh nghiệp",
             description = "Chuyển trạng thái doanh nghiệp từ SUSPENDED về ACTIVE, giữ nguyên verificationStatus",

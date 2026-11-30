@@ -144,6 +144,7 @@ public class CompanyService implements CompanyCommandUseCase {
   @Override
   public CompanyResponse suspendCompany(UUID companyId, UUID adminId, String reason, RequestContext context) {
     String normalizedReason = normalizeReason(reason);
+    Objects.requireNonNull(auditLogWriter, "Audit logging is required for company moderation");
     Company company = companies.findByIdForUpdate(companyId)
         .orElseThrow(() -> CompanyException.notFound("COMPANY_NOT_FOUND", "Company not found"));
     if (company.isSuspended()) {
@@ -152,18 +153,16 @@ public class CompanyService implements CompanyCommandUseCase {
     }
     company.suspend(adminId, normalizedReason, Instant.now());
     Company saved = companies.saveAndFlush(company);
-    if (auditLogWriter != null) {
-      auditLogWriter.record(
-          adminId,
-          "ROLE_ADMIN",
-          "SUSPEND",
-          "COMPANY",
-          companyId.toString(),
-          normalizedReason,
-          CompanyStatus.ACTIVE.name(),
-          CompanyStatus.SUSPENDED.name(),
-          context);
-    }
+    auditLogWriter.record(
+        adminId,
+        "ROLE_ADMIN",
+        "SUSPEND",
+        "COMPANY",
+        companyId.toString(),
+        normalizedReason,
+        CompanyStatus.ACTIVE.name(),
+        CompanyStatus.SUSPENDED.name(),
+        context);
     eventOutbox.recordSuspension(saved);
     return response(saved);
   }
@@ -171,6 +170,7 @@ public class CompanyService implements CompanyCommandUseCase {
   @Override
   public CompanyResponse restoreCompany(UUID companyId, UUID adminId, String reason, RequestContext context) {
     String normalizedReason = normalizeReason(reason);
+    Objects.requireNonNull(auditLogWriter, "Audit logging is required for company moderation");
     Company company = companies.findByIdForUpdate(companyId)
         .orElseThrow(() -> CompanyException.notFound("COMPANY_NOT_FOUND", "Company not found"));
     if (!company.isSuspended()) {
@@ -179,18 +179,16 @@ public class CompanyService implements CompanyCommandUseCase {
     }
     company.restore();
     Company saved = companies.saveAndFlush(company);
-    if (auditLogWriter != null) {
-      auditLogWriter.record(
-          adminId,
-          "ROLE_ADMIN",
-          "RESTORE",
-          "COMPANY",
-          companyId.toString(),
-          normalizedReason,
-          CompanyStatus.SUSPENDED.name(),
-          CompanyStatus.ACTIVE.name(),
-          context);
-    }
+    auditLogWriter.record(
+        adminId,
+        "ROLE_ADMIN",
+        "RESTORE",
+        "COMPANY",
+        companyId.toString(),
+        normalizedReason,
+        CompanyStatus.SUSPENDED.name(),
+        CompanyStatus.ACTIVE.name(),
+        context);
     eventOutbox.recordRestoration(saved);
     return response(saved);
   }

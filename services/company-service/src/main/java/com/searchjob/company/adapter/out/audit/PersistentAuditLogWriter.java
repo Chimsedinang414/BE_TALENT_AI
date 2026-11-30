@@ -6,14 +6,11 @@ import com.searchjob.company.adapter.out.persistence.repository.AuditLogReposito
 import com.searchjob.company.application.model.RequestContext;
 import com.searchjob.company.application.port.out.AuditLogWriter;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PersistentAuditLogWriter implements AuditLogWriter {
-    private static final Logger log = LoggerFactory.getLogger(PersistentAuditLogWriter.class);
     private final AuditLogRepository auditLogRepository;
     private final ObjectMapper objectMapper;
     public PersistentAuditLogWriter(AuditLogRepository auditLogRepository, ObjectMapper objectMapper) {
@@ -47,7 +44,9 @@ public class PersistentAuditLogWriter implements AuditLogWriter {
 
             auditLogRepository.save(auditLog);
         } catch (Exception e) {
-            log.warn("Failed to write audit log for action {} on resource {}: {}", action, resourceType, e.getMessage());
+            // Audit history is part of the business transaction. Never commit an
+            // administrative action when its history could not be recorded.
+            throw new IllegalStateException("Could not persist audit history for " + action, e);
         }
     }
 
