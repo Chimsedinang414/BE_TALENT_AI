@@ -69,7 +69,7 @@ public record AdminJobDetailResponse(
                 job.getSalaryCurrency(),
                 job.getIsSalaryNegotiable(),
                 job.getLocation(),
-                job.getLocations().stream().map(JobLocationResponse::from).toList(),
+                JobLocationResponse.from(job),
                 job.getExperienceLevel(),
                 job.getJobType(),
                 job.getWorkMode(),
