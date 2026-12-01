@@ -16,9 +16,15 @@ fi
 docker compose pull --ignore-pull-failures
 
 if [[ "$DEPLOY_INFRA" == "true" ]]; then
-  docker compose -f docker-compose.infra.yml -f docker-compose.yml up -d --remove-orphans
+  docker compose -f docker-compose.infra.yml up -d --wait --wait-timeout 300
+  if ! docker compose up -d --force-recreate --wait --wait-timeout 600 auth-service; then
+    docker compose logs --tail=200 auth-service
+    exit 1
+  fi
+  docker compose up -d
 else
-  docker compose up -d --remove-orphans
+  # Infra services are intentionally outside this Compose config; preserve them as orphans.
+  docker compose up -d
 fi
 
 docker image prune -f
