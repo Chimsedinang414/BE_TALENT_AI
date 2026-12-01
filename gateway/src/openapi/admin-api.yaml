@@ -16,6 +16,7 @@ tags:
   - name: Job categories
   - name: Companies
   - name: Industries
+  - name: Locations
   - name: Reports
   - name: Audit logs
   - name: Orders
@@ -598,6 +599,106 @@ paths:
         '200': { description: Đã xóa }
         '409': { description: Ngành còn công ty }
 
+  /api/v1/admin/locations:
+    get:
+      tags: [Locations]
+      operationId: listAdminLocations
+      summary: Danh sách địa điểm công ty theo tên và ID
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Danh sách địa điểm
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationListEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Locations]
+      operationId: createAdminLocation
+      summary: Thêm địa điểm công ty
+      description: Bỏ khoảng trắng đầu/cuối; tên không trùng khi bỏ qua hoa/thường. Region rỗng được lưu thành null.
+      security: [{ bearerAuth: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Location' }
+      responses:
+        '201':
+          description: Đã tạo địa điểm
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationEnvelope' }
+        '400': { description: VALIDATION_FAILED - tên bắt buộc, tối đa 255 ký tự; region tối đa 100 ký tự }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: LOCATION_ALREADY_EXISTS - tên địa điểm đã tồn tại }
+
+  /api/v1/admin/locations/{id}:
+    parameters: [{ $ref: '#/components/parameters/LocationId' }]
+    get:
+      tags: [Locations]
+      operationId: getAdminLocation
+      summary: Chi tiết địa điểm công ty
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Chi tiết địa điểm
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationEnvelope' }
+        '400': { description: VALIDATION_FAILED - ID phải là số nguyên dương }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: LOCATION_NOT_FOUND }
+    put:
+      tags: [Locations]
+      operationId: updateAdminLocation
+      summary: Cập nhật địa điểm công ty
+      description: Cho phép cập nhật địa điểm đang sử dụng; bỏ region hoặc gửi null/rỗng để xóa region.
+      security: [{ bearerAuth: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Location' }
+      responses:
+        '200':
+          description: Đã cập nhật
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationEnvelope' }
+        '400': { description: VALIDATION_FAILED }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: LOCATION_NOT_FOUND }
+        '409': { description: LOCATION_ALREADY_EXISTS }
+    delete:
+      tags: [Locations]
+      operationId: deleteAdminLocation
+      summary: Xóa địa điểm chưa được công ty sử dụng
+      description: Kiểm tra lại liên kết trong giao dịch xóa. Tính cả công ty bị đình chỉ. Các thay đổi và lịch sử được lưu trong cùng giao dịch.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Đã xóa; trả code 200 và message Success }
+        '400': { description: VALIDATION_FAILED }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: LOCATION_NOT_FOUND }
+        '409': { description: LOCATION_IN_USE - còn công ty liên kết }
+
+  /api/v1/admin/locations/{id}/usage:
+    get:
+      tags: [Locations]
+      operationId: getAdminLocationUsage
+      summary: Kiểm tra địa điểm đang được sử dụng
+      description: Đếm số công ty hiện có locationId tương ứng, bao gồm công ty bị đình chỉ; không đếm lịch sử sử dụng hay tin tuyển dụng.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/LocationId' }]
+      responses:
+        '200':
+          description: Số công ty đang liên kết
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationUsageEnvelope' }
+        '400': { description: VALIDATION_FAILED }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: LOCATION_NOT_FOUND }
+
   /api/v1/admin/reports:
     get:
       tags: [Reports]
@@ -872,6 +973,11 @@ components:
       in: path
       required: true
       schema: { type: integer, format: int64 }
+    LocationId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
     CategoryId:
       name: id
       in: path
@@ -893,6 +999,16 @@ components:
       required: true
       schema: { type: string, format: uuid }
   requestBodies:
+    Location:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string, minLength: 1, maxLength: 255, example: Đà Nẵng }
+              region: { type: string, nullable: true, maxLength: 100, example: Miền Trung }
     Reason:
       required: true
       content:
@@ -1179,6 +1295,40 @@ components:
             data:
               type: array
               items: { $ref: '#/components/schemas/CompanyDocument' }
+    Location:
+      type: object
+      required: [id, name, region]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        region: { type: string, nullable: true }
+    LocationUsage:
+      type: object
+      required: [locationId, inUse, companyCount]
+      properties:
+        locationId: { type: integer, format: int64 }
+        inUse: { type: boolean, example: true }
+        companyCount: { type: integer, format: int64, minimum: 0, example: 5 }
+    LocationEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/Location' }
+    LocationListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items: { $ref: '#/components/schemas/Location' }
+    LocationUsageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/LocationUsage' }
     Industry:
       type: object
       properties:
