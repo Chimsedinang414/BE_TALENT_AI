@@ -3,6 +3,12 @@
 const { routes, services } = require('./routes');
 
 describe('Gateway route ordering', () => {
+  test.each(['/api/v1/admin/locations', '/api/v1/admin/locations/1', '/api/v1/admin/locations/1/usage'])(
+    'routes %s to company-service', (path) => {
+      const route = routes.find((r) => path === r.prefix || path.startsWith(`${r.prefix}/`));
+      expect(route).toBeDefined();
+      expect(route.target).toBe(services.company);
+    });
   test('routes /api/v1/admin/users to auth-service before /api/v1/auth or any /api/v1/users', () => {
     const adminUsersIdx = routes.findIndex((r) => r.prefix === '/api/v1/admin/users');
     const authIdx = routes.findIndex((r) => r.prefix === '/api/v1/auth');
