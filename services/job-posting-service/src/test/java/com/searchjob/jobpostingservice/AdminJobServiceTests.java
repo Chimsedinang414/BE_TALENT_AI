@@ -113,7 +113,7 @@ class AdminJobServiceTests {
         assertThat(deleted.deleteReason()).isEqualTo("Xóa tin vi phạm bản quyền");
 
         PageResponse<JobModerationLog> history = service.getJobHistory(jobId, 0, 20);
-        assertThat(history.content()).hasSize(4);
+        assertThat(history.items()).hasSize(4);
     }
 
     static class InMemoryAdminJobStore implements AdminJobCommandStore {

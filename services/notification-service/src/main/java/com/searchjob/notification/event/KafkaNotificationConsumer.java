@@ -85,6 +85,7 @@ public class KafkaNotificationConsumer {
                 }
                 case "application.status_changed" -> {
                     String newStatus = text(payload, "new_status");
+                    metadata.put("applicationStatus", newStatus);
                     if (!applicantId.isBlank()) {
                         notificationService.create(new CreateNotificationRequest(
                                 applicantId,

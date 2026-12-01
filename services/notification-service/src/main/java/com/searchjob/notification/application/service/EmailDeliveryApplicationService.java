@@ -6,6 +6,8 @@ import com.searchjob.notification.domain.port.out.EmailDeliveryRepositoryPort;
 import com.searchjob.notification.domain.port.out.EmailSenderPort;
 import com.searchjob.notification.entity.EmailDelivery;
 import com.searchjob.notification.entity.Notification;
+import com.searchjob.notification.service.EmailUnsubscribeTokenService;
+import com.searchjob.notification.service.EmailBounceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -15,6 +17,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 
@@ -31,16 +37,33 @@ public class EmailDeliveryApplicationService implements EmailDeliveryUseCase {
     private final EmailSenderPort emailSender;
     private final Executor asyncExecutor;
     private final int maxRetries;
+    private final int digestWindowMinutes;
+    private final EmailUnsubscribeTokenService unsubscribeTokens;
+    private final EmailBounceService bounceService;
 
     public EmailDeliveryApplicationService(
             EmailDeliveryRepositoryPort repository,
             EmailSenderPort emailSender,
             Executor asyncExecutor,
             int maxRetries) {
+        this(repository, emailSender, asyncExecutor, maxRetries, 15, null, null);
+    }
+
+    public EmailDeliveryApplicationService(
+            EmailDeliveryRepositoryPort repository,
+            EmailSenderPort emailSender,
+            Executor asyncExecutor,
+            int maxRetries,
+            int digestWindowMinutes,
+            EmailUnsubscribeTokenService unsubscribeTokens,
+            EmailBounceService bounceService) {
         this.repository = repository;
         this.emailSender = emailSender;
         this.asyncExecutor = asyncExecutor;
         this.maxRetries = Math.max(1, maxRetries);
+        this.digestWindowMinutes = Math.max(1, digestWindowMinutes);
+        this.unsubscribeTokens = unsubscribeTokens;
+        this.bounceService = bounceService;
     }
 
     public EmailDeliveryApplicationService(
@@ -54,6 +77,10 @@ public class EmailDeliveryApplicationService implements EmailDeliveryUseCase {
         if (notification == null || notification.recipientEmail == null || notification.recipientEmail.isBlank()) {
             return null;
         }
+        if (bounceService != null && bounceService.isSuppressed(notification.recipientEmail)) {
+            log.info("[EmailDelivery] Suppressed bounced email address");
+            return null;
+        }
 
         String deliveryKey = buildEmailIdempotencyKey(eventKey, notification.recipientId, notification.recipientEmail);
         EmailDelivery delivery = new EmailDelivery();
@@ -61,13 +88,15 @@ public class EmailDeliveryApplicationService implements EmailDeliveryUseCase {
         delivery.notificationId = notification.id;
         delivery.recipientId = notification.recipientId;
         delivery.recipientEmail = notification.recipientEmail.trim();
+        delivery.notificationType = notification.type;
         delivery.subject = notification.subject;
         delivery.htmlBody = EmailChannelSender.buildEmailTemplate(
-                notification.subject, notification.body, notification.actionUrl);
+                notification.subject, notification.body, notification.actionUrl,
+                unsubscribeTokens == null ? null : unsubscribeTokens.createUrl(notification.recipientId));
         delivery.status = EmailDelivery.STATUS_PENDING;
         delivery.retryCount = 0;
         delivery.maxRetries = this.maxRetries;
-        delivery.nextRetryAt = Instant.now();
+        delivery.nextRetryAt = isUrgent(notification.type) ? Instant.now() : digestWindowEnd(Instant.now());
         delivery.createdAt = Instant.now();
         delivery.updatedAt = Instant.now();
 
@@ -78,12 +107,7 @@ public class EmailDeliveryApplicationService implements EmailDeliveryUseCase {
             return repository.findById(deliveryKey).orElse(delivery);
         }
 
-        final String deliveryId = delivery.id;
-        if (asyncExecutor != null) {
-            asyncExecutor.execute(() -> processDelivery(deliveryId));
-        } else {
-            processDelivery(deliveryId);
-        }
+        // Deliveries wait for the digest window to close; the retry worker groups matching items.
         return delivery;
     }
 
@@ -122,15 +146,48 @@ public class EmailDeliveryApplicationService implements EmailDeliveryUseCase {
             return 0;
         }
 
+        Map<String, List<EmailDelivery>> groups = new LinkedHashMap<>();
         for (EmailDelivery delivery : pending) {
-            final String deliveryId = delivery.id;
-            if (asyncExecutor != null) {
-                asyncExecutor.execute(() -> processDelivery(deliveryId));
-            } else {
-                processDelivery(deliveryId);
-            }
+            String key = delivery.recipientId + ":" + delivery.recipientEmail.toLowerCase();
+            groups.computeIfAbsent(key, ignored -> new ArrayList<>()).add(delivery);
         }
+        groups.values().forEach(this::processDigest);
         return pending.size();
+    }
+
+    private void processDigest(List<EmailDelivery> batch) {
+        List<EmailDelivery> claimed = batch.stream().map(item -> repository.claimForSending(item.id))
+                .filter(Objects::nonNull).toList();
+        if (claimed.isEmpty()) return;
+        try {
+            String subject = claimed.size() == 1 ? claimed.get(0).subject
+                    : "TalentAI: " + claimed.size() + " cập nhật mới";
+            String body = claimed.size() == 1 ? claimed.get(0).htmlBody : EmailChannelSender.buildDigestTemplate(claimed);
+            boolean sent = emailSender.sendEmailSync(claimed.get(0).recipientEmail, subject, body);
+            if (!sent) throw new IllegalStateException("Email sending was skipped or rejected");
+            Instant now = Instant.now();
+            for (EmailDelivery delivery : claimed) {
+                delivery.status = EmailDelivery.STATUS_SENT;
+                delivery.sentAt = now;
+                delivery.lastError = null;
+                delivery.updatedAt = now;
+                repository.save(delivery);
+            }
+            log.info("[EmailDelivery] Sent digest of {} notification(s) to {}", claimed.size(), claimed.get(0).recipientEmail);
+        } catch (Exception ex) {
+            claimed.forEach(delivery -> handleDeliveryFailure(delivery, ex));
+        }
+    }
+
+    private Instant digestWindowEnd(Instant now) {
+        long seconds = digestWindowMinutes * 60L;
+        return Instant.ofEpochSecond(((now.getEpochSecond() / seconds) + 1) * seconds);
+    }
+
+    private static boolean isUrgent(String type) {
+        return "auth_otp_requested".equals(type)
+                || "password_changed".equals(type)
+                || "account_locked".equals(type);
     }
 
     private void handleDeliveryFailure(EmailDelivery delivery, Exception ex) {

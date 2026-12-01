@@ -35,6 +35,9 @@ public class EmailDelivery {
     @Field("recipient_email")
     public String recipientEmail;
 
+    @Field("notification_type")
+    public String notificationType;
+
     @Field("subject")
     public String subject;
 

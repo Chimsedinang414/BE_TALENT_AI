@@ -364,6 +364,11 @@ class NotificationServiceTest {
         private final Map<String, EmailDelivery> storage = new LinkedHashMap<>();
 
         @Override
+        public long countByStatus(String status) {
+            return storage.values().stream().filter(d -> status.equals(d.status)).count();
+        }
+
+        @Override
         public List<EmailDelivery> findByStatusAndNextRetryAtLessThanEqualOrderByCreatedAtAsc(
                 String status, Instant now, Pageable pageable) {
             return storage.values().stream()

@@ -5,6 +5,8 @@ import com.searchjob.notification.domain.port.out.NotificationRepositoryPort;
 import com.searchjob.notification.dto.CreateNotificationRequest;
 import com.searchjob.notification.dto.NotificationListResponse;
 import com.searchjob.notification.dto.NotificationResponse;
+import com.searchjob.notification.entity.NotificationPreferences;
+import com.searchjob.notification.repository.NotificationPreferencesRepository;
 import com.searchjob.notification.entity.EmailDelivery;
 import com.searchjob.notification.entity.Notification;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +19,8 @@ import org.springframework.data.domain.Pageable;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class NotificationApplicationServiceTest {
 
@@ -89,6 +93,41 @@ class NotificationApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("Should return notifications newer than an owned cursor")
+    void should_return_notifications_after_cursor() {
+        Notification cursor = createNotification("user-1", true);
+        cursor.createdAt = java.time.Instant.parse("2026-01-01T00:00:00Z");
+        Notification newer = createNotification("user-1", false);
+        newer.createdAt = cursor.createdAt.plusSeconds(1);
+        repository.storage.put(cursor.id, cursor);
+        repository.storage.put(newer.id, newer);
+
+        NotificationListResponse response = service.getNotifications("user-1", false, 0, 20, cursor.id);
+
+        assertThat(response.items()).extracting(NotificationResponse::id).containsExactly(newer.id);
+    }
+
+    @Test
+    @DisplayName("Should keep in-app delivery while respecting an email opt-out")
+    void should_apply_per_channel_preferences() {
+        NotificationPreferencesRepository preferences = mock(NotificationPreferencesRepository.class);
+        NotificationPreferences document = new NotificationPreferences();
+        document.recipientId = "user-1";
+        document.preferences = Map.of("application_submitted",
+                new NotificationPreferences.Channels(true, false, true));
+        when(preferences.findById("user-1")).thenReturn(Optional.of(document));
+        service = new NotificationApplicationService(repository, emailDeliveryUseCase, preferences, null, null, null);
+
+        Notification created = service.create(new CreateNotificationRequest(
+                "user-1", "candidate@test.com", "application_submitted", "in_app_and_email",
+                "Subject", "Body", null, null));
+
+        assertThat(created.channel).isEqualTo("in_app");
+        assertThat(emailDeliveryUseCase.dispatchedDeliveries).isEmpty();
+        assertThat(repository.storage).containsKey(created.id);
+    }
+
+    @Test
     @DisplayName("Should mark notification as read")
     void should_mark_as_read() {
         Notification n = createNotification("user-1", false);
@@ -148,6 +187,17 @@ class NotificationApplicationServiceTest {
         }
         @Override public Page<Notification> findAllByRecipientIdAndReadFalse(String recipientId, Pageable pageable) {
             List<Notification> list = storage.values().stream().filter(n -> recipientId.equals(n.recipientId) && !n.read).toList();
+            return new PageImpl<>(list, pageable, list.size());
+        }
+        @Override public Page<Notification> findAfterId(String recipientId, Boolean unreadOnly,
+                java.time.Instant createdAt, String id, Pageable pageable) {
+            List<Notification> list = storage.values().stream()
+                    .filter(n -> recipientId.equals(n.recipientId))
+                    .filter(n -> !Boolean.TRUE.equals(unreadOnly) || !n.read)
+                    .filter(n -> n.createdAt.isAfter(createdAt)
+                            || (n.createdAt.equals(createdAt) && n.id.compareTo(id) > 0))
+                    .sorted(Comparator.comparing((Notification n) -> n.createdAt).thenComparing(n -> n.id))
+                    .toList();
             return new PageImpl<>(list, pageable, list.size());
         }
         @Override public List<Notification> findAllUnread(String recipientId) {

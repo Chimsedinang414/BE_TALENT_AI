@@ -11,6 +11,8 @@ import java.util.List;
 @Repository
 public interface EmailDeliveryRepository extends MongoRepository<EmailDelivery, String> {
 
+    long countByStatus(String status);
+
     List<EmailDelivery> findByStatusAndNextRetryAtLessThanEqualOrderByCreatedAtAsc(
             String status, Instant now, Pageable pageable);
 }

@@ -36,8 +36,14 @@ public class SecurityConfig {
                                 "/actuator/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
-                                "/swagger-ui.html"
+                                "/swagger-ui.html",
+                                "/ws/notifications",
+                                "/ws/notifications/**"
                         ).permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,
+                                "/api/v1/notifications/unsubscribe").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST,
+                                "/api/v1/notifications/email/bounces").permitAll()
                         // Notification endpoints: POST creation requires ADMIN role [Fix C-04-ntf]
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/notifications").hasRole("ADMIN")
                         .requestMatchers("/api/v1/notifications/**").authenticated()
