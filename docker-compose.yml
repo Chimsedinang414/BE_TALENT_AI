@@ -83,7 +83,8 @@ services:
       # JVM Memory Optimization — giới hạn heap + metaspace phù hợp VPS 8GB RAM
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      - EXPOSE_API_DOCS=false
+      - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
+      - EXPOSE_ACTUATOR=${EXPOSE_ACTUATOR:-false}
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${AUTH_DB_URL:-jdbc:postgresql://postgres:5432/${AUTH_DB_NAME:-searchjob_auth}?currentSchema=${AUTH_DB_SCHEMA:-auth}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USER:-svc_auth}
@@ -142,7 +143,8 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      - EXPOSE_API_DOCS=false
+      - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
+      - EXPOSE_ACTUATOR=${EXPOSE_ACTUATOR:-false}
       # Database (MongoDB Atlas hoặc container mongodb nội bộ)
       - SPRING_DATA_MONGODB_URI=${PROFILE_MONGO_URI:-${PROFILE_MONGO_URL:-mongodb://${PROFILE_DB_USER:-svc_profile}:${PROFILE_DB_PASSWORD:-}@mongodb:27017/${PROFILE_DB_NAME:-searchjob_profiles}?authSource=${PROFILE_DB_NAME:-searchjob_profiles}}}
       # JWT (verify only)
@@ -477,7 +479,8 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      - EXPOSE_API_DOCS=false
+      - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
+      - EXPOSE_ACTUATOR=${EXPOSE_ACTUATOR:-false}
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${PAY_DB_URL:-jdbc:postgresql://postgres:5432/${PAY_DB_NAME:-searchjob_payments}?currentSchema=${PAY_DB_SCHEMA:-payment}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${PAY_DB_USER:-svc_payment}
@@ -550,7 +553,8 @@ services:
       # subscription-service dùng JAVA_OPTS riêng trong Dockerfile — override tại đây
       - JAVA_OPTS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      - EXPOSE_API_DOCS=false
+      - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
+      - EXPOSE_ACTUATOR=${EXPOSE_ACTUATOR:-false}
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${SUB_DB_URL:-jdbc:postgresql://postgres:5432/${SUB_DB_NAME:-searchjob_subscriptions}?currentSchema=${SUB_DB_SCHEMA:-subscription}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${SUB_DB_USER:-svc_subscription}

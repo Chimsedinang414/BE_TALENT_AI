@@ -9,6 +9,7 @@ spring:
 
 app:
   expose-api-docs: ${EXPOSE_API_DOCS:true}
+  expose-actuator: ${EXPOSE_ACTUATOR:false}
 
   datasource:
     url: ${PAY_DB_URL:jdbc:postgresql://${PAY_DB_HOST:localhost}:${PAY_DB_PORT:15432}/${PAY_DB_NAME:searchjob_payments}?currentSchema=${PAY_DB_SCHEMA:payment}&sslmode=${PAY_DB_SSLMODE:prefer}}

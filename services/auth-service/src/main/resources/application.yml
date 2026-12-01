@@ -57,6 +57,7 @@ spring:
 
 app:
   expose-api-docs: ${EXPOSE_API_DOCS:true}
+  expose-actuator: ${EXPOSE_ACTUATOR:false}
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:3000,https://talentai.me,https://www.talentai.me}
