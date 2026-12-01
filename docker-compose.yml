@@ -203,6 +203,11 @@ services:
       - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
       - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
       - CLOUDINARY_FOLDER_PREFIX=${CLOUDINARY_FOLDER_PREFIX:-searchjob}
+      # Elasticsearch (CQRS Read Store)
+      - COMPANY_CQRS_READ_STORE=${COMPANY_CQRS_READ_STORE:-elasticsearch}
+      - COMPANY_ELASTICSEARCH_URL=${COMPANY_ELASTICSEARCH_URL:-http://elasticsearch:9200}
+      - COMPANY_ELASTICSEARCH_INDEX=${COMPANY_ELASTICSEARCH_INDEX:-searchjob_companies_v1}
+      - COMPANY_ELASTICSEARCH_API_KEY=${COMPANY_ELASTICSEARCH_API_KEY:-}
       # Redis Cache
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
@@ -252,9 +257,11 @@ services:
       # JWT (verify only)
       - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
-      # Elasticsearch
-      - SPRING_ELASTICSEARCH_URIS=http://elasticsearch:9200
-      - ELASTICSEARCH_INDEX_JOBS=${ELASTICSEARCH_INDEX_JOBS:-searchjob_jobs}
+      # Elasticsearch (CQRS Read Store)
+      - JOBS_CQRS_READ_STORE=${JOBS_CQRS_READ_STORE:-elasticsearch}
+      - JOBS_ELASTICSEARCH_URL=${JOBS_ELASTICSEARCH_URL:-http://elasticsearch:9200}
+      - JOBS_ELASTICSEARCH_INDEX=${JOBS_ELASTICSEARCH_INDEX:-searchjob_jobs_v1}
+      - JOBS_ELASTICSEARCH_API_KEY=${JOBS_ELASTICSEARCH_API_KEY:-}
       # Redis Cache
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
@@ -315,6 +322,11 @@ services:
       - APP_MATCHING_GRPC_HOST=0.0.0.0
       - APP_MATCHING_GRPC_PORT=50055
       - APP_MATCHING_GRPC_ALLOW_PLAINTEXT=true
+      # Elasticsearch (CQRS Read Store)
+      - APP_ELASTICSEARCH_URL=${APP_ELASTICSEARCH_URL:-http://elasticsearch:9200}
+      - APP_ELASTICSEARCH_INDEX=${APP_ELASTICSEARCH_INDEX:-searchjob_applications_v1}
+      - APP_ELASTICSEARCH_HISTORY_INDEX=${APP_ELASTICSEARCH_HISTORY_INDEX:-searchjob_application_history_v1}
+      - APP_ELASTICSEARCH_API_KEY=${APP_ELASTICSEARCH_API_KEY:-}
       # Redis Cache
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
@@ -415,6 +427,7 @@ services:
     build:
       context: ./services/notification-service
       dockerfile: Dockerfile
+    container_name: searchjob-notification
     restart: unless-stopped
     expose:
       - "3007"
