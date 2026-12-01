@@ -72,6 +72,9 @@ CREATE TABLE company.locations (
     CONSTRAINT chk_locations_name_not_blank CHECK (BTRIM(city_name) <> '')
 );
 
+CREATE UNIQUE INDEX uk_locations_normalized_name
+    ON company.locations (lower(btrim(city_name)));
+
 CREATE TABLE company.companies (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     version             BIGINT NOT NULL DEFAULT 0,

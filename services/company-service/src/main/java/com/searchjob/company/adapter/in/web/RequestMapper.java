@@ -2,6 +2,9 @@ package com.searchjob.company.adapter.in.web;
 
 final class RequestMapper {
     private RequestMapper() {}
+    static com.searchjob.company.application.dto.request.LocationUpsertRequest command(com.searchjob.company.adapter.in.web.dto.request.LocationUpsertRequest request) {
+        return new com.searchjob.company.application.dto.request.LocationUpsertRequest(request.name(), request.region());
+    }
     static com.searchjob.company.application.dto.request.CompanySearchRequest command(com.searchjob.company.adapter.in.web.dto.request.CompanySearchRequest request) {
         var result = new com.searchjob.company.application.dto.request.CompanySearchRequest();
         result.setName(request.getName());
