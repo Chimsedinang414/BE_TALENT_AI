@@ -3,6 +3,7 @@ package com.searchjob.notification.domain.port.out;
 import com.searchjob.notification.entity.Notification;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import java.time.Instant;
 
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +22,8 @@ public interface NotificationRepositoryPort {
     Page<Notification> findAllByRecipientId(String recipientId, Pageable pageable);
 
     Page<Notification> findAllByRecipientIdAndReadFalse(String recipientId, Pageable pageable);
+
+    Page<Notification> findAfterId(String recipientId, Boolean unreadOnly, Instant createdAt, String id, Pageable pageable);
 
     List<Notification> findAllUnread(String recipientId);
 

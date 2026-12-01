@@ -11,9 +11,15 @@ import com.searchjob.notification.domain.port.in.NotificationUseCase;
 import com.searchjob.notification.domain.port.out.EmailDeliveryRepositoryPort;
 import com.searchjob.notification.domain.port.out.EmailSenderPort;
 import com.searchjob.notification.domain.port.out.NotificationRepositoryPort;
+import com.searchjob.notification.domain.port.out.NotificationCreatedPublisher;
+import com.searchjob.notification.domain.port.out.PushNotificationUseCase;
 import com.searchjob.notification.repository.EmailDeliveryRepository;
 import com.searchjob.notification.repository.NotificationRepository;
+import com.searchjob.notification.repository.NotificationPreferencesRepository;
 import com.searchjob.notification.service.EmailDeliveryAsyncDispatcher;
+import com.searchjob.notification.service.UnreadCountCache;
+import com.searchjob.notification.service.EmailUnsubscribeTokenService;
+import com.searchjob.notification.service.EmailBounceService;
 import com.searchjob.notification.service.EmailService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,8 +39,9 @@ public class NotificationUseCaseConfig {
     // ── Persistence Adapters ────────────────────────────────────────────────
 
     @Bean
-    public NotificationRepositoryPort notificationRepositoryPort(NotificationRepository repository) {
-        return new NotificationMongoAdapter(repository);
+    public NotificationRepositoryPort notificationRepositoryPort(
+            NotificationRepository repository, MongoTemplate mongoTemplate) {
+        return new NotificationMongoAdapter(repository, mongoTemplate);
     }
 
     @Bean
@@ -58,18 +65,28 @@ public class NotificationUseCaseConfig {
             EmailDeliveryRepositoryPort emailDeliveryRepositoryPort,
             EmailSenderPort emailSenderPort,
             @Autowired(required = false) EmailDeliveryAsyncDispatcher asyncDispatcher,
-            @Value("${notification.email.max-retries:5}") int maxRetries) {
+            @Value("${notification.email.max-retries:5}") int maxRetries,
+            @Value("${notification.email.digest-window-minutes:15}") int digestWindowMinutes,
+            EmailUnsubscribeTokenService unsubscribeTokens,
+            EmailBounceService bounceService) {
 
         Executor executor = asyncDispatcher != null ? asyncDispatcher::dispatchAsync : null;
         return new EmailDeliveryApplicationService(
-                emailDeliveryRepositoryPort, emailSenderPort, executor, maxRetries);
+                emailDeliveryRepositoryPort, emailSenderPort, executor, maxRetries,
+                digestWindowMinutes, unsubscribeTokens, bounceService);
     }
 
     @Bean
     public NotificationUseCase notificationUseCase(
             NotificationRepositoryPort notificationRepositoryPort,
-            EmailDeliveryUseCase emailDeliveryUseCase) {
-        return new NotificationApplicationService(notificationRepositoryPort, emailDeliveryUseCase);
+            EmailDeliveryUseCase emailDeliveryUseCase,
+            NotificationPreferencesRepository preferencesRepository,
+            NotificationCreatedPublisher createdPublisher,
+            UnreadCountCache unreadCountCache,
+            PushNotificationUseCase pushNotifications) {
+        return new NotificationApplicationService(
+                notificationRepositoryPort, emailDeliveryUseCase, preferencesRepository, createdPublisher,
+                unreadCountCache, pushNotifications);
     }
 
     // ── Scheduler Adapter ───────────────────────────────────────────────────

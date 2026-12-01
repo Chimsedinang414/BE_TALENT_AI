@@ -413,10 +413,9 @@ services:
     build:
       context: ./services/notification-service
       dockerfile: Dockerfile
-    container_name: searchjob-ntf
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:${NTF_SERVICE_PORT:-3007}:3007"
+    expose:
+      - "3007"
     environment:
       - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
@@ -433,8 +432,21 @@ services:
       - MAIL_FROM=${MAIL_FROM:-no-reply@talentai.vn}
       - MAIL_FROM_NAME=${MAIL_FROM_NAME:-TalentAI Notification}
       - MAIL_ENABLED=${MAIL_ENABLED:-true}
+      - NOTIFICATION_WS_ALLOWED_ORIGINS=${NOTIFICATION_WS_ALLOWED_ORIGINS:-https://talentai.me,https://www.talentai.me}
+      - NOTIFICATION_WS_MAX_SESSIONS_PER_USER=${NOTIFICATION_WS_MAX_SESSIONS_PER_USER:-8}
+      - NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES=${NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES:-15}
+      - NOTIFICATION_UNSUBSCRIBE_SECRET=${NOTIFICATION_UNSUBSCRIBE_SECRET:-${JWT_SECRET}}
+      - NOTIFICATION_UNSUBSCRIBE_BASE_URL=${NOTIFICATION_UNSUBSCRIBE_BASE_URL:-https://api.talentai.me}
+      - NOTIFICATION_EMAIL_BOUNCE_SECRET=${NOTIFICATION_EMAIL_BOUNCE_SECRET:-}
+      - FIREBASE_ENABLED=${FIREBASE_ENABLED:-false}
+      - FIREBASE_SERVICE_ACCOUNT_BASE64=${FIREBASE_SERVICE_ACCOUNT_BASE64:-}
       # Kafka
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # Redis backs shared WebSocket fan-out, revocation checks, and unread-count cache
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      - NOTIFICATION_REDIS_TOPIC=${NOTIFICATION_REDIS_TOPIC:-searchjob.notifications.realtime}
       # Observability
       - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
     deploy:

@@ -3,6 +3,7 @@
 require('dotenv').config();
 
 const express = require('express');
+const http = require('http');
 const helmet = require('helmet');
 const cors = require('cors');
 const morgan = require('morgan');
@@ -18,12 +19,14 @@ const { getCircuitBreakerStates } = require('./middleware/proxy');
 const errorHandler = require('./middleware/errorHandler');
 const apiRoutes = require('./routes/index');
 const documentationRoutes = require('./routes/documentation');
+const attachNotificationWebSocketProxy = require('./middleware/notificationWebSocketProxy');
 
 // ============================================================
 // App Setup
 // ============================================================
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
+const NOTIFICATION_SERVICE_URL = process.env.NTF_SERVICE_URL || 'http://localhost:3007';
 const MAX_BODY_BYTES = parseInt(process.env.GATEWAY_MAX_BODY_BYTES || String(10 * 1024 * 1024), 10);
 
 // Trust 1 reverse-proxy hop (Nginx / Cloudflare / ALB) so rate limiter uses real client IP
@@ -202,7 +205,12 @@ if (require.main === module) {
     }));
   }
 
-  app.listen(PORT, () => {
+  const server = http.createServer(app);
+  // Keep upgraded WebSocket connections open; application heartbeats own liveness.
+  server.timeout = 0;
+  attachNotificationWebSocketProxy(server, NOTIFICATION_SERVICE_URL);
+
+  server.listen(PORT, () => {
     console.log(JSON.stringify({
       level: 'info',
       message: `API Gateway listening on port ${PORT}`,
@@ -217,7 +225,7 @@ if (require.main === module) {
     console.log(JSON.stringify({ level: 'info', message: 'SIGTERM received — shutting down gracefully' }));
     const { closeRedisConnection } = require('./middleware/tokenBlacklist');
     await closeRedisConnection();
-    process.exit(0);
+    server.close(() => process.exit(0));
   });
 }
 

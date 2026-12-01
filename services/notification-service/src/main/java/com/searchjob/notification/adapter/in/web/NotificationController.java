@@ -4,9 +4,12 @@ import com.searchjob.notification.domain.port.in.NotificationUseCase;
 import com.searchjob.notification.dto.CreateNotificationRequest;
 import com.searchjob.notification.dto.NotificationListResponse;
 import com.searchjob.notification.dto.NotificationResponse;
+import com.searchjob.notification.dto.NotificationPreferencesRequest;
+import com.searchjob.notification.dto.NotificationPreferencesResponse;
 import com.searchjob.notification.entity.Notification;
 import com.searchjob.notification.exception.ErrorResponse;
 import com.searchjob.notification.security.NotificationPrincipal;
+import com.searchjob.notification.service.EmailUnsubscribeTokenService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -17,6 +20,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -36,9 +40,11 @@ import java.util.Map;
 public class NotificationController {
 
     private final NotificationUseCase service;
+    private final EmailUnsubscribeTokenService unsubscribeTokens;
 
-    public NotificationController(NotificationUseCase service) {
+    public NotificationController(NotificationUseCase service, EmailUnsubscribeTokenService unsubscribeTokens) {
         this.service = service;
+        this.unsubscribeTokens = unsubscribeTokens;
     }
 
     @Operation(
@@ -52,8 +58,9 @@ public class NotificationController {
             @Parameter(hidden = true) @AuthenticationPrincipal NotificationPrincipal principal,
             @Parameter(description = "Chỉ lấy thông báo chưa đọc (true/false)") @RequestParam(value = "unreadOnly", required = false) Boolean unreadOnly,
             @Parameter(description = "Chỉ số trang (bắt đầu từ 0)") @RequestParam(value = "page", defaultValue = "0") int page,
-            @Parameter(description = "Số lượng mục mỗi trang (tối đa 100)") @RequestParam(value = "size", defaultValue = "20") int size) {
-        NotificationListResponse response = service.getNotifications(principal.userId(), unreadOnly, page, size);
+            @Parameter(description = "Số lượng mục mỗi trang (tối đa 100)") @RequestParam(value = "size", defaultValue = "20") int size,
+            @Parameter(description = "Lấy thông báo mới hơn ID này khi nối lại WebSocket") @RequestParam(value = "afterId", required = false) String afterId) {
+        NotificationListResponse response = service.getNotifications(principal.userId(), unreadOnly, page, size, afterId);
         return Map.of("success", true, "data", response);
     }
 
@@ -97,6 +104,32 @@ public class NotificationController {
             @Parameter(hidden = true) @AuthenticationPrincipal NotificationPrincipal principal) {
         long updatedCount = service.markAllAsRead(principal.userId());
         return Map.of("success", true, "data", Map.of("markedCount", updatedCount));
+    }
+
+    @GetMapping("/preferences")
+    public Map<String, Object> preferences(@AuthenticationPrincipal NotificationPrincipal principal) {
+        NotificationPreferencesResponse response = service.getPreferences(principal.userId());
+        return Map.of("success", true, "data", response);
+    }
+
+    @PutMapping("/preferences")
+    public Map<String, Object> updatePreferences(
+            @AuthenticationPrincipal NotificationPrincipal principal,
+            @Valid @RequestBody NotificationPreferencesRequest request) {
+        NotificationPreferencesResponse response = service.updatePreferences(principal.userId(), request.preferences());
+        return Map.of("success", true, "data", response);
+    }
+
+    @GetMapping(value = "/unsubscribe", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> unsubscribe(@RequestParam("token") String token) {
+        String recipientId = unsubscribeTokens.verify(token);
+        if (recipientId == null) {
+            return ResponseEntity.badRequest().contentType(MediaType.TEXT_HTML)
+                    .body("<!doctype html><html><body><h1>Liên kết không hợp lệ</h1></body></html>");
+        }
+        service.disableEmailNotifications(recipientId);
+        return ResponseEntity.ok().contentType(MediaType.TEXT_HTML)
+                .body("<!doctype html><html><body><h1>Đã hủy nhận email thông báo</h1><p>Bạn vẫn nhận thông báo trong ứng dụng nếu tùy chọn đó đang bật.</p></body></html>");
     }
 
     @Operation(
