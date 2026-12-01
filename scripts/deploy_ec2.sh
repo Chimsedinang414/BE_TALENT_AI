@@ -16,7 +16,11 @@ fi
 docker compose pull --ignore-pull-failures
 
 if [[ "$DEPLOY_INFRA" == "true" ]]; then
-  docker compose -f docker-compose.infra.yml up -d --wait --wait-timeout 300
+  if ! docker compose -f docker-compose.infra.yml up -d --wait --wait-timeout 300; then
+    docker compose -f docker-compose.infra.yml ps
+    docker compose -f docker-compose.infra.yml logs --tail=200 elasticsearch
+    exit 1
+  fi
   if ! docker compose up -d --force-recreate --wait --wait-timeout 600 auth-service; then
     docker compose logs --tail=200 auth-service
     exit 1
