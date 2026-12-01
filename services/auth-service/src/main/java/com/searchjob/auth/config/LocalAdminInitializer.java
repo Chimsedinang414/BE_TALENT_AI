@@ -1,10 +1,10 @@
 package com.searchjob.auth.config;
 
-import com.searchjob.auth.entity.RoleName;
-import com.searchjob.auth.entity.User;
-import com.searchjob.auth.entity.UserStatus;
-import com.searchjob.auth.repository.RoleRepository;
-import com.searchjob.auth.repository.UserRepository;
+import com.searchjob.auth.domain.model.RoleName;
+import com.searchjob.auth.domain.model.User;
+import com.searchjob.auth.domain.model.UserStatus;
+import com.searchjob.auth.application.port.out.RolePersistencePort;
+import com.searchjob.auth.application.port.out.UserPersistencePort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
@@ -21,13 +21,13 @@ import java.util.Set;
 @Profile("local-admin")
 @Order(100)
 public class LocalAdminInitializer implements CommandLineRunner {
-    private final UserRepository users;
-    private final RoleRepository roles;
+    private final UserPersistencePort users;
+    private final RolePersistencePort roles;
     private final PasswordEncoder encoder;
     private final String email;
     private final String password;
 
-    public LocalAdminInitializer(UserRepository users, RoleRepository roles, PasswordEncoder encoder,
+    public LocalAdminInitializer(UserPersistencePort users, RolePersistencePort roles, PasswordEncoder encoder,
             @Value("${ADMIN_DEV_EMAIL:}") String email,
             @Value("${ADMIN_DEV_PASSWORD:}") String password) {
         this.users = users;
@@ -52,13 +52,13 @@ public class LocalAdminInitializer implements CommandLineRunner {
         }
         var role = roles.findByName(RoleName.ADMIN)
                 .orElseThrow(() -> new IllegalStateException("ADMIN role must be initialized before the local admin"));
-        users.save(User.builder()
-                .email(email)
-                .passwordHash(encoder.encode(password))
-                .displayName("Local development admin")
-                .status(UserStatus.ACTIVE)
-                .emailVerified(true)
-                .roles(new HashSet<>(Set.of(role)))
-                .build());
+        var user = new User();
+        user.setEmail(email);
+        user.setPasswordHash(encoder.encode(password));
+        user.setDisplayName("Local development admin");
+        user.setStatus(UserStatus.ACTIVE);
+        user.setEmailVerified(true);
+        user.setRoles(new HashSet<>(Set.of(role)));
+        users.save(user);
     }
 }

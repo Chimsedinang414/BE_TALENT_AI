@@ -1,10 +1,10 @@
 package com.searchjob.jobpostingservice;
 
-import com.searchjob.jobpostingservice.client.CompanyClient;
-import com.searchjob.jobpostingservice.dto.request.JobPostCreationRequest;
-import com.searchjob.jobpostingservice.service.JobPostService;
-import com.searchjob.jobpostingservice.entity.*;
-import com.searchjob.jobpostingservice.repository.*;
+import com.searchjob.jobpostingservice.infrastructure.client.CompanyClient;
+import com.searchjob.jobpostingservice.application.command.JobPostCreationRequest;
+import com.searchjob.jobpostingservice.application.service.JobPostService;
+import com.searchjob.jobpostingservice.infrastructure.persistence.entity.*;
+import com.searchjob.jobpostingservice.infrastructure.persistence.repository.*;
 import com.sun.net.httpserver.HttpServer;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.springframework.test.context.TestPropertySource(properties = {"jobs.cqrs.read-store=postgres", "jobs.cqrs.consumer-enabled=false"})
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "jobs.grpc.enabled=false")
 class JobDraftIntegrationTests {
     static final String SECRET = "integration-test-key-with-at-least-32-bytes!";

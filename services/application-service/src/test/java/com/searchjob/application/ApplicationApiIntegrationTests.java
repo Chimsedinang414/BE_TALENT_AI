@@ -3,9 +3,14 @@ package com.searchjob.application;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
 import com.cloudinary.Api;
-import com.searchjob.application.service.ApplicationOutboxPublisher;
+import com.searchjob.application.infrastructure.messaging.ApplicationOutboxPublisher;
+import com.searchjob.application.infrastructure.messaging.ApplicationCdcProjector;
+import com.searchjob.application.infrastructure.search.ElasticsearchProjectionClient;
+import com.searchjob.application.usecase.gateway.ApplicationQueries;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import com.cloudinary.api.ApiResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import java.io.IOException;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -74,7 +79,7 @@ class ApplicationApiIntegrationTests {
                     body = "{\"data\":{\"id\":\"" + company + "\"}}";
                 } else if (path.equals("/api/v1/candidate/profile")) {
                     body = "{\"success\":true,\"data\":{\"userId\":\"" + actor + "\",\"fullName\":\"" + (profileIncomplete ? "" : "Candidate")
-                            + "\",\"email\":\"candidate@example.com\",\"phone\":\"0900000000\",\"skills\":[\"Java\"],\"yearsOfExperience\":2}}";
+                            + "\",\"email\":\"candidate@example.com\",\"phone\":\"0900000000\",\"avatarUrl\":\"https://res.cloudinary.com/test-cloud/image/upload/avatar.jpg\",\"skills\":[\"Java\"],\"yearsOfExperience\":2}}";
                 } else if (List.of("/api/v1/candidate/education", "/api/v1/candidate/experience", "/api/v1/candidate/certificates").contains(path)) {
                     if (detailsFailure != 0) { send(exchange, detailsFailure, "application/json", "{}".getBytes(StandardCharsets.UTF_8)); return; }
                     String item = switch (path) {
@@ -128,6 +133,11 @@ class ApplicationApiIntegrationTests {
         try(var out=exchange.getResponseBody()) { out.write(body); }
     }
     @DynamicPropertySource static void properties(DynamicPropertyRegistry r) {
+        r.add("spring.kafka.bootstrap-servers", () -> requiredEnv("APP_TEST_KAFKA_BROKERS"));
+        r.add("application.cqrs.elasticsearch-url", () -> requiredEnv("APP_TEST_ELASTICSEARCH_URL"));
+        r.add("application.cqrs.applications-index", () -> "application_qa_applications_v1");
+        r.add("application.cqrs.history-index", () -> "application_qa_history_v1");
+        r.add("application.cqrs.consumer-group", () -> "application-qa-projection-v1");
         r.add("spring.datasource.url", ApplicationApiIntegrationTests::qaUrl);
         r.add("spring.datasource.username", () -> requiredEnv("APP_TEST_DB_USER"));
         r.add("spring.datasource.password", () -> requiredEnv("APP_TEST_DB_PASSWORD"));
@@ -137,7 +147,7 @@ class ApplicationApiIntegrationTests {
         r.add("clients.company-url",()->"http://127.0.0.1:"+REMOTE.getAddress().getPort());
         r.add("clients.jobs.host",()->"127.0.0.1"); r.add("clients.jobs.port",JOB_SERVER::getPort);
         r.add("clients.jobs.service-token",()->SERVICE_TOKEN); r.add("clients.jobs.plaintext",()->true);
-        r.add("clients.jobs.timeout",()->"PT1S");
+        r.add("clients.jobs.timeout",()->"PT5S");
         r.add("cloudinary.cloud-name",()->"test-cloud");
         r.add("cloudinary.api-key",()->"fixture-key"); r.add("cloudinary.api-secret",()->"fixture-secret");
         r.add("cloudinary.folder-prefix",()->"searchjob");
@@ -155,6 +165,11 @@ class ApplicationApiIntegrationTests {
     }
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper mapper;
+    @Autowired ApplicationQueries queries;
+    @MockitoSpyBean ElasticsearchProjectionClient elastic;
+    @Autowired ApplicationCdcProjector projector;
+    @Autowired KafkaListenerEndpointRegistry listeners;
+    static boolean connectorConfigured;
     @MockitoBean Cloudinary cloudinary;
     // These tests verify persisted outbox events, independently of a running Kafka broker.
     @MockitoBean ApplicationOutboxPublisher outboxPublisher;
@@ -163,6 +178,8 @@ class ApplicationApiIntegrationTests {
     @BeforeEach void setup() throws Exception {
         jdbc.execute("ALTER TABLE application.outbox DROP CONSTRAINT IF EXISTS qa_fail_event");
         jdbc.update("DELETE FROM application.status_history"); jdbc.update("DELETE FROM application.applications"); jdbc.update("DELETE FROM application.outbox");
+        registerConnector();
+        awaitProjection();
         accepting=true; jobFailure=0; remoteFailure=0; storageFailure=false; closeAfterCopy=false;
         wrongResumeOwner=false; sourceMetadataMismatch=false; profileIncomplete=false; STATUS_CALLS.set(0);
         emptyDetails=false; detailsFailure=0;
@@ -209,6 +226,8 @@ class ApplicationApiIntegrationTests {
                 .expiration(Date.from(Instant.now().plusSeconds(3600))).signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8))).compact();
     }
     HttpResponse<String> request(String method,String path,String body,String bearer) throws Exception {
+        // Assertions about final API state wait at the test boundary, never inside production GETs.
+        if (method.equals("GET") && path.startsWith("/api/v1/")) awaitProjection();
         var b=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+path)).timeout(Duration.ofSeconds(20));
         if(bearer!=null) b.header("Authorization","Bearer "+bearer);
         if(body!=null) b.header("Content-Type","application/json");
@@ -226,6 +245,58 @@ class ApplicationApiIntegrationTests {
     }
     long count(String table) { return jdbc.queryForObject("SELECT count(*) FROM application."+table,Long.class); }
     long snapshots() { return OBJECTS.keySet().stream().filter(p->p.startsWith("searchjob/applications/")).count(); }
+
+    void registerConnector() throws Exception {
+        if (connectorConfigured) return;
+        UUID existing = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO application.applications(id,job_id,company_id,applicant_id,resume_id,resume_object_key,
+                resume_file_name,resume_content_type,resume_size_bytes,resume_version,job_snapshot,applicant_snapshot,
+                status,created_at,updated_at,version)
+                VALUES (?,?,?,?,?,'qa-snapshot-key','snapshot.pdf','application/pdf',1,1,'{}','{}','submitted',now(),now(),0)
+                """, existing, JOB, COMPANY, USER, RESUME);
+        var config = java.nio.file.Files.readString(java.nio.file.Path.of("../../infrastructure/debezium/application-connector.json"));
+        var response = HTTP.send(HttpRequest.newBuilder(URI.create(requiredEnv("APP_TEST_CONNECT_URL") + "/connectors/application-postgres-cdc/config"))
+                .header("Content-Type", "application/json").PUT(HttpRequest.BodyPublishers.ofString(config)).build(), HttpResponse.BodyHandlers.ofString());
+        assertTrue(response.statusCode() == 200 || response.statusCode() == 201, response.body());
+        connectorConfigured = true;
+        awaitProjection();
+        assertTrue(queries.findById(existing).isPresent(), "Initial snapshot must project rows written before connector registration");
+        jdbc.update("DELETE FROM application.applications WHERE id=?",existing);
+    }
+
+    void awaitProjection() throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(40);
+        Throwable last = null;
+        while (System.nanoTime() < deadline) {
+            try {
+                var rows = jdbc.queryForList("SELECT id,version,status,applicant_snapshot::text AS snapshot FROM application.applications");
+                assertEquals(rows.size(), queries.list(null,null,null,null,0,100).totalElements());
+                for (var row : rows) {
+                    var actual = queries.findById((UUID) row.get("id")).orElseThrow().data();
+                    assertEquals(((Number) row.get("version")).longValue(), actual.version());
+                    assertEquals(row.get("status"), actual.status().name());
+                    assertEquals(mapper.readTree((String) row.get("snapshot")), mapper.valueToTree(actual.applicantSnapshot()));
+                }
+                long histories = elastic.successful("POST", "/"+elastic.history()+"/_count",
+                        Map.of("query", Map.of("term", Map.of("deleted", false)))).path("count").asLong();
+                assertEquals(count("status_history"), histories);
+                return;
+            } catch (RuntimeException | AssertionError failure) { last = failure; Thread.sleep(100); }
+        }
+        throw new AssertionError("PostgreSQL â†’ Debezium â†’ Kafka â†’ Elasticsearch did not converge", last);
+    }
+
+    @Test void openApiPreservesApplicationRoutesAndSnapshotDocumentation() throws Exception {
+        var response = request("GET", "/v3/api-docs", null, null);
+        assertEquals(200, response.statusCode(), response.body());
+        var document = mapper.readTree(response.body());
+        assertTrue(document.path("paths").path("/api/v1/applications").has("post"));
+        assertTrue(document.path("paths").path("/api/v1/applications/{id}/status").has("patch"));
+        assertTrue(document.path("components").path("schemas").path("ApplicationView")
+                .path("properties").path("applicantSnapshot").path("description").asText()
+                .contains("current profile data is never substituted"));
+    }
 
     @Test void submitSnapshotsAndDownloadSurviveOriginalDeletion() throws Exception {
         var app=submit(); assertEquals("submitted",app.path("status").asText()); assertEquals(0,app.path("version").asLong());
@@ -245,12 +316,15 @@ class ApplicationApiIntegrationTests {
     @Test void recruiterReadsCapturedDetailsWithoutCallingCurrentProfile() throws Exception {
         var app = submit();
         var captured = app.path("applicantSnapshot");
+        assertEquals("https://res.cloudinary.com/test-cloud/image/upload/avatar.jpg", captured.path("avatarUrl").asText());
         assertEquals("University", captured.path("educations").get(0).path("school").asText());
         assertEquals("Developer", captured.path("experiences").get(0).path("title").asText());
         assertEquals("Java Certificate", captured.path("certificates").get(0).path("name").asText());
         emptyDetails=true; detailsFailure=503;
         var detail = data(request("GET",path(app),null,recruiter),200);
         assertEquals(captured, detail.path("applicantSnapshot"));
+        var listed = data(request("GET", "/api/v1/recruiter/jobs/" + JOB + "/applications", null, recruiter), 200);
+        assertEquals(captured, listed.path("items").get(0).path("applicantSnapshot"));
         error(request("GET",path(app),null,otherRecruiter),404,"APPLICATION_NOT_FOUND");
     }
     @Test void candidatesWithoutDetailsCanStillApply() throws Exception {
@@ -268,10 +342,12 @@ class ApplicationApiIntegrationTests {
     }
     @Test void legacyDetailsAreEmptyWithoutChangingStoredSnapshot() throws Exception {
         var app=submit();
-        jdbc.update("UPDATE application.applications SET applicant_snapshot = applicant_snapshot - 'educations' - 'experiences' - 'certificates'");
+        jdbc.update("UPDATE application.applications SET applicant_snapshot = applicant_snapshot - 'avatarUrl' - 'educations' - 'experiences' - 'certificates'");
         var before=jdbc.queryForMap("SELECT applicant_snapshot::text,version,updated_at FROM application.applications");
         detailsFailure=503;
         var snapshot=data(request("GET",path(app),null,recruiter),200).path("applicantSnapshot");
+        assertTrue(snapshot.has("avatarUrl"));
+        assertTrue(snapshot.path("avatarUrl").isNull());
         for (String section : List.of("educations", "experiences", "certificates")) {
             assertTrue(snapshot.path(section).isArray());
             assertEquals(0,snapshot.path(section).size());
@@ -402,5 +478,95 @@ class ApplicationApiIntegrationTests {
         assertEquals(200,request("GET","/health",null,null).statusCode()); assertEquals(200,request("GET","/ready",null,null).statusCode());
         storageFailure=true; assertEquals(503,request("GET","/ready",null,null).statusCode());
         assertEquals(200,request("GET","/health",null,null).statusCode());
+    }
+
+    @Test void commandsCommitWhileProjectionConsumerIsStoppedAndCatchUpOnRestart() throws Exception {
+        var container = listeners.getListenerContainer("applicationProjection");
+        assertNotNull(container);
+        container.stop();
+        JsonNode app;
+        try {
+            app = submit();
+            assertEquals(1, count("applications"));
+            assertTrue(queries.findById(UUID.fromString(app.path("id").asText())).isEmpty());
+        } finally { container.start(); }
+        awaitProjection();
+        assertEquals("submitted", data(request("GET",path(app),null,candidate),200).path("status").asText());
+    }
+
+    @Test void failedElasticsearchWritesAreRetriedWithoutLosingCommittedApplications() throws Exception {
+        var failedAttempt = new CountDownLatch(1);
+        var unavailable = new java.util.concurrent.atomic.AtomicBoolean(true);
+        doAnswer(invocation -> {
+            if (unavailable.get()) {
+                failedAttempt.countDown();
+                throw com.searchjob.application.domain.ApplicationException.unavailable("Test search outage");
+            }
+            return invocation.callRealMethod();
+        }).when(elastic).index(anyString(),any(UUID.class),anyLong(),anyMap());
+        JsonNode app;
+        try {
+            app = submit();
+            assertEquals(1,count("applications"));
+            assertTrue(failedAttempt.await(20,TimeUnit.SECONDS),"Consumer did not attempt indexing");
+            assertTrue(queries.findById(UUID.fromString(app.path("id").asText())).isEmpty());
+        } finally { unavailable.set(false); }
+        try {
+            awaitProjection();
+            assertTrue(queries.findById(UUID.fromString(app.path("id").asText())).isPresent());
+        } finally { doCallRealMethod().when(elastic).index(anyString(),any(UUID.class),anyLong(),anyMap()); }
+    }
+
+    @Test void largeUnchangedToastedSnapshotsSurviveStatusOnlyCdcUpdates() throws Exception {
+        var app = submit();
+        // Random text resists compression and exercises PostgreSQL TOAST rather than a tiny inline JSONB value.
+        var random = new Random(42);
+        var bytes = new byte[32000]; random.nextBytes(bytes);
+        String large = Base64.getEncoder().encodeToString(bytes);
+        jdbc.update("UPDATE application.applications SET applicant_snapshot=jsonb_set(applicant_snapshot,'{largeFixture}',to_jsonb(?::text)) WHERE id=?",
+                large, UUID.fromString(app.path("id").asText()));
+        awaitProjection();
+        app = data(request("PATCH",path(app)+"/status",updateBody("reviewing",0),recruiter),200);
+        var detail = data(request("GET",path(app),null,candidate),200);
+        assertEquals(large, detail.path("applicantSnapshot").path("largeFixture").asText());
+        assertEquals("reviewing", detail.path("status").asText());
+    }
+
+    @Test void staleReplayAndPhysicalDeleteCannotResurrectAnApplication() throws Exception {
+        var app = submit(); awaitProjection();
+        UUID id = UUID.fromString(app.path("id").asText());
+        long oldLsn = elastic.successful("GET", "/"+elastic.applications()+"/_doc/"+id, null).path("_source").path("cdcLsn").asLong();
+        var row = mapper.readTree(jdbc.queryForObject("SELECT row_to_json(a)::text FROM application.applications a WHERE id=?",String.class,id));
+        String stale = mapper.writeValueAsString(Map.of("op","u","source",Map.of("schema","application","table","applications","lsn",oldLsn),"after",row));
+        data(request("PATCH",path(app)+"/status",updateBody("reviewing",0),recruiter),200);
+        awaitProjection(); projector.project(stale);
+        assertEquals("reviewing",queries.findById(id).orElseThrow().data().status().name());
+        jdbc.update("DELETE FROM application.status_history WHERE application_id=?",id);
+        jdbc.update("DELETE FROM application.applications WHERE id=?",id);
+        awaitProjection();
+        assertTrue(queries.findById(id).isEmpty());
+        projector.project(stale);
+        assertTrue(queries.findById(id).isEmpty(), "Durable delete marker must reject old replays");
+    }
+
+    @Test void rolledBackDatabaseUpdatesNeverChangeTheReadModel() throws Exception {
+        var app = submit(); awaitProjection();
+        UUID id = UUID.fromString(app.path("id").asText());
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
+            boolean auto = connection.getAutoCommit(); connection.setAutoCommit(false);
+            try (var statement = connection.prepareStatement("UPDATE application.applications SET status='rejected',version=version+1 WHERE id=?")) {
+                statement.setObject(1,id); statement.executeUpdate(); connection.rollback();
+            } finally { connection.setAutoCommit(auto); }
+            return null;
+        });
+        // Force a subsequent committed event through the same WAL stream before asserting the rollback.
+        long before = elastic.successful("GET", "/"+elastic.applications()+"/_doc/"+id,null).path("_source").path("cdcLsn").asLong();
+        jdbc.update("UPDATE application.applications SET updated_at=now() WHERE id=?",id);
+        long deadline = System.nanoTime()+TimeUnit.SECONDS.toNanos(20);
+        while (elastic.successful("GET", "/"+elastic.applications()+"/_doc/"+id,null).path("_source").path("cdcLsn").asLong() <= before) {
+            assertTrue(System.nanoTime()<deadline,"Subsequent committed CDC event did not arrive"); Thread.sleep(100);
+        }
+        assertEquals("submitted",queries.findById(id).orElseThrow().data().status().name());
+        assertEquals(0,queries.findById(id).orElseThrow().data().version());
     }
 }

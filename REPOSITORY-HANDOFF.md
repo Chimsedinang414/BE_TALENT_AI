@@ -1,5 +1,7 @@
 # Bàn giao repository và cấu hình local — 2026-11-29
 
+> Cập nhật 01/12/2026: đã fetch và đưa main/2de0d1b vào working tree trên nhánh feat/admin-local-integration bằng merge --no-commit. Xung đột đã xử lý; chưa tạo merge commit/push. **tmp/admin-runtime-20261201 đang chứa môi trường Admin test hoạt động, không dọn thư mục này.** Xem mục đồng bộ mới nhất ở cuối file.
+
 Rà soát trên backend `main/b55266b` và frontend `feat/admin-interface/74f8d82`,
 cùng các thay đổi local. Tài liệu này phân loại file để nhóm theo dõi tiến độ;
 không phải xác nhận tất cả thay đổi đã được review hoặc mọi chức năng đã hoàn thành.
@@ -201,3 +203,61 @@ tục ngày mai; không báo các phần đó đã hoàn thành.
   credential mới vào commit. File env runtime/test, backup và tmp giữ local.
   Việc bỏ mật khẩu SMTP khỏi source không xóa lịch sử cũ hoặc thay thế việc
   chủ tài khoản thu hồi mật khẩu đã lộ; không rewrite lịch sử repository.
+
+
+## Đồng bộ source main — 2026-12-01
+
+Theo yêu cầu lấy code mới để tiếp tục nối API: đã `git fetch origin` và merge `origin/main` với `--no-commit --no-ff` vào nhánh hiện tại. Không reset/rebase/chuyển nhánh, không tạo commit hoặc push.
+
+- HEAD trước merge: `b9eb118741ef3cf1fbca226f7419e6228caf9f4d`, nhánh `feat/admin-local-integration`.
+- Main được lấy: `2de0d1b2ee15d3bea6f23a55829d4a40c314a57d` (207 commit lịch sử chưa có ở nhánh local, bao gồm merge commit).
+- HEAD vẫn b9eb118 cho đến khi người dùng tạo merge commit. Nội dung main đã có trong working tree/index; `MERGE_HEAD` trỏ2de0d1b và không còn unmerged entry. Không chạy pull/merge lần nữa trước khi kết thúc merge hiện tại.
+- Backup trước merge: `E:\PBL_Backend\BE_TALENT_AI\tmp\git-main-sync-20261201-145834`, đã ignore. Có bundle refs, patch commit local, zip28file untracked cùng3file env riêng và manifest SHA-256. Không đưa backup/env/bundle lên Git.
+- 28file test/demo untracked và3file env giữ nguyên byte sau merge. Không đưa chúng vào index, không đổi Frontend source. Không chạy migration hoặc ghi dữ liệu nghiệp vụ vào DB gốc.
+
+### Xử lý xung đột và giữ sửa lỗi local
+
+8xung đột: `.env.example`, `.gitignore`, `README.md`, Auth `DataInitializer`, Company `CompanyRepository`, `CompanyDocumentService`, `IndustryService`, Notification `RealEmailSendTest`.
+
+- Giữ nội dung/cấu hình mới của main và phần hướng dẫn Admin local; template có cả biến expiry cũ/mới cần tương thích. File `.env` thật không bị ghi đè. Giữ ignore file bí mật/tmp và ngrok mới.
+- Auth initializer local và test chuyển từ entity/repository cũ sang domain model và persistence port mới; vẫn chỉ profile local-admin, không reset mật khẩu hoặc nâng quyền tài khoản hiện có. Đảm bảo RBAC seed chạy trước initializer.
+- Company upload dùng application service/DocumentStorage mới, giữ sửa lỗi ở Cloudinary adapter: chỉ chấp nhận secure_url HTTPS, lỗi lưu trữ trả FILE_STORAGE_UNAVAILABLE, không lưu URL giả hoặc audit thành công.
+- Giữ tổng hợp số doanh nghiệp/ngành theo một truy vấn; chuyển qua CompanyCommandStore/CompanyPersistenceAdapter để application không phụ thuộc JPA. Các test local đã tracked của commit b9eb118 được chuyển sang imports/constructor mới. Các test/demo chưa tracked giữ nguyên.
+- Giữ RealEmailSendTest disabled, đọc credential từ env khi chạy manual; không gửi email trong đợt đồng bộ.
+- Admin Compose chọn read-store PostgreSQL chính thức cho Company/Jobs, tắt CDC consumer của chế độ này và truyền Flyway URL/user/password rõ cho4dịch vụ. Không chạy Compose này trong lúc stack test riêng còn dùng cổng8000. Full-stack Compose và nghiệp vụ mới của main được giữ.
+- Test tài liệu Gateway đọc hết HTTP response và đóng socket đúng thứ tự. Không bỏ assertion hoặc sửa logic production/security Gateway.
+
+### API so với môi trường đang chạy
+
+Main mới nhất vẫn là cùng commit2de0d1b đã dùng cho môi trường test riêng; nhánh `origin/feature/admin-company-suspend-restore` đã nằm trong main. Hash các controller Admin Users, Admin Jobs, Company và cấu hình gateway khớp snapshot đã nghiệm thu. Không phát hiện API Admin mới hơn snapshot đó trong lần fetch này.
+
+Trong nhóm thay đổi so với source cũ:6endpoint Users +8endpoint Admin Jobs +2endpoint suspend/restore doanh nghiệp. Frontend đã nối14endpoint;2endpoint còn BACKEND_ONLY do chưa có form/nút tương ứng:
+
+- PUT `/api/v1/admin/users/{id}/roles`: đổi quyền, cần bổ sung UI/BFF nếu nhóm quyết định mở chức năng.
+- PATCH `/api/v1/admin/jobs/{id}/unhide`: mở ẩn HIDDEN→PAUSED, cần bổ sung nút/form/BFF; không tự đăng lại.
+
+Location CRUD, bật/tắt ngành, bí danh/bật tắt kỹ năng, ghi chú xác minh hồ sơ, thống kê sâu/giám sát và liên kết xử lý báo cáo theo audit vẫn chưa có contract đầy đủ. Không tạo thêm API hoặc UI trong đợt đồng bộ source này.
+
+### Kiểm tra sau merge
+
+- Clean package Auth, Company, Jobs: PASS. Không triển khai lại image từ source vừa merge lên DB đang dùng.
+- Auth33test PASS: initializer local, Admin User application/controller và kiến trúc.
+- Company12test PASS: tài liệu thật/failure, số ngành, outbox, đình chỉ và compatibility/architecture. Spring context dùng H2 trong test resources, không dùng database thật.
+- Jobs5test AdminJobService/architecture PASS trên bản xuất riêng của index đã merge, không trộn với28file test local chưa tracked. Tổng50test Java được chọn PASS; không tuyên bố toàn bộ microservice suite đã chạy.
+- Gateway: `npm ci --ignore-scripts` đồng bộ lockfile. Cả40/40test,13suite PASS với `npm.cmd test -- --runInBand --testTimeout=15000`. Ngân sách mặc định5giây vẫn có1test docs timeout khi chạy toàn bộ (39/40); chạy riêng test docs2/2PASS. Không bỏ assertions, không đổi timeout trong source/config hoặc nới security. Giới hạn thời gian test local được ghi rõ, không tuyên bố command mặc định toàn bộ PASS.
+- Compose Admin config --quiet PASS; các file cấu hình riêng và test chưa tracked kiểm tra lại SHA-256 PASS.
+- Kiểm tra header/role qua BFF/Gateway trên runtime test hiện có: 10/10PASS; Admin users/jobs200, candidate403, login/CSRF/logout đúng. Đây là smoke trên image/runtime2de0d1b đang chạy, không phải khẳng định các image mới vừa build đã được deploy.
+- Stack `talentai-admin-next` vẫn8service healthy, Gateway8000 health200 và Frontend3100 login200. Không đổi container/image/database của runtime test trong đợt lấy source.
+- Whitespace: phần khác biệt tích hợp so với origin/main sạch. So với HEAD cũ, main có một dòng whitespace từ upstream ở ApplicationAccessPolicy.java; không chỉnh module Application ngoài phạm vi.
+- Frontend không sửa source trong đợt merge, không chạy lại588unit/2browser test cũ; các số đó vẫn là kết quả đợt tích hợp trước.
+
+### Kết thúc merge khi người dùng sẵn sàng
+
+Source và các file xung đột đã được chuẩn bị trong index. Chưa tạo commit vì yêu cầu trước đó không tự commit/push. Sau khi review, người dùng kết thúc merge bằng:
+
+~~~powershell
+git status
+git commit -m "merge: sync main and preserve local admin integration"
+~~~
+
+Lệnh này chỉ tạo merge commit local, không push. Giữ nguyên branch hiện tại. Không dùng reset --hard, clean -fd, down -v hoặc xóa volume. Không dọn tmp đang chứa runtime test/backup trước khi đã bàn giao môi trường khác.

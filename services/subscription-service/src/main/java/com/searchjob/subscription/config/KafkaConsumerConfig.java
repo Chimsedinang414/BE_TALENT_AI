@@ -1,7 +1,7 @@
 package com.searchjob.subscription.config;
 
-import com.searchjob.subscription.exception.PlanNotFoundException;
-import com.searchjob.subscription.service.SubscriptionCompensationService;
+import com.searchjob.subscription.adapter.in.messaging.SubscriptionCompensationAdapter;
+import com.searchjob.subscription.domain.exception.PlanNotFoundException;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.TopicPartition;
@@ -18,6 +18,7 @@ import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.ConsumerRecordRecoverer;
+import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.FixedBackOff;
@@ -46,6 +47,7 @@ public class KafkaConsumerConfig {
         props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         props.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         return new DefaultKafkaConsumerFactory<>(props);
@@ -54,7 +56,7 @@ public class KafkaConsumerConfig {
     @Bean
     public DefaultErrorHandler kafkaErrorHandler(
             ObjectProvider<KafkaTemplate<String, String>> kafkaTemplateProvider,
-            ObjectProvider<SubscriptionCompensationService> compensationServiceProvider) {
+            ObjectProvider<SubscriptionCompensationAdapter> compensationServiceProvider) {
 
         KafkaTemplate<String, String> kafkaTemplate = kafkaTemplateProvider.getIfAvailable();
         DeadLetterPublishingRecoverer dlqRecoverer = kafkaTemplate != null
@@ -68,7 +70,7 @@ public class KafkaConsumerConfig {
             log.error("Exhausted retries for payment event on topic {} partition {} offset {}. Routing to DLQ & compensation.",
                     record.topic(), record.partition(), record.offset(), exception);
 
-            SubscriptionCompensationService compensationService = compensationServiceProvider.getIfAvailable();
+            SubscriptionCompensationAdapter compensationService = compensationServiceProvider.getIfAvailable();
             if (compensationService != null) {
                 try {
                     compensationService.handlePermanentFailure(rawPayload, exception);
@@ -98,6 +100,7 @@ public class KafkaConsumerConfig {
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(consumerFactory());
         factory.setCommonErrorHandler(kafkaErrorHandler);
+        factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.RECORD);
         return factory;
     }
 }

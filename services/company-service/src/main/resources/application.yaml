@@ -62,6 +62,14 @@ cloudinary:
   folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}
 
 company:
+  cqrs:
+    read-store: ${COMPANY_CQRS_READ_STORE:elasticsearch}
+    elasticsearch-url: ${COMPANY_ELASTICSEARCH_URL:http://localhost:9200}
+    elasticsearch-api-key: ${COMPANY_ELASTICSEARCH_API_KEY:}
+    index: ${COMPANY_ELASTICSEARCH_INDEX:searchjob_companies_v1}
+    consumer-enabled: ${COMPANY_CDC_CONSUMER_ENABLED:true}
+    consumer-group: ${COMPANY_CDC_CONSUMER_GROUP:company-projection-v1}
+    http-timeout: ${COMPANY_ELASTICSEARCH_TIMEOUT:PT5S}
   kafka:
     topic: ${COMPANY_KAFKA_TOPIC:searchjob.company.events}
   outbox:

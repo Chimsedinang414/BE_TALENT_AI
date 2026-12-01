@@ -8,6 +8,7 @@
         "build": "nest build",
         "test:job-grpc": "npm run build && node --test test/job-posting.grpc-client.test.mjs",
         "test:preview": "npm run build && node --test test/candidate-preview.test.mjs",
+        "test:subscription": "npm run build && node --test test/subscription-access.test.mjs test/recruiter-results.service.test.mjs test/recruiter-results.routes.test.mjs",
         "start": "node dist/main.js"
     },
     "keywords": [],
@@ -23,6 +24,7 @@
         "@prisma/adapter-pg": "^7.10.1",
         "@prisma/client": "^7.10.1",
         "dotenv": "^18.0.10",
+        "kafkajs": "^2.2.4",
         "pg": "^8.23.1",
         "reflect-metadata": "^0.2.2",
         "rxjs": "^7.8.2"

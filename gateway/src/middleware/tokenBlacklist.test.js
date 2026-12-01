@@ -112,17 +112,100 @@ describe('tokenBlacklist middleware', () => {
     }));
   });
 
-  test('should fail-open (call next) when Redis throws an unexpected error', async () => {
+  test('should fail-closed with 503 on admin routes when Redis throws an unexpected error', async () => {
     const payload = Buffer.from(JSON.stringify({
       sub: '123e4567-e89b-12d3-a456-426614174000',
       jti: 'token-jti-123',
     })).toString('base64url');
+    req.originalUrl = '/api/v1/admin/users';
     req.headers.authorization = `Bearer header.${payload}.signature`;
 
     mockRedis.get.mockRejectedValue(new Error('Connection reset by peer'));
 
     await tokenBlacklist(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      error: expect.objectContaining({
+        code: 'TOKEN_STATUS_UNAVAILABLE',
+      }),
+    }));
+  });
+
+  test('should fail-closed with 503 on non-admin routes when Redis client is unavailable', async () => {
+    const payload = Buffer.from(JSON.stringify({
+      sub: '123e4567-e89b-12d3-a456-426614174000',
+      jti: 'token-jti-123',
+    })).toString('base64url');
+    req.originalUrl = '/api/v1/jobs';
+    req.headers.authorization = `Bearer header.${payload}.signature`;
+    setRedisClient(null);
+
+    await tokenBlacklist(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      error: expect.objectContaining({
+        code: 'TOKEN_STATUS_UNAVAILABLE',
+      }),
+    }));
+  });
+
+  test('should fail-closed with 503 on non-admin routes when Redis throws an unexpected error', async () => {
+    const payload = Buffer.from(JSON.stringify({
+      sub: '123e4567-e89b-12d3-a456-426614174000',
+      jti: 'token-jti-123',
+    })).toString('base64url');
+    req.originalUrl = '/api/v1/jobs';
+    req.headers.authorization = `Bearer header.${payload}.signature`;
+
+    mockRedis.get.mockRejectedValue(new Error('Connection reset by peer'));
+
+    await tokenBlacklist(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      error: expect.objectContaining({
+        code: 'TOKEN_STATUS_UNAVAILABLE',
+      }),
+    }));
+  });
+
+  test('should reject with 401 TOKEN_REVOKED when iat <= revoked:user:<id> and allow newer tokens', async () => {
+    const userId = '123e4567-e89b-12d3-a456-426614174000';
+    mockRedis.get.mockImplementation(async (key) => {
+      if (key === `revoked:user:${userId}`) return '1700000100';
+      return null;
+    });
+
+    const oldPayload = Buffer.from(JSON.stringify({ sub: userId, iat: 1700000100 })).toString('base64url');
+    req.headers.authorization = `Bearer header.${oldPayload}.signature`;
+    await tokenBlacklist(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      error: expect.objectContaining({ code: 'TOKEN_REVOKED' }),
+    }));
+
+    jest.clearAllMocks();
+    const newPayload = Buffer.from(JSON.stringify({ sub: userId, iat: 1700000101 })).toString('base64url');
+    req.headers.authorization = `Bearer header.${newPayload}.signature`;
+    await tokenBlacklist(req, res, next);
     expect(next).toHaveBeenCalledTimes(1);
     expect(res.status).not.toHaveBeenCalled();
+  });
+
+  test('should bypass blacklist checks for public webhook endpoints even if Authorization header exists', async () => {
+    const payload = Buffer.from(JSON.stringify({
+      sub: 'locked-user-uuid',
+      jti: 'revoked-token-jti',
+    })).toString('base64url');
+    req.originalUrl = '/api/v1/webhooks/momo';
+    req.headers.authorization = `Bearer header.${payload}.signature`;
+
+    await tokenBlacklist(req, res, next);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(res.status).not.toHaveBeenCalled();
+    expect(mockRedis.get).not.toHaveBeenCalled();
   });
 });

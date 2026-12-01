@@ -760,6 +760,11 @@
         "headline":
           "type": "string"
           "nullable": true
+        "avatarUrl":
+          "type": "string"
+          "format": "uri"
+          "nullable": true
+          "description": "Avatar captured when the application was submitted; null for older applications without a captured avatar"
         "skills":
           "type": "array"
           "items":

@@ -21,6 +21,9 @@ const services = {
  * Thứ tự quan trọng — Express khớp từ trên xuống.
  */
 const routes = [
+  { prefix: '/api/v1/admin/users',     target: services.auth    },
+  { prefix: '/api/v1/admin/companies', target: services.company },
+  { prefix: '/api/v1/admin/jobs',      target: services.jobs    },
   { prefix: '/api/v1/auth',              target: services.auth    },
   { prefix: '/api/v1/me',                target: services.auth    },
   { prefix: '/api/v1/candidate',         target: services.profile },
@@ -31,7 +34,6 @@ const routes = [
   { prefix: '/api/v1/locations',         target: services.company },
   { prefix: '/api/v1/tax-lookup',        target: services.company },
   { prefix: '/api/v1/reports',           target: services.company },
-  { prefix: '/api/v1/admin/companies',   target: services.company },
   { prefix: '/api/v1/admin/documents',   target: services.company },
   { prefix: '/api/v1/admin/industries',  target: services.company },
   { prefix: '/api/v1/admin/reports',     target: services.company },

@@ -1,0 +1,1341 @@
+openapi: 3.0.3
+info:
+  title: TalentAI Admin API
+  version: 1.0.0
+  description: >
+    Contract cho frontend admin. Mọi path đi qua API Gateway và cần
+    `Authorization: Bearer <accessToken>` với role ADMIN.
+    Auth user trả `{ success, data }`. Job và company trả `{ code, message, data }`.
+    Payment trả thẳng body, không bọc envelope.
+servers:
+  - url: /
+    description: TalentAI API Gateway
+tags:
+  - name: Users
+  - name: Jobs
+  - name: Job categories
+  - name: Companies
+  - name: Industries
+  - name: Reports
+  - name: Audit logs
+  - name: Orders
+paths:
+  /api/v1/admin/users:
+    get:
+      tags: [Users]
+      operationId: listAdminUsers
+      summary: Danh sách người dùng
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Query' }
+        - name: role
+          in: query
+          schema: { type: string, enum: [CANDIDATE, RECRUITER, ADMIN] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, DISABLED] }
+        - name: locked
+          in: query
+          schema: { type: boolean }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+        - name: sort
+          in: query
+          schema: { type: string, default: createdAt,desc }
+      responses:
+        '200':
+          description: Danh sách phân trang
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AdminUserPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/admin/users/{id}:
+    get:
+      tags: [Users]
+      operationId: getAdminUser
+      summary: Chi tiết tài khoản
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '200':
+          description: Chi tiết user
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AdminUserDetail' }
+        '404': { description: USER_NOT_FOUND }
+
+  /api/v1/admin/users/{id}/lock:
+    patch:
+      tags: [Users]
+      operationId: lockAdminUser
+      summary: Khóa tài khoản và thu hồi phiên
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      requestBody: { $ref: '#/components/requestBodies/Reason' }
+      responses:
+        '200':
+          description: Đã khóa. data.ownedCompanyIds là công ty user đang sở hữu.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/LockUserResult' }
+        '409': { description: Không khóa được ADMIN hoặc tài khoản đã khóa }
+
+  /api/v1/admin/users/{id}/unlock:
+    patch:
+      tags: [Users]
+      operationId: unlockAdminUser
+      summary: Mở khóa tài khoản
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      requestBody: { $ref: '#/components/requestBodies/Reason' }
+      responses:
+        '200':
+          description: Đã mở khóa
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AdminUserDetail' }
+
+  /api/v1/admin/users/{id}/roles:
+    put:
+      tags: [Users]
+      operationId: updateAdminUserRoles
+      summary: Cấp hoặc thu hồi vai trò, kể cả ADMIN
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateUserRolesRequest' }
+      responses:
+        '200':
+          description: Vai trò mới
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AdminUserDetail' }
+        '409': { description: ROLES_UNCHANGED, LAST_ADMIN_FORBIDDEN hoặc USER_OWNS_COMPANY }
+
+  /api/v1/admin/users/{id}/history:
+    get:
+      tags: [Users]
+      operationId: getAdminUserHistory
+      summary: Lịch sử khóa, mở khóa và đổi vai trò
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/UserId' }
+        - name: action
+          in: query
+          schema: { type: string, enum: [LOCK, UNLOCK, ROLE_UPDATE] }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Lịch sử phân trang
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/UserActionPage' }
+
+  /api/v1/admin/jobs:
+    get:
+      tags: [Jobs]
+      operationId: listAdminJobs
+      summary: Danh sách tin mọi trạng thái
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Query' }
+        - name: companyId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [DRAFT, PENDING_REVIEW, ACTIVE, REJECTED, PAUSED, CLOSED, EXPIRED, HIDDEN]
+        - name: includeDeleted
+          in: query
+          schema: { type: boolean, default: false }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+        - name: sort
+          in: query
+          schema: { type: string, default: createdAt,desc }
+      responses:
+        '200':
+          description: Trang tin
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobPageEnvelope' }
+
+  /api/v1/admin/jobs/{id}:
+    get:
+      tags: [Jobs]
+      operationId: getAdminJob
+      summary: Chi tiết tin, kể cả tin ẩn hoặc đã xóa mềm
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/JobId' }]
+      responses:
+        '200':
+          description: Chi tiết tin
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobEnvelope' }
+        '404': { description: JOB_NOT_FOUND }
+
+  /api/v1/admin/jobs/{id}/approve:
+    patch:
+      tags: [Jobs]
+      operationId: approveAdminJob
+      summary: Duyệt tin PENDING_REVIEW. Body có thể bỏ trống.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/JobId' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApproveNote' }
+      responses:
+        '200':
+          description: Tin chuyển ACTIVE
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobEnvelope' }
+        '409': { description: JOB_NOT_PENDING_REVIEW }
+
+  /api/v1/admin/jobs/{id}/reject:
+    patch:
+      tags: [Jobs]
+      operationId: rejectAdminJob
+      summary: Từ chối tin PENDING_REVIEW
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/JobId' }]
+      requestBody: { $ref: '#/components/requestBodies/JobReason' }
+      responses:
+        '200':
+          description: Tin chuyển REJECTED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobEnvelope' }
+
+  /api/v1/admin/jobs/{id}/hide:
+    patch:
+      tags: [Jobs]
+      operationId: hideAdminJob
+      summary: Ẩn tin khỏi trang công khai
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/JobId' }]
+      requestBody: { $ref: '#/components/requestBodies/JobReason' }
+      responses:
+        '200':
+          description: Tin chuyển HIDDEN
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobEnvelope' }
+
+  /api/v1/admin/jobs/{id}/unhide:
+    patch:
+      tags: [Jobs]
+      operationId: unhideAdminJob
+      summary: Mở ẩn tin HIDDEN về PAUSED
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/JobId' }]
+      requestBody: { $ref: '#/components/requestBodies/JobReason' }
+      responses:
+        '200':
+          description: Tin chuyển PAUSED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobEnvelope' }
+
+  /api/v1/admin/jobs/{id}/soft-delete:
+    post:
+      tags: [Jobs]
+      operationId: softDeleteAdminJob
+      summary: Xóa mềm tin và giữ dữ liệu làm bằng chứng
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/JobId' }]
+      requestBody: { $ref: '#/components/requestBodies/JobReason' }
+      responses:
+        '200':
+          description: Tin đã xóa mềm
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobEnvelope' }
+
+  /api/v1/admin/jobs/{id}/history:
+    get:
+      tags: [Jobs]
+      operationId: getAdminJobHistory
+      summary: Lịch sử kiểm duyệt tin
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/JobId' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Trang lịch sử
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobHistoryEnvelope' }
+
+  /api/v1/admin/job-categories:
+    get:
+      tags: [Job categories]
+      operationId: listAdminJobCategories
+      summary: Danh sách vị trí tuyển dụng, gồm vị trí đang tắt
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Query' }
+        - name: industryId
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: isActive
+          in: query
+          schema: { type: boolean }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Trang vị trí
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobCategoryPageEnvelope' }
+    post:
+      tags: [Job categories]
+      operationId: createAdminJobCategory
+      summary: Tạo vị trí. industryId có thể bỏ trống.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobCategoryUpsert' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobCategoryEnvelope' }
+
+  /api/v1/admin/job-categories/{id}:
+    get:
+      tags: [Job categories]
+      operationId: getAdminJobCategory
+      summary: Chi tiết vị trí
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/CategoryId' }]
+      responses:
+        '200':
+          description: Chi tiết
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobCategoryEnvelope' }
+    put:
+      tags: [Job categories]
+      operationId: updateAdminJobCategory
+      summary: Thay thế vị trí. industryId null sẽ bỏ ngành cha.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/CategoryId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobCategoryUpsert' }
+      responses:
+        '200':
+          description: Đã cập nhật
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobCategoryEnvelope' }
+    delete:
+      tags: [Job categories]
+      operationId: deleteAdminJobCategory
+      summary: Xóa vị trí chưa được tin nào dùng
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/CategoryId' }]
+      responses:
+        '204': { description: Đã xóa, không có body }
+        '409': { description: Vị trí đang được tin tuyển dụng tham chiếu }
+
+  /api/v1/admin/companies:
+    get:
+      tags: [Companies]
+      operationId: listAdminCompanies
+      summary: Danh sách công ty theo xác thực, trạng thái và từ khóa
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: verificationStatus
+          in: query
+          schema: { type: string, enum: [PENDING, VERIFIED, REJECTED] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, SUSPENDED] }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Trang công ty. data.content là danh sách.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyPageEnvelope' }
+
+  /api/v1/admin/companies/{id}/verification:
+    patch:
+      tags: [Companies]
+      operationId: decideCompanyVerification
+      summary: Duyệt hoặc từ chối xác thực doanh nghiệp
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [VERIFIED, REJECTED] }
+      responses:
+        '200':
+          description: Đã cập nhật xác thực
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyEnvelope' }
+
+  /api/v1/admin/companies/{id}/suspend:
+    patch:
+      tags: [Companies]
+      operationId: suspendCompany
+      description: >-
+        Frontend yêu cầu Admin nhập lý do và xác nhận trước khi gửi.
+        Chỉ đình chỉ doanh nghiệp ACTIVE; giữ nguyên verificationStatus.
+        Trạng thái, lịch sử xử lý và sự kiện outbox được lưu trong cùng giao dịch.
+      summary: Đình chỉ doanh nghiệp
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+      requestBody: { $ref: '#/components/requestBodies/Reason' }
+      responses:
+        '200':
+          description: Công ty chuyển SUSPENDED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyEnvelope' }
+
+        '400':
+          description: VALIDATION_FAILED - lý do bắt buộc từ 5 đến 500 ký tự, hoặc request không hợp lệ
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: COMPANY_NOT_FOUND
+        '409':
+          description: COMPANY_ALREADY_SUSPENDED
+        '500':
+          description: INTERNAL_ERROR - giao dịch bị rollback nếu không lưu được trạng thái, lịch sử hoặc sự kiện
+
+  /api/v1/admin/companies/{id}/restore:
+    patch:
+      tags: [Companies]
+      operationId: restoreCompany
+      description: >-
+        Frontend yêu cầu Admin nhập lý do và xác nhận trước khi gửi.
+        Chỉ khôi phục doanh nghiệp SUSPENDED; giữ nguyên verificationStatus.
+        Trạng thái, lịch sử xử lý và sự kiện outbox được lưu trong cùng giao dịch.
+      summary: Khôi phục doanh nghiệp SUSPENDED về ACTIVE
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+      requestBody: { $ref: '#/components/requestBodies/Reason' }
+      responses:
+        '200':
+          description: Công ty chuyển ACTIVE, verificationStatus giữ nguyên
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyEnvelope' }
+
+        '400':
+          description: VALIDATION_FAILED - lý do bắt buộc từ 5 đến 500 ký tự, hoặc request không hợp lệ
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: COMPANY_NOT_FOUND
+        '409':
+          description: COMPANY_NOT_SUSPENDED
+        '500':
+          description: INTERNAL_ERROR - giao dịch bị rollback nếu không lưu được trạng thái, lịch sử hoặc sự kiện
+
+  /api/v1/admin/companies/{companyId}/documents:
+    get:
+      tags: [Companies]
+      operationId: listCompanyDocuments
+      summary: Danh sách hồ sơ pháp lý của một doanh nghiệp
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Danh sách tài liệu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentListEnvelope' }
+
+  /api/v1/admin/documents/{id}/verification:
+    patch:
+      tags: [Companies]
+      operationId: decideCompanyDocument
+      summary: Duyệt hoặc từ chối từng tài liệu
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/DocumentId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [VERIFIED, REJECTED] }
+                rejectionReason: { type: string, maxLength: 1000 }
+      responses:
+        '200':
+          description: Đã cập nhật tài liệu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentEnvelope' }
+
+  /api/v1/admin/industries:
+    get:
+      tags: [Industries]
+      operationId: listAdminIndustries
+      summary: Danh sách ngành nghề và số công ty
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Danh sách ngành
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IndustryListEnvelope' }
+    post:
+      tags: [Industries]
+      operationId: createAdminIndustry
+      summary: Tạo ngành nghề
+      security: [{ bearerAuth: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Industry' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IndustryEnvelope' }
+
+  /api/v1/admin/industries/{id}:
+    get:
+      tags: [Industries]
+      operationId: getAdminIndustry
+      summary: Chi tiết ngành nghề
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/IndustryId' }]
+      responses:
+        '200':
+          description: Chi tiết
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IndustryEnvelope' }
+    put:
+      tags: [Industries]
+      operationId: updateAdminIndustry
+      summary: Cập nhật ngành nghề
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/IndustryId' }]
+      requestBody: { $ref: '#/components/requestBodies/Industry' }
+      responses:
+        '200':
+          description: Đã cập nhật
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IndustryEnvelope' }
+    delete:
+      tags: [Industries]
+      operationId: deleteAdminIndustry
+      summary: Xóa ngành khi không còn công ty liên kết
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/IndustryId' }]
+      responses:
+        '200': { description: Đã xóa }
+        '409': { description: Ngành còn công ty }
+
+  /api/v1/admin/reports:
+    get:
+      tags: [Reports]
+      operationId: listAdminReports
+      summary: Danh sách báo cáo vi phạm
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: targetType
+          in: query
+          schema: { type: string, enum: [JOB, COMPANY] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [PENDING, INVESTIGATING, RESOLVED, DISMISSED] }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Trang báo cáo. data là Spring Page, danh sách nằm ở content.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportPageEnvelope' }
+
+  /api/v1/admin/reports/{id}:
+    get:
+      tags: [Reports]
+      operationId: getAdminReport
+      summary: Chi tiết báo cáo
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ReportId' }]
+      responses:
+        '200':
+          description: Chi tiết
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportEnvelope' }
+    patch:
+      tags: [Reports]
+      operationId: resolveAdminReport
+      summary: Cập nhật trạng thái và ghi chú xử lý
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ReportId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [INVESTIGATING, RESOLVED, DISMISSED] }
+                adminNote: { type: string, maxLength: 2000 }
+      responses:
+        '200':
+          description: Đã xử lý
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportEnvelope' }
+
+  /api/v1/admin/audit-logs:
+    get:
+      tags: [Audit logs]
+      operationId: listAdminAuditLogs
+      summary: Nhật ký thao tác
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: resourceType
+          in: query
+          schema: { type: string }
+        - name: actorId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: action
+          in: query
+          schema: { type: string }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Trang nhật ký. data.content là danh sách.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditPageEnvelope' }
+
+  /api/v1/admin/audit-logs/{id}:
+    get:
+      tags: [Audit logs]
+      operationId: getAdminAuditLog
+      summary: Chi tiết một nhật ký
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/AuditId' }]
+      responses:
+        '200':
+          description: Chi tiết
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditEnvelope' }
+
+  /api/v1/admin/orders:
+    get:
+      tags: [Orders]
+      operationId: listAdminOrders
+      summary: Lịch sử đơn hàng toàn hệ thống
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, PAID, CANCELLED, FAILED, EXPIRED, REFUND_PENDING, REFUNDED]
+        - name: userId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: provider
+          in: query
+          schema: { type: string, enum: [MOMO, ZALOPAY, VIETQR, CASSO] }
+        - name: page
+          in: query
+          schema: { type: integer, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: Spring Page. Danh sách nằm ở content.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPage' }
+
+  /api/v1/admin/orders/statistics:
+    get:
+      tags: [Orders]
+      operationId: getAdminOrderStatistics
+      summary: Thống kê doanh thu và số đơn
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Thống kê
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentStatistics' }
+
+  /api/v1/admin/orders/refunds:
+    get:
+      tags: [Orders]
+      operationId: listAdminRefunds
+      summary: Danh sách yêu cầu hoàn tiền
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, MANUAL_REQUIRED, PROCESSING, COMPLETED, FAILED]
+        - name: page
+          in: query
+          schema: { type: integer, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: Spring Page của yêu cầu hoàn tiền
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RefundPage' }
+
+  /api/v1/admin/orders/{id}/refund:
+    post:
+      tags: [Orders]
+      operationId: refundAdminOrder
+      summary: Hoàn tiền đơn đã thanh toán
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/OrderId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                amount: { type: number, description: Bỏ trống để hoàn toàn bộ }
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Kết quả hoàn tiền
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Refund' }
+
+  /api/v1/admin/orders/{id}/refund/complete-manual:
+    post:
+      tags: [Orders]
+      operationId: completeManualRefund
+      summary: Xác nhận đã hoàn tiền thủ công cho đơn REFUND_PENDING
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/OrderId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [providerRefundId]
+              properties:
+                providerRefundId: { type: string, maxLength: 150 }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Đã ghi nhận hoàn tiền thủ công
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Refund' }
+
+  /api/v1/admin/orders/{id}/refunds:
+    get:
+      tags: [Orders]
+      operationId: getAdminOrderRefunds
+      summary: Lịch sử hoàn tiền của một đơn
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/OrderId' }]
+      responses:
+        '200':
+          description: Mảng yêu cầu hoàn tiền
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Refund' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Query:
+      name: q
+      in: query
+      schema: { type: string }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    JobId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CompanyId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DocumentId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IndustryId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    CategoryId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    ReportId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    AuditId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    OrderId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  requestBodies:
+    Reason:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [reason]
+            properties:
+              reason: { type: string, minLength: 5, maxLength: 500 }
+    JobReason:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [reason]
+            properties:
+              reason: { type: string, minLength: 5, maxLength: 500 }
+    Industry:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string, maxLength: 255 }
+              description: { type: string, maxLength: 1000 }
+  responses:
+    Unauthorized:
+      description: Thiếu token, token sai hoặc phiên đã thu hồi
+    Forbidden:
+      description: Token không có role ADMIN
+  schemas:
+    SuccessEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, example: true }
+    ServiceEnvelope:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: { type: integer, example: 200 }
+        message: { type: string, example: Success }
+    PageMeta:
+      type: object
+      properties:
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+    AdminUserSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        displayName: { type: string }
+        avatarUrl: { type: string, nullable: true }
+        status: { type: string, enum: [ACTIVE, DISABLED] }
+        emailVerified: { type: boolean }
+        roles: { type: array, items: { type: string } }
+        lockedAt: { type: string, format: date-time, nullable: true }
+        lockedReason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    AdminUserDetail:
+      allOf:
+        - $ref: '#/components/schemas/AdminUserSummary'
+        - type: object
+          properties:
+            phone: { type: string, nullable: true }
+            address: { type: string, nullable: true }
+            lockedBy: { type: string, format: uuid, nullable: true }
+            updatedAt: { type: string, format: date-time }
+    AdminUserPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/AdminUserSummary' }
+    LockUserResult:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/AdminUserDetail' }
+        ownedCompanyIds:
+          type: array
+          items: { type: string, format: uuid }
+    UpdateUserRolesRequest:
+      type: object
+      required: [roles, reason]
+      properties:
+        roles:
+          type: array
+          items: { type: string, enum: [CANDIDATE, RECRUITER, ADMIN] }
+        reason: { type: string, minLength: 5, maxLength: 500 }
+    UserAction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string, enum: [LOCK, UNLOCK, ROLE_UPDATE] }
+        actorId: { type: string, format: uuid }
+        actorEmail: { type: string }
+        actorDisplayName: { type: string }
+        reason: { type: string }
+        oldValue: { type: object, additionalProperties: true }
+        newValue: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+    UserActionPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/UserAction' }
+    JobDetail:
+      type: object
+      properties:
+        jobPostId: { type: string, format: uuid }
+        companyId: { type: string, format: uuid }
+        categoryId: { type: integer, format: int64, nullable: true }
+        categoryName: { type: string, nullable: true }
+        title: { type: string }
+        description: { type: string }
+        requirements: { type: string, nullable: true }
+        benefits: { type: string, nullable: true }
+        skillIds: { type: array, items: { type: integer, format: int64 } }
+        salaryMin: { type: integer, format: int64, nullable: true }
+        salaryMax: { type: integer, format: int64, nullable: true }
+        salaryCurrency: { type: string, nullable: true }
+        isSalaryNegotiable: { type: boolean }
+        location: { type: string, nullable: true }
+        status:
+          type: string
+          enum: [DRAFT, PENDING_REVIEW, ACTIVE, REJECTED, PAUSED, CLOSED, EXPIRED, HIDDEN]
+        moderationNote: { type: string, nullable: true }
+        hiddenReason: { type: string, nullable: true }
+        isDeleted: { type: boolean }
+        deleteReason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    JobEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/JobDetail' }
+    JobPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/PageMeta'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: { $ref: '#/components/schemas/JobDetail' }
+    JobHistoryEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/PageMeta'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id: { type: string, format: uuid }
+                          jobPostId: { type: string, format: uuid }
+                          actorId: { type: string, format: uuid }
+                          action: { type: string }
+                          reason: { type: string, nullable: true }
+                          oldStatus: { type: string, nullable: true }
+                          newStatus: { type: string, nullable: true }
+                          createdAt: { type: string, format: date-time }
+    ApproveNote:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 500 }
+    JobCategory:
+      type: object
+      properties:
+        categoryId: { type: integer, format: int64 }
+        categoryName: { type: string }
+        description: { type: string, nullable: true }
+        industryId: { type: integer, format: int64, nullable: true }
+        industryName: { type: string, nullable: true }
+        isActive: { type: boolean }
+    JobCategoryUpsert:
+      type: object
+      required: [categoryName]
+      properties:
+        categoryName: { type: string, maxLength: 100 }
+        description: { type: string, maxLength: 1000 }
+        industryId: { type: integer, format: int64, nullable: true }
+        isActive: { type: boolean }
+    JobCategoryEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/JobCategory' }
+    JobCategoryPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/PageMeta'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: { $ref: '#/components/schemas/JobCategory' }
+    Company:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        verificationStatus: { type: string, enum: [PENDING, VERIFIED, REJECTED] }
+        status: { type: string, enum: [ACTIVE, SUSPENDED] }
+        suspendedAt: { type: string, format: date-time, nullable: true }
+        taxCode: { type: string, nullable: true }
+        logoUrl: { type: string, nullable: true }
+        website: { type: string, nullable: true }
+        contactEmail: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CompanyEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/Company' }
+    CompanyPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                content:
+                  type: array
+                  items: { $ref: '#/components/schemas/Company' }
+                page: { type: integer }
+                size: { type: integer }
+                totalElements: { type: integer, format: int64 }
+                totalPages: { type: integer }
+    CompanyDocument:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        companyId: { type: string, format: uuid }
+        documentType: { type: string }
+        fileName: { type: string }
+        fileUrl: { type: string }
+        status: { type: string }
+        rejectionReason: { type: string, nullable: true }
+        uploadedAt: { type: string, format: date-time }
+        verifiedAt: { type: string, format: date-time, nullable: true }
+    DocumentEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/CompanyDocument' }
+    DocumentListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items: { $ref: '#/components/schemas/CompanyDocument' }
+    Industry:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        companyCount: { type: integer, format: int64 }
+    IndustryEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/Industry' }
+    IndustryListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items: { $ref: '#/components/schemas/Industry' }
+    Report:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        reporterUserId: { type: string, format: uuid }
+        targetType: { type: string, enum: [JOB, COMPANY] }
+        targetId: { type: string }
+        targetTitle: { type: string, nullable: true }
+        reason: { type: string }
+        description: { type: string, nullable: true }
+        status: { type: string, enum: [PENDING, INVESTIGATING, RESOLVED, DISMISSED] }
+        adminNote: { type: string, nullable: true }
+        resolvedBy: { type: string, format: uuid, nullable: true }
+        createdAt: { type: string, format: date-time }
+    ReportEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/Report' }
+    ReportPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/SpringPageOfReports' }
+    SpringPageOfReports:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/Report' }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+        size: { type: integer }
+        number: { type: integer, description: Chỉ số trang, bắt đầu từ 0 }
+    AuditLog:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        actorId: { type: string, format: uuid }
+        actorRole: { type: string }
+        action: { type: string }
+        resourceType: { type: string }
+        resourceId: { type: string }
+        description: { type: string, nullable: true }
+        oldValue: { type: string, nullable: true }
+        newValue: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    AuditEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/AuditLog' }
+    AuditPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                content:
+                  type: array
+                  items: { $ref: '#/components/schemas/AuditLog' }
+                totalElements: { type: integer, format: int64 }
+                totalPages: { type: integer }
+                size: { type: integer }
+                number: { type: integer }
+    Order:
+      type: object
+      properties:
+        orderId: { type: string, format: uuid }
+        orderCode: { type: integer, format: int64 }
+        userId: { type: string, format: uuid }
+        itemType: { type: string }
+        itemId: { type: string }
+        paymentProvider: { type: string }
+        amount: { type: number }
+        currency: { type: string }
+        description: { type: string, nullable: true }
+        status: { type: string }
+        paymentUrl: { type: string, nullable: true }
+        qrCodeUrl: { type: string, nullable: true }
+        expiresAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    OrderPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/Order' }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+        size: { type: integer }
+        number: { type: integer }
+    PaymentStatistics:
+      type: object
+      properties:
+        totalRevenue: { type: number }
+        totalOrders: { type: integer, format: int64 }
+        paidOrders: { type: integer, format: int64 }
+        pendingOrders: { type: integer, format: int64 }
+        cancelledOrders: { type: integer, format: int64 }
+        failedOrders: { type: integer, format: int64 }
+        refundedOrders: { type: integer, format: int64 }
+        refundPendingOrders: { type: integer, format: int64 }
+        revenueByProvider:
+          type: object
+          additionalProperties: { type: number }
+    Refund:
+      type: object
+      properties:
+        refundId: { type: string, format: uuid }
+        orderId: { type: string, format: uuid }
+        orderCode: { type: integer, format: int64 }
+        userId: { type: string, format: uuid }
+        initiatedBy: { type: string, format: uuid, nullable: true }
+        amount: { type: number }
+        currency: { type: string }
+        provider: { type: string }
+        providerRefundId: { type: string, nullable: true }
+        reason: { type: string }
+        source: { type: string }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RefundPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/Refund' }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+        size: { type: integer }
+        number: { type: integer }

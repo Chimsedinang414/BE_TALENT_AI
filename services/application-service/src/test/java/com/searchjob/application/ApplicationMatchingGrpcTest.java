@@ -1,13 +1,18 @@
 package com.searchjob.application;
 
-import com.searchjob.application.entity.JobApplication;
-import com.searchjob.application.grpc.ApplicationMatchingGrpcService;
-import com.searchjob.application.grpc.MatchingServiceAuthInterceptor;
+import com.searchjob.application.domain.JobApplication;
+import com.searchjob.application.interfaceadapter.controller.grpc.ApplicationMatchingGrpcService;
+import com.searchjob.application.infrastructure.grpc.MatchingServiceAuthInterceptor;
 import com.searchjob.application.matching.grpc.ApplicationMatchingServiceGrpc;
 import com.searchjob.application.matching.grpc.ApplicationMatchingProto.GetApplicationMatchInputRequest;
-import com.searchjob.application.repository.ApplicationRepository;
-import com.searchjob.application.service.ResumeStorage;
-import com.searchjob.application.dto.Responses.Download;
+import com.searchjob.application.usecase.gateway.ApplicationQueries;
+import com.searchjob.application.usecase.model.*;
+import com.searchjob.application.usecase.model.UseCaseResults.ApplicationData;
+import com.searchjob.application.usecase.gateway.ResumeSnapshotGateway;
+import com.searchjob.application.usecase.interactor.GetApplicationMatchInputInteractor;
+import com.searchjob.application.interfaceadapter.presenter.grpc.MatchingInputPresenter;
+import java.util.Optional;
+import com.searchjob.application.usecase.model.UseCaseResults.Download;
 import io.grpc.*;
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
 import io.grpc.stub.MetadataUtils;
@@ -16,7 +21,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -35,19 +39,22 @@ class ApplicationMatchingGrpcTest {
         application.setJobId(jobId);
         application.setApplicantId(applicantId);
         application.setResumeId(resumeId);
+        application.setVersion(0L);
         application.setResumeVersion(3);
         application.setResumeFileName("candidate.pdf");
         application.setResumeContentType("application/pdf");
         application.setJobSnapshot(Map.of("title", "Java Developer"));
         application.setApplicantSnapshot(Map.of("fullName", "Candidate"));
-        var repository = mock(ApplicationRepository.class);
-        var storage = mock(ResumeStorage.class);
-        when(repository.findById(applicationId)).thenReturn(Optional.of(application));
-        when(storage.download(application)).thenReturn(new Download("https://example.com/signed-cv", Instant.now().plusSeconds(300)));
+        var store = mock(ApplicationQueries.class);
+        var projection = new ApplicationReadModel(ApplicationData.from(application), new ResumeReference("key"));
+        var storage = mock(ResumeSnapshotGateway.class);
+        when(store.findById(applicationId)).thenReturn(Optional.of(projection));
+        when(storage.download(projection.resume())).thenReturn(new Download("https://example.com/signed-cv", Instant.now().plusSeconds(300)));
+        var useCase = new GetApplicationMatchInputInteractor(store, storage);
 
         Server server = NettyServerBuilder.forPort(0)
                 .addService(ServerInterceptors.intercept(
-                        new ApplicationMatchingGrpcService(repository, storage, new ObjectMapper()),
+                        new ApplicationMatchingGrpcService(useCase, new MatchingInputPresenter(new ObjectMapper())),
                         new MatchingServiceAuthInterceptor(token)))
                 .build().start();
         ManagedChannel channel = ManagedChannelBuilder.forAddress("127.0.0.1", server.getPort()).usePlaintext().build();
@@ -69,7 +76,10 @@ class ApplicationMatchingGrpcTest {
             assertEquals("application/pdf", response.getResumeContentType());
             assertTrue(response.getJobSnapshotJson().contains("Java Developer"));
             assertEquals("https://example.com/signed-cv", response.getResumeDownloadUrl());
-            verify(storage).download(application);
+            verify(storage).download(projection.resume());
+            when(store.findById(applicationId)).thenReturn(Optional.empty());
+            assertEquals(Status.Code.UNAVAILABLE, Status.fromThrowable(assertThrows(StatusRuntimeException.class,
+                    () -> authorized.getApplicationMatchInput(request))).getCode(), "Projection lag must trigger matching retries");
         } finally {
             channel.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);
             server.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);

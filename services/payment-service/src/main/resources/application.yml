@@ -7,6 +7,9 @@ spring:
   application:
     name: payment-service
 
+app:
+  expose-api-docs: ${EXPOSE_API_DOCS:true}
+
   datasource:
     url: ${PAY_DB_URL:jdbc:postgresql://${PAY_DB_HOST:localhost}:${PAY_DB_PORT:15432}/${PAY_DB_NAME:searchjob_payments}?currentSchema=${PAY_DB_SCHEMA:payment}&sslmode=${PAY_DB_SSLMODE:prefer}}
     username: ${PAY_DB_USER:svc_payment}
@@ -75,6 +78,13 @@ payment:
     template: ${VIETQR_TEMPLATE:compact2}
     webhook-secret: ${VIETQR_WEBHOOK_SECRET:}
     base-url: ${VIETQR_BASE_URL:https://img.vietqr.io}
+  demo-checkout:
+    enabled: ${PAYMENT_DEMO_MODE:false}
+    public-base-url: ${PAYMENT_PUBLIC_BASE_URL:http://localhost:8000}
+    qr-image-base-url: ${PAYMENT_DEMO_QR_IMAGE_BASE_URL:https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=}
+    signing-secret: ${PAYMENT_DEMO_SECRET:}
+  casso:
+    webhook-secret: ${CASSO_WEBHOOK_SECRET:}
   momo:
     partner-code: ${MOMO_PARTNER_CODE:}
     access-key: ${MOMO_ACCESS_KEY:}
@@ -89,11 +99,23 @@ payment:
     base-url: ${ZALOPAY_BASE_URL:https://sb-openapi.zalopay.vn}
     callback-url: ${ZALOPAY_CALLBACK_URL:}
   order-expiry-minutes: ${PAYMENT_ORDER_EXPIRY_MINUTES:15}
+  webhook:
+    replay-window-seconds: ${PAYMENT_WEBHOOK_REPLAY_WINDOW_SECONDS:900}
+    expiry-grace-seconds: ${PAYMENT_WEBHOOK_EXPIRY_GRACE_SECONDS:300}
+    trust-proxy-headers: ${PAYMENT_WEBHOOK_TRUST_PROXY_HEADERS:true}
+  outbox:
+    poll-interval-ms: ${PAYMENT_OUTBOX_POLL_INTERVAL_MS:1000}
+    max-retries: ${PAYMENT_OUTBOX_MAX_RETRIES:5}
+    retention-days: ${PAYMENT_OUTBOX_RETENTION_DAYS:30}
+    cleanup-interval-ms: ${PAYMENT_OUTBOX_CLEANUP_INTERVAL_MS:86400000}
+  idempotency:
+    cleanup-interval-ms: ${PAYMENT_IDEMPOTENCY_CLEANUP_INTERVAL_MS:3600000}
   pricing:
     subscription-service-url: ${SUBSCRIPTION_SERVICE_URL:http://subscription-service:3009}
     sync-interval-ms: ${PAYMENT_PRICING_SYNC_INTERVAL_MS:300000}
   kafka:
     topic: ${PAYMENT_KAFKA_TOPIC:searchjob.payment.events}
+    dlq-topic: ${PAYMENT_KAFKA_DLQ_TOPIC:searchjob.payment.events.DLQ}
     subscription-topic: ${SUBSCRIPTION_KAFKA_TOPIC:searchjob.subscription.events}
     subscription-dlq-topic: ${SUBSCRIPTION_KAFKA_DLQ_TOPIC:searchjob.subscription.events.DLQ}
 

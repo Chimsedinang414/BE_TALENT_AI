@@ -2,6 +2,7 @@ package com.searchjob.notification.channel;
 
 import com.searchjob.notification.entity.Notification;
 import com.searchjob.notification.entity.NotificationChannel;
+import com.searchjob.notification.entity.EmailDelivery;
 import com.searchjob.notification.service.EmailService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +39,10 @@ public class EmailChannelSender implements NotificationChannelSender {
     }
 
     public static String buildEmailTemplate(String subject, String body, String actionUrl) {
+        return buildEmailTemplate(subject, body, actionUrl, null);
+    }
+
+    public static String buildEmailTemplate(String subject, String body, String actionUrl, String unsubscribeUrl) {
         StringBuilder sb = new StringBuilder();
         sb.append("<!DOCTYPE html><html><head><meta charset='UTF-8'>");
         sb.append("<style>body{font-family:Arial,sans-serif;color:#333;line-height:1.6;}");
@@ -55,8 +60,26 @@ public class EmailChannelSender implements NotificationChannelSender {
         }
         sb.append("<div class='footer'>");
         sb.append("<p>Đây là email thông báo tự động từ TalentAI Platform. Vui lòng không trả lời thư này.</p>");
+        if (unsubscribeUrl != null && !unsubscribeUrl.isBlank()) {
+            sb.append("<p><a href='").append(escapeHtml(unsubscribeUrl)).append("'>Hủy nhận email thông báo</a></p>");
+        }
         sb.append("</div></div></body></html>");
         return sb.toString();
+    }
+
+    public static String buildDigestTemplate(java.util.List<EmailDelivery> deliveries) {
+        StringBuilder html = new StringBuilder("<!DOCTYPE html><html><head><meta charset='UTF-8'></head><body>");
+        html.append("<h2>TalentAI Platform</h2><p>Bạn có các thông báo mới:</p>");
+        java.util.Map<String, java.util.List<EmailDelivery>> byType = deliveries.stream().collect(
+                java.util.stream.Collectors.groupingBy(item -> item.notificationType == null ? "system" : item.notificationType,
+                        java.util.LinkedHashMap::new, java.util.stream.Collectors.toList()));
+        byType.forEach((type, items) -> {
+            html.append("<section style='border-top:1px solid #ddd;padding:12px 0'><h3>")
+                    .append(escapeHtml(type)).append("</h3>");
+            items.forEach(item -> html.append(item.htmlBody == null ? "" : item.htmlBody));
+            html.append("</section>");
+        });
+        return html.append("</body></html>").toString();
     }
 
     private static String escapeHtml(String text) {

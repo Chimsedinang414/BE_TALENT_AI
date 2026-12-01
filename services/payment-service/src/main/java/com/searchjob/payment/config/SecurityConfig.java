@@ -3,7 +3,9 @@ package com.searchjob.payment.config;
 import com.searchjob.payment.security.JwtAuthenticationFilter;
 import com.searchjob.payment.security.JwtAuthenticator;
 import com.searchjob.payment.security.SecurityErrorWriter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
@@ -25,7 +27,10 @@ import java.util.List;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticator authenticator) throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            JwtAuthenticator authenticator,
+            @Value("${app.expose-api-docs:true}") boolean exposeApiDocs) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .requestCache(AbstractHttpConfigurer::disable)
@@ -40,8 +45,11 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, exception) ->
                                 SecurityErrorWriter.write(response, 403, "FORBIDDEN", "Insufficient permissions")))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/health", "/ready", "/actuator/health", "/actuator/info").permitAll()
-                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/health", "/ready", "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").access((authentication, context) ->
+                                new AuthorizationDecision(exposeApiDocs))
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
+                        .access((authentication, context) -> new AuthorizationDecision(exposeApiDocs))
                         .requestMatchers("/api/v1/webhooks/**").permitAll()
                         .requestMatchers("/api/v1/orders", "/api/v1/orders/**", "/api/v1/payments", "/api/v1/payments/**").hasAnyRole("RECRUITER", "ADMIN")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

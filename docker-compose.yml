@@ -14,6 +14,7 @@ services:
   # API Gateway (Node.js / Express)
   # ============================================================
   api-gateway:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-api-gateway:${IMAGE_TAG:-latest}
     build:
       context: ./gateway
       dockerfile: Dockerfile
@@ -37,6 +38,8 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - GATEWAY_RATE_LIMIT_WINDOW_MS=${GATEWAY_RATE_LIMIT_WINDOW_MS:-60000}
       - GATEWAY_RATE_LIMIT_MAX=${GATEWAY_RATE_LIMIT_MAX:-100}
+      - GATEWAY_WEBHOOK_RATE_LIMIT_MAX=${GATEWAY_WEBHOOK_RATE_LIMIT_MAX:-1000}
+      - TRUST_PROXY=${TRUST_PROXY:-1}
       - CORRELATION_ID_HEADER=${CORRELATION_ID_HEADER:-X-Correlation-ID}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
       - CORS_ORIGINS=${CORS_ORIGINS:-https://talentai.me,https://www.talentai.me}
@@ -68,36 +71,40 @@ services:
   # Auth Service (Spring Boot / Java 21)
   # ============================================================
   auth-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-auth-service:${IMAGE_TAG:-latest}
     build:
       context: ./services/auth-service
       dockerfile: Dockerfile
     container_name: searchjob-auth
     restart: unless-stopped
     ports:
-      - "${AUTH_SERVICE_PORT:-3001}:3001"
+      - "127.0.0.1:${AUTH_SERVICE_PORT:-3001}:3001"
     environment:
       # JVM Memory Optimization — giới hạn heap + metaspace phù hợp VPS 8GB RAM
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      # Database (Neon Cloud PostgreSQL)
-      - SPRING_DATASOURCE_URL=${AUTH_DB_URL}
-      - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USER}
+      - EXPOSE_API_DOCS=false
+      # Database (Neon Cloud PostgreSQL or local postgres container)
+      - SPRING_DATASOURCE_URL=${AUTH_DB_URL:-jdbc:postgresql://postgres:5432/${AUTH_DB_NAME:-searchjob_auth}?currentSchema=${AUTH_DB_SCHEMA:-auth}&sslmode=disable}
+      - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USER:-svc_auth}
       - SPRING_DATASOURCE_PASSWORD=${AUTH_DB_PASSWORD}
       # JWT
       - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
-      - MATCHING_SERVICE_TOKEN=${MATCHING_SERVICE_TOKEN:?Set MATCHING_SERVICE_TOKEN in .env}
-      - APP_MATCHING_GRPC_ENABLED=true
-      - APP_MATCHING_GRPC_HOST=0.0.0.0
-      - APP_MATCHING_GRPC_PORT=50055
-      - APP_MATCHING_GRPC_ALLOW_PLAINTEXT=true
-      - APP_JWT_ACCESS_EXPIRY=${JWT_ACCESS_TOKEN_EXPIRY:-15m}
-      - APP_JWT_REFRESH_EXPIRY=${JWT_REFRESH_TOKEN_EXPIRY:-7d}
+      - JWT_ACCESS_EXPIRATION_MS=${JWT_ACCESS_EXPIRATION_MS:-900000}
+      - JWT_REFRESH_EXPIRATION_MS=${JWT_REFRESH_EXPIRATION_MS:-604800000}
+      # OAuth2 Social Login [Fix H-06]
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - FACEBOOK_APP_ID=${FACEBOOK_APP_ID:-}
+      - FACEBOOK_CLIENT_ID=${FACEBOOK_CLIENT_ID:-}
+      - FACEBOOK_CLIENT_SECRET=${FACEBOOK_CLIENT_SECRET:-}
       # Mail
       - SPRING_MAIL_HOST=${MAIL_HOST:-smtp.gmail.com}
       - SPRING_MAIL_PORT=${MAIL_PORT:-587}
-      - SPRING_MAIL_USERNAME=${MAIL_USERNAME}
-      - SPRING_MAIL_PASSWORD=${MAIL_PASSWORD}
+      - SPRING_MAIL_USERNAME=${MAIL_USERNAME:-}
+      - SPRING_MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      - MAIL_FROM=${MAIL_FROM:-no-reply@talentai.vn}
+      - MAIL_FROM_NAME=${MAIL_FROM_NAME:-TalentAI Platform}
       # Redis Cache
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
@@ -124,16 +131,18 @@ services:
   # Profile Service (Spring Boot / Java 21)
   # ============================================================
   profile-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-profile-service:${IMAGE_TAG:-latest}
     build:
       context: ./services/profile-service
       dockerfile: Dockerfile
     container_name: searchjob-profile
     restart: unless-stopped
     ports:
-      - "${PROFILE_SERVICE_PORT:-3002}:3002"
+      - "127.0.0.1:${PROFILE_SERVICE_PORT:-3002}:3002"
     environment:
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
+      - EXPOSE_API_DOCS=false
       # Database (MongoDB Atlas hoặc container mongodb nội bộ)
       - SPRING_DATA_MONGODB_URI=${PROFILE_MONGO_URI:-${PROFILE_MONGO_URL:-mongodb://${PROFILE_DB_USER:-svc_profile}:${PROFILE_DB_PASSWORD:-}@mongodb:27017/${PROFILE_DB_NAME:-searchjob_profiles}?authSource=${PROFILE_DB_NAME:-searchjob_profiles}}}
       # JWT (verify only)
@@ -169,19 +178,20 @@ services:
   # Company Service (Spring Boot / Java 21)
   # ============================================================
   company-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-company-service:${IMAGE_TAG:-latest}
     build:
       context: ./services/company-service
       dockerfile: Dockerfile
     container_name: searchjob-company
     restart: unless-stopped
     ports:
-      - "${COMPANY_SERVICE_PORT:-3003}:3003"
+      - "127.0.0.1:${COMPANY_SERVICE_PORT:-3003}:3003"
     environment:
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      # Database (Neon Cloud PostgreSQL)
-      - SPRING_DATASOURCE_URL=${COMPANY_DB_URL}
-      - SPRING_DATASOURCE_USERNAME=${COMPANY_DB_USER}
+      # Database (Neon Cloud PostgreSQL or local postgres container)
+      - SPRING_DATASOURCE_URL=${COMPANY_DB_URL:-jdbc:postgresql://postgres:5432/${COMPANY_DB_NAME:-searchjob_company}?currentSchema=${COMPANY_DB_SCHEMA:-company}&sslmode=disable}
+      - SPRING_DATASOURCE_USERNAME=${COMPANY_DB_USER:-svc_company}
       - SPRING_DATASOURCE_PASSWORD=${COMPANY_DB_PASSWORD}
       # JWT (verify only)
       - JWT_SECRET=${JWT_SECRET}
@@ -216,23 +226,24 @@ services:
   # Job Posting Service (Spring Boot / Java 21)
   # ============================================================
   job-posting-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-job-posting-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: ./services/job-posting-service/Dockerfile
     container_name: searchjob-jobs
     restart: unless-stopped
     ports:
-      - "${JOBS_SERVICE_PORT:-3004}:3004"
+      - "127.0.0.1:${JOBS_SERVICE_PORT:-3004}:3004"
     environment:
       # Tăng heap cho jobs-service vì xử lý search + Elasticsearch nhiều hơn
       - JAVA_TOOL_OPTIONS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      # Database (Neon Cloud PostgreSQL)
-      - SPRING_DATASOURCE_URL=${JOBS_DB_URL}
-      - SPRING_DATASOURCE_USERNAME=${JOBS_DB_USER}
+      # Database (Neon Cloud PostgreSQL or local postgres container)
+      - SPRING_DATASOURCE_URL=${JOBS_DB_URL:-jdbc:postgresql://postgres:5432/${JOBS_DB_NAME:-searchjob_jobs}?currentSchema=${JOBS_DB_SCHEMA:-jobs}&sslmode=disable}
+      - SPRING_DATASOURCE_USERNAME=${JOBS_DB_USER:-svc_jobs}
       - SPRING_DATASOURCE_PASSWORD=${JOBS_DB_PASSWORD}
-      - SPRING_FLYWAY_URL=jdbc:postgresql://ep-red-king-ao6tprtm.c-2.ap-southeast-1.aws.neon.tech:5432/neondb?currentSchema=jobs&sslmode=require
-      - SPRING_FLYWAY_USER=${JOBS_DB_USER}
+      - SPRING_FLYWAY_URL=${JOBS_DB_URL:-jdbc:postgresql://postgres:5432/${JOBS_DB_NAME:-searchjob_jobs}?currentSchema=${JOBS_DB_SCHEMA:-jobs}&sslmode=disable}
+      - SPRING_FLYWAY_USER=${JOBS_DB_USER:-svc_jobs}
       - SPRING_FLYWAY_PASSWORD=${JOBS_DB_PASSWORD}
       - JOBS_DB_USER=${JOBS_DB_USER}
       - JOBS_DB_PASSWORD=${JOBS_DB_PASSWORD}
@@ -275,27 +286,33 @@ services:
   # Application Service (Spring Boot / Java 21)
   # ============================================================
   application-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-application-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: ./services/application-service/Dockerfile
     container_name: searchjob-app
     restart: unless-stopped
     ports:
-      - "${APP_SERVICE_PORT:-3005}:3005"
+      - "127.0.0.1:${APP_SERVICE_PORT:-3005}:3005"
     environment:
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      # Database (Neon Cloud PostgreSQL)
-      - SPRING_DATASOURCE_URL=${APP_DB_URL}
-      - SPRING_DATASOURCE_USERNAME=${APP_DB_USER}
+      # Database (Neon Cloud PostgreSQL or local postgres container)
+      - SPRING_DATASOURCE_URL=${APP_DB_URL:-jdbc:postgresql://postgres:5432/${APP_DB_NAME:-searchjob_applications}?currentSchema=${APP_DB_SCHEMA:-application}&sslmode=disable}
+      - SPRING_DATASOURCE_USERNAME=${APP_DB_USER:-svc_application}
       - SPRING_DATASOURCE_PASSWORD=${APP_DB_PASSWORD}
-      - SPRING_FLYWAY_USER=${APP_DB_USER}
+      - SPRING_FLYWAY_USER=${APP_DB_USER:-svc_application}
       - SPRING_FLYWAY_PASSWORD=${APP_DB_PASSWORD}
       - APP_DB_USER=${APP_DB_USER}
       - APP_DB_PASSWORD=${APP_DB_PASSWORD}
       # JWT (verify only)
       - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
+      - MATCHING_SERVICE_TOKEN=${MATCHING_SERVICE_TOKEN:?Set MATCHING_SERVICE_TOKEN in .env}
+      - APP_MATCHING_GRPC_ENABLED=true
+      - APP_MATCHING_GRPC_HOST=0.0.0.0
+      - APP_MATCHING_GRPC_PORT=50055
+      - APP_MATCHING_GRPC_ALLOW_PLAINTEXT=true
       # Redis Cache
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
@@ -333,22 +350,25 @@ services:
   # AI Matching Service (NestJS)
   # ============================================================
   ai-matching-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-ai-matching-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: ./services/ai-matching-service/Dockerfile
     container_name: searchjob-ai
     restart: unless-stopped
     ports:
-      - "${AI_SERVICE_PORT:-3006}:3006"
+      - "127.0.0.1:${AI_SERVICE_PORT:-3006}:3006"
     environment:
       - PORT=3006
       - NODE_OPTIONS=--max-old-space-size=384
-      - MATCHING_DB_HOST=postgres
-      - MATCHING_DB_PORT=5432
+      - MATCHING_DB_URL=${MATCHING_DB_URL:-}
+      - MATCHING_DB_HOST=${MATCHING_DB_HOST:-postgres}
+      - MATCHING_DB_PORT=${MATCHING_DB_PORT:-5432}
       - MATCHING_DB_NAME=${MATCHING_DB_NAME:-searchjob_matching}
       - MATCHING_DB_SCHEMA=${MATCHING_DB_SCHEMA:-matching}
       - MATCHING_DB_USER=${MATCHING_DB_USER:-svc_matching}
       - MATCHING_DB_PASSWORD=${MATCHING_DB_PASSWORD:?Set MATCHING_DB_PASSWORD in .env}
+      - MATCHING_DB_SSLMODE=${MATCHING_DB_SSLMODE:-}
       - MATCHING_SERVICE_TOKEN=${MATCHING_SERVICE_TOKEN:?Set MATCHING_SERVICE_TOKEN in .env}
       - APP_MATCHING_GRPC_HOST=application-service
       - APP_MATCHING_GRPC_PORT=50055
@@ -360,6 +380,7 @@ services:
       - JOB_GRPC_ALLOW_PLAINTEXT=true
       - JOB_GRPC_PROTO_PATH=/app/proto/job_service.proto
       - PROFILE_SERVICE_URL=http://profile-service:3002
+      - SUBSCRIPTION_SERVICE_URL=http://subscription-service:3009
       - AI_SERVER_URL=${AI_SERVER_URL:?Set AI_SERVER_URL in .env}
       - AI_SERVER_TOKEN=${AI_SERVER_TOKEN:?Set AI_SERVER_TOKEN in .env}
       - MATCHING_MODEL_VERSION=${MATCHING_MODEL_VERSION:-v1}
@@ -388,28 +409,44 @@ services:
   # Notification Service (Spring Boot / Java 21)
   # ============================================================
   notification-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-notification-service:${IMAGE_TAG:-latest}
     build:
       context: ./services/notification-service
       dockerfile: Dockerfile
-    container_name: searchjob-ntf
     restart: unless-stopped
-    ports:
-      - "${NTF_SERVICE_PORT:-3007}:3007"
+    expose:
+      - "3007"
     environment:
       - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (MongoDB Atlas hoặc container mongodb nội bộ)
-      - SPRING_DATA_MONGODB_URI=${NTF_MONGO_URI:-${NTF_MONGO_URL:-${PROFILE_MONGO_URI:-${PROFILE_MONGO_URL:-mongodb://${NTF_DB_USER:-svc_notification}:${NTF_DB_PASSWORD:-}@mongodb:27017/${NTF_DB_NAME:-searchjob_notifications}?authSource=${NTF_DB_NAME:-searchjob_notifications}}}}}
+      - SPRING_DATA_MONGODB_URI=${NTF_MONGO_URI:-${NTF_MONGO_URL:-mongodb://${NTF_DB_USER:-svc_notification}:${NTF_DB_PASSWORD:-}@mongodb:27017/${NTF_DB_NAME:-searchjob_notifications}?authSource=${NTF_DB_NAME:-searchjob_notifications}}}
       # JWT (verify only)
       - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
       # Mail / SMTP
       - SPRING_MAIL_HOST=${SMTP_HOST:-smtp.gmail.com}
       - SPRING_MAIL_PORT=${SMTP_PORT:-587}
-      - SPRING_MAIL_USERNAME=${SMTP_USER}
-      - SPRING_MAIL_PASSWORD=${SMTP_PASSWORD}
+      - SPRING_MAIL_USERNAME=${SMTP_USER:-}
+      - SPRING_MAIL_PASSWORD=${SMTP_PASSWORD:-}
+      - MAIL_FROM=${MAIL_FROM:-no-reply@talentai.vn}
+      - MAIL_FROM_NAME=${MAIL_FROM_NAME:-TalentAI Notification}
+      - MAIL_ENABLED=${MAIL_ENABLED:-true}
+      - NOTIFICATION_WS_ALLOWED_ORIGINS=${NOTIFICATION_WS_ALLOWED_ORIGINS:-https://talentai.me,https://www.talentai.me}
+      - NOTIFICATION_WS_MAX_SESSIONS_PER_USER=${NOTIFICATION_WS_MAX_SESSIONS_PER_USER:-8}
+      - NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES=${NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES:-15}
+      - NOTIFICATION_UNSUBSCRIBE_SECRET=${NOTIFICATION_UNSUBSCRIBE_SECRET:-${JWT_SECRET}}
+      - NOTIFICATION_UNSUBSCRIBE_BASE_URL=${NOTIFICATION_UNSUBSCRIBE_BASE_URL:-https://api.talentai.me}
+      - NOTIFICATION_EMAIL_BOUNCE_SECRET=${NOTIFICATION_EMAIL_BOUNCE_SECRET:-}
+      - FIREBASE_ENABLED=${FIREBASE_ENABLED:-false}
+      - FIREBASE_SERVICE_ACCOUNT_BASE64=${FIREBASE_SERVICE_ACCOUNT_BASE64:-}
       # Kafka
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # Redis backs shared WebSocket fan-out, revocation checks, and unread-count cache
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      - NOTIFICATION_REDIS_TOPIC=${NOTIFICATION_REDIS_TOPIC:-searchjob.notifications.realtime}
       # Observability
       - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
     deploy:
@@ -429,19 +466,21 @@ services:
   # Payment Service (Spring Boot / Java 21)
   # ============================================================
   payment-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-payment-service:${IMAGE_TAG:-latest}
     build:
       context: ./services/payment-service
       dockerfile: Dockerfile
     container_name: searchjob-pay
     restart: unless-stopped
     ports:
-      - "${PAY_SERVICE_PORT:-3008}:3008"
+      - "127.0.0.1:${PAY_SERVICE_PORT:-3008}:3008"
     environment:
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      # Database (Neon Cloud PostgreSQL)
-      - SPRING_DATASOURCE_URL=${PAY_DB_URL}
-      - SPRING_DATASOURCE_USERNAME=${PAY_DB_USER}
+      - EXPOSE_API_DOCS=false
+      # Database (Neon Cloud PostgreSQL or local postgres container)
+      - SPRING_DATASOURCE_URL=${PAY_DB_URL:-jdbc:postgresql://postgres:5432/${PAY_DB_NAME:-searchjob_payments}?currentSchema=${PAY_DB_SCHEMA:-payment}&sslmode=disable}
+      - SPRING_DATASOURCE_USERNAME=${PAY_DB_USER:-svc_payment}
       - SPRING_DATASOURCE_PASSWORD=${PAY_DB_PASSWORD}
       # JWT (verify only)
       - JWT_SECRET=${JWT_SECRET}
@@ -449,6 +488,17 @@ services:
       # Payment Gateway
       - PAYMENT_GATEWAY_API_KEY=${PAYMENT_GATEWAY_API_KEY}
       - PAYMENT_WEBHOOK_SECRET=${PAYMENT_WEBHOOK_SECRET}
+      - VIETQR_BANK_ID=${VIETQR_BANK_ID:-970422}
+      - VIETQR_ACCOUNT_NO=${VIETQR_ACCOUNT_NO:-0123456789}
+      - VIETQR_ACCOUNT_NAME=${VIETQR_ACCOUNT_NAME:-TALENTAI}
+      - VIETQR_TEMPLATE=${VIETQR_TEMPLATE:-compact2}
+      - VIETQR_BASE_URL=${VIETQR_BASE_URL:-https://img.vietqr.io}
+      - VIETQR_WEBHOOK_SECRET=${VIETQR_WEBHOOK_SECRET:-}
+      - CASSO_WEBHOOK_SECRET=${CASSO_WEBHOOK_SECRET:-}
+      - PAYMENT_DEMO_MODE=${PAYMENT_DEMO_MODE:-false}
+      - PAYMENT_PUBLIC_BASE_URL=${PAYMENT_PUBLIC_BASE_URL:-http://localhost:8000}
+      - PAYMENT_DEMO_QR_IMAGE_BASE_URL=${PAYMENT_DEMO_QR_IMAGE_BASE_URL:-https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=}
+      - PAYMENT_DEMO_SECRET=${PAYMENT_DEMO_SECRET:-}
       - MOMO_PARTNER_CODE=${MOMO_PARTNER_CODE:-MOMO}
       - MOMO_ACCESS_KEY=${MOMO_ACCESS_KEY:-F8BBA842ECF85}
       - MOMO_SECRET_KEY=${MOMO_SECRET_KEY:-K951B6PE1waDMi640xX08PD3vg6EkVlz}
@@ -487,22 +537,26 @@ services:
   # Subscription Service (Spring Boot / Java 21)
   # ============================================================
   subscription-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-subscription-service:${IMAGE_TAG:-latest}
     build:
       context: ./services/subscription-service
       dockerfile: Dockerfile
     container_name: searchjob-sub
     restart: unless-stopped
     ports:
-      - "${SUB_SERVICE_PORT:-3009}:3009"
+      - "127.0.0.1:${SUB_SERVICE_PORT:-3009}:3009"
     environment:
       - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       # subscription-service dùng JAVA_OPTS riêng trong Dockerfile — override tại đây
       - JAVA_OPTS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
-      # Database (Neon Cloud PostgreSQL)
-      - SPRING_DATASOURCE_URL=${SUB_DB_URL}
-      - SPRING_DATASOURCE_USERNAME=${SUB_DB_USER}
+      - EXPOSE_API_DOCS=false
+      # Database (Neon Cloud PostgreSQL or local postgres container)
+      - SPRING_DATASOURCE_URL=${SUB_DB_URL:-jdbc:postgresql://postgres:5432/${SUB_DB_NAME:-searchjob_subscriptions}?currentSchema=${SUB_DB_SCHEMA:-subscription}&sslmode=disable}
+      - SPRING_DATASOURCE_USERNAME=${SUB_DB_USER:-svc_subscription}
       - SPRING_DATASOURCE_PASSWORD=${SUB_DB_PASSWORD}
+      # Internal API Security [Fix C-04-sub]
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-dev_internal_api_secret_key_2026}
       # JWT (verify only)
       - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}

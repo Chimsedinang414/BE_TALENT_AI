@@ -1,19 +1,23 @@
 package com.searchjob.payment.application.port.in;
 
-import com.searchjob.payment.dto.request.CompleteManualRefundRequest;
-import com.searchjob.payment.dto.request.RefundRequest;
-import com.searchjob.payment.dto.response.RefundResponse;
-import com.searchjob.payment.entity.RefundStatus;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import com.searchjob.payment.domain.model.PageQuery;
+import com.searchjob.payment.domain.model.PagedResult;
+import com.searchjob.payment.domain.model.Refund;
+import com.searchjob.payment.domain.model.RefundStatus;
 
 import java.util.List;
 import java.util.UUID;
 
+/** Inbound port for manual/automated order refunds and Saga failure compensation. */
 public interface RefundUseCases {
-    RefundResponse refundOrderByAdmin(UUID orderId, UUID adminId, RefundRequest request);
-    RefundResponse completeManualRefund(UUID orderId, UUID adminId, CompleteManualRefundRequest request);
+
+    Refund refundOrderByAdmin(RefundOrderCommand command);
+
+    Refund completeManualRefund(CompleteManualRefundCommand command);
+
     void compensateFailedSubscription(UUID orderId, Long orderCode, String reason);
-    List<RefundResponse> getOrderRefunds(UUID orderId);
-    Page<RefundResponse> getRefundsForAdmin(RefundStatus status, Pageable pageable);
+
+    List<Refund> getOrderRefunds(UUID orderId);
+
+    PagedResult<Refund> getRefundsForAdmin(RefundStatus status, PageQuery pageQuery);
 }

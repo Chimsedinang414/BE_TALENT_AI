@@ -1,6 +1,6 @@
 package com.searchjob.auth.config;
 
-import com.searchjob.auth.dto.response.*;
+import com.searchjob.auth.adapter.in.web.dto.response.*;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.media.*;
@@ -67,7 +67,7 @@ public class AuthApiDocumentation {
             }
         });
         if (operation.getRequestBody() != null) {
-            error(operation, "400", "VALIDATION_ERROR", "Request validation failed");
+            error(operation, "400", "VALIDATION_FAILED", "Dữ liệu đầu vào không hợp lệ");
         }
         if (!publicEndpoint) error(operation, "401", "UNAUTHORIZED", "Authentication required");
         error(operation, "500", "INTERNAL_SERVER_ERROR", "An unexpected error occurred");
@@ -128,7 +128,7 @@ public class AuthApiDocumentation {
     }
 
     private void disabled(Operation operation) {
-        error(operation, "403", "ACCOUNT_DISABLED", "Your account has been disabled");
+        error(operation, "403", "ACCOUNT_LOCKED", "Your account has been disabled or locked");
     }
 
     private void notFound(Operation operation) {
@@ -142,9 +142,9 @@ public class AuthApiDocumentation {
             operation.getResponses().addApiResponse(status, response);
         }
         response.setDescription(code + ": " + message
-                + (status.equals("400") ? ". Có thể trả VALIDATION_ERROR khi các trường không hợp lệ." : ""));
-        Map<String, Object> details = code.equals("VALIDATION_ERROR")
-                ? Map.of("details", Map.of("email", "Invalid email address format")) : Map.of();
+                + (status.equals("400") ? ". Có thể trả VALIDATION_FAILED khi các trường không hợp lệ." : ""));
+        Map<String, Object> details = code.equals("VALIDATION_FAILED")
+                ? Map.of("fieldErrors", List.of(Map.of("field", "email", "code", "INVALID_EMAIL", "message", "Invalid email address format"))) : Map.of();
         java.util.Map<String, Object> error = new java.util.LinkedHashMap<>(details);
         error.put("code", code);
         error.put("message", message);

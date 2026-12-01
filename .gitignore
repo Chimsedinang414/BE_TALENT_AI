@@ -81,6 +81,7 @@ htmlcov/
 # ---- Logs ----
 logs/
 *.log
+/.tmp/
 
 # ---- Reports (Internal Documentation) ----
 /docs/job-application-grpc-work.md
@@ -120,3 +121,5 @@ infrastructure/scripts/.demo-companies-*
 /tmp/
 /unit-test-demo/results/
 ~$*
+# Locally downloaded ngrok binary
+/.tools/ngrok/

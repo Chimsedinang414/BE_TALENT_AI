@@ -282,6 +282,29 @@ CREATE INDEX idx_outbox_unpublished ON payment.outbox (created_at)
     WHERE published_at IS NULL;
 
 -- ================================================
+-- 6. Subscription Service
+-- ================================================
+\c postgres
+
+CREATE DATABASE searchjob_subscriptions;
+CREATE USER svc_subscription WITH PASSWORD :'sub_db_password';
+GRANT CONNECT ON DATABASE searchjob_subscriptions TO svc_subscription;
+
+\c searchjob_subscriptions
+
+CREATE SCHEMA IF NOT EXISTS subscription;
+
+GRANT USAGE ON SCHEMA subscription TO svc_subscription;
+GRANT CREATE ON SCHEMA subscription TO svc_subscription;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA subscription TO svc_subscription;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA subscription TO svc_subscription;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA subscription
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO svc_subscription;
+ALTER DEFAULT PRIVILEGES IN SCHEMA subscription
+    GRANT USAGE, SELECT ON SEQUENCES TO svc_subscription;
+
+-- ================================================
 -- Revoke public access (defense in depth)
 -- ================================================
 \c postgres
@@ -291,3 +314,4 @@ REVOKE CONNECT ON DATABASE searchjob_company FROM PUBLIC;
 REVOKE CONNECT ON DATABASE searchjob_jobs FROM PUBLIC;
 REVOKE CONNECT ON DATABASE searchjob_applications FROM PUBLIC;
 REVOKE CONNECT ON DATABASE searchjob_payments FROM PUBLIC;
+REVOKE CONNECT ON DATABASE searchjob_subscriptions FROM PUBLIC;

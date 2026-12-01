@@ -14,12 +14,20 @@ test('mounts documentation in the production gateway before its 404 handler', as
     const page = await fetch(`${base}/docs/`);
     expect(page.status).toBe(200);
     expect(await page.text()).toContain('/docs/initializer.js');
-    expect((await fetch(`${base}/docs/assets/swagger-ui-bundle.js`)).status).toBe(200);
-    expect((await fetch(`${base}/swagger-ui.html`)).url).toBe(`${base}/docs/`);
-    expect((await fetch(`${base}/unknown-endpoint`)).status).toBe(404);
+    const assets = await fetch(`${base}/docs/assets/swagger-ui-bundle.js`);
+    expect(assets.status).toBe(200);
+    await assets.arrayBuffer();
+    const alias = await fetch(`${base}/swagger-ui.html`);
+    expect(alias.url).toBe(`${base}/docs/`);
+    await alias.text();
+    const missing = await fetch(`${base}/unknown-endpoint`);
+    expect(missing.status).toBe(404);
+    await missing.arrayBuffer();
   } finally {
-    server.closeAllConnections();
-    await new Promise(resolve => server.close(resolve));
+    await new Promise(resolve => {
+      server.close(resolve);
+      server.closeAllConnections();
+    });
   }
 });
 
@@ -52,7 +60,11 @@ test('serves local Swagger assets and fetches service specs with gateway servers
     expect(await page.text()).toContain('/docs/initializer.js');
     expect((await fetch(`${base}/docs/assets/swagger-ui-bundle.js`)).status).toBe(200);
     const initializer = await (await fetch(`${base}/docs/initializer.js`)).text();
-    expect(initializer.match(/\/docs\/openapi\//g)).toHaveLength(9);
+    expect(initializer.match(/\/docs\/openapi\//g)).toHaveLength(11);
+    const adminSpec = await (await fetch(`${base}/docs/openapi/admin`)).json();
+    expect(adminSpec.info.title).toBe('TalentAI Admin API');
+    expect(adminSpec.paths['/api/v1/admin/users'].get.operationId).toBe('listAdminUsers');
+    expect(adminSpec.servers).toEqual([{ url: '/', description: 'TalentAI API Gateway' }]);
     const spec = await (await fetch(`${base}/docs/openapi/auth`)).json();
     expect(spec.servers).toEqual([{ url: '/', description: 'TalentAI API Gateway' }]);
     expect(spec.paths['/api/v1/auth/login'].servers).toBeUndefined();

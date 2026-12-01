@@ -46,7 +46,7 @@
       "replication_factor": 3,
       "retention_ms": 604800000,
       "cleanup_policy": "delete",
-      "description": "Subscription lifecycle events: subscription.expired"
+      "description": "Subscription lifecycle events: subscription.activated, subscription.expired"
     },
     "notification-commands": {
       "name": "searchjob.notification.commands",

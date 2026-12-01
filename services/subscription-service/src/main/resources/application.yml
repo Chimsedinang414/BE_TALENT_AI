@@ -7,6 +7,9 @@ spring:
   application:
     name: subscription-service
 
+app:
+  expose-api-docs: ${EXPOSE_API_DOCS:true}
+
   datasource:
     url: ${SUB_DB_URL:jdbc:postgresql://${SUB_DB_HOST:localhost}:${SUB_DB_PORT:15432}/${SUB_DB_NAME:searchjob_subscriptions}?currentSchema=${SUB_DB_SCHEMA:subscription}&sslmode=${SUB_DB_SSLMODE:prefer}}
     username: ${SUB_DB_USER:svc_subscription}
@@ -41,6 +44,9 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
     consumer:
       group-id: ${KAFKA_SUBSCRIPTION_GROUP:subscription-service-group}
       auto-offset-reset: earliest
@@ -64,8 +70,11 @@ subscription:
     payment-topic: ${PAYMENT_KAFKA_TOPIC:searchjob.payment.events}
     payment-dlq-topic: ${PAYMENT_KAFKA_DLQ_TOPIC:searchjob.payment.events.DLQ}
     subscription-topic: ${SUBSCRIPTION_KAFKA_TOPIC:searchjob.subscription.events}
+    subscription-dlq-topic: ${SUBSCRIPTION_KAFKA_DLQ_TOPIC:searchjob.subscription.events.DLQ}
   outbox:
     poll-interval-ms: ${SUBSCRIPTION_OUTBOX_POLL_INTERVAL_MS:1000}
+    max-retries: ${SUBSCRIPTION_OUTBOX_MAX_RETRIES:5}
+    retention-days: ${SUBSCRIPTION_OUTBOX_RETENTION_DAYS:30}
   scheduling:
     enabled: ${SUBSCRIPTION_SCHEDULING_ENABLED:true}
     expiration-cron: ${SUBSCRIPTION_EXPIRATION_CRON:0 0 * * * *} # Hourly expiration sweep

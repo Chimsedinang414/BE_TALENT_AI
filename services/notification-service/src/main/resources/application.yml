@@ -6,7 +6,11 @@ spring:
     name: notification-service
   data:
     mongodb:
-      uri: ${NTF_MONGO_URL:${PROFILE_MONGO_URL:mongodb://localhost:27017/searchjob_notifications}}
+      uri: ${NTF_MONGO_URI:${NTF_MONGO_URL:mongodb://localhost:27017/searchjob_notifications}}
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
   mail:
     host: ${SMTP_HOST:${MAIL_HOST:smtp.gmail.com}}
     port: ${SMTP_PORT:${MAIL_PORT:587}}
@@ -60,4 +64,20 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+notification:
+  websocket:
+    allowed-origins: ${NOTIFICATION_WS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,https://talentai.me,https://www.talentai.me}
+    max-sessions-per-user: ${NOTIFICATION_WS_MAX_SESSIONS_PER_USER:8}
+  redis:
+    topic: ${NOTIFICATION_REDIS_TOPIC:searchjob.notifications.realtime}
+  email:
+    digest-window-minutes: ${NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES:15}
+    unsubscribe-secret: ${NOTIFICATION_UNSUBSCRIBE_SECRET:${JWT_SECRET:}}
+    unsubscribe-base-url: ${NOTIFICATION_UNSUBSCRIBE_BASE_URL:https://api.talentai.me}
+    bounce-webhook-secret: ${NOTIFICATION_EMAIL_BOUNCE_SECRET:}
+
+firebase:
+  enabled: ${FIREBASE_ENABLED:false}
+  service-account-base64: ${FIREBASE_SERVICE_ACCOUNT_BASE64:}
 

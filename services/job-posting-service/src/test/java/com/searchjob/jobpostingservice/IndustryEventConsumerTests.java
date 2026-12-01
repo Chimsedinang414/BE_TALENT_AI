@@ -1,7 +1,7 @@
 package com.searchjob.jobpostingservice;
 
-import com.searchjob.jobpostingservice.service.IndustryEventConsumer;
-import com.searchjob.jobpostingservice.service.JobCategoryService;
+import com.searchjob.jobpostingservice.infrastructure.messaging.IndustryEventConsumer;
+import com.searchjob.jobpostingservice.application.service.JobCategoryService;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 

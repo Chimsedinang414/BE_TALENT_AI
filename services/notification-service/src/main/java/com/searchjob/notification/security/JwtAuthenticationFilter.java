@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -31,7 +32,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             bytes = Decoders.BASE64.decode(secret);
             if (bytes.length < 32) bytes = secret.getBytes(StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | io.jsonwebtoken.io.DecodingException ex) {
             bytes = secret.getBytes(StandardCharsets.UTF_8);
         }
         if (bytes.length < 32) {
@@ -48,28 +49,32 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
             try {
-                Claims claims = Jwts.parser().verifyWith(key).build()
-                        .parseSignedClaims(header.substring(7)).getPayload();
-                Object rolesClaim = claims.get("roles");
-                var authorities = new java.util.ArrayList<SimpleGrantedAuthority>();
-                if (rolesClaim instanceof Collection<?> roles) {
-                    roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role))
-                            .forEach(authorities::add);
-                }
-                // Parse permissions claim into authorities for hasAuthority() checks
-                if (claims.get("permissions") instanceof Collection<?> permissions) {
-                    permissions.stream().filter(p -> p instanceof String)
-                            .map(Object::toString).map(SimpleGrantedAuthority::new)
-                            .forEach(authorities::add);
-                }
+                Claims claims = parseToken(header.substring(7));
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                        new NotificationPrincipal(claims.getSubject(), claims), null, authorities);
+                        new NotificationPrincipal(claims.getSubject(), claims), null, authorities(claims));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (RuntimeException ignored) {
                 SecurityContextHolder.clearContext();
             }
         }
         chain.doFilter(request, response);
+    }
+
+    public Claims parseToken(String token) {
+        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+    }
+
+    public List<GrantedAuthority> authorities(Claims claims) {
+        var authorities = new java.util.ArrayList<GrantedAuthority>();
+        Object rolesClaim = claims.get("roles");
+        if (rolesClaim instanceof Collection<?> roles) {
+            roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).forEach(authorities::add);
+        }
+        if (claims.get("permissions") instanceof Collection<?> permissions) {
+            permissions.stream().filter(String.class::isInstance).map(Object::toString)
+                    .map(SimpleGrantedAuthority::new).forEach(authorities::add);
+        }
+        return List.copyOf(authorities);
     }
 }
 

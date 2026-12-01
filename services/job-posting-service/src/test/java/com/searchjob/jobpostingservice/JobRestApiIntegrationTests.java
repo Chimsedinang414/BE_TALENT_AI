@@ -1,8 +1,8 @@
 package com.searchjob.jobpostingservice;
 
-import com.searchjob.jobpostingservice.client.CompanyClient;
-import com.searchjob.jobpostingservice.scheduler.JobMaintenance;
-import com.searchjob.jobpostingservice.service.CompanyVisibilityService;
+import com.searchjob.jobpostingservice.infrastructure.client.CompanyClient;
+import com.searchjob.jobpostingservice.infrastructure.scheduler.JobMaintenance;
+import com.searchjob.jobpostingservice.infrastructure.persistence.CompanyVisibilityService;
 import com.sun.net.httpserver.HttpServer;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -24,6 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 // Exercise REST binding and database filters independently of the deferred search-cache changes.
+@org.springframework.test.context.TestPropertySource(properties = {"jobs.cqrs.read-store=postgres", "jobs.cqrs.consumer-enabled=false"})
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"jobs.grpc.enabled=false", "spring.cache.type=none"})
 class JobRestApiIntegrationTests {
@@ -105,7 +106,7 @@ class JobRestApiIntegrationTests {
     @Autowired ObjectMapper mapper;
     @Autowired CompanyClient companyClient;
     @Autowired CompanyVisibilityService visibility;
-    @Autowired com.searchjob.jobpostingservice.service.IndustryEventConsumer industryEvents;
+    @Autowired com.searchjob.jobpostingservice.infrastructure.messaging.IndustryEventConsumer industryEvents;
     Long category;
     List<Long> skillIds;
     String recruiterA, recruiterB, candidateA, candidateB;
@@ -113,6 +114,7 @@ class JobRestApiIntegrationTests {
     @BeforeEach void setup() {
         TEST_CLOCK.now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         verification.clear(); industries.clear(); companyHttpStatus = 200; publicCompanyCalls.set(0);
+        jdbc.update("DELETE FROM jobs.job_moderation_logs WHERE job_post_id IN (SELECT job_post_id FROM jobs.job_posts WHERE company_id IN (?,?))", COMPANY_A, COMPANY_B);
         jdbc.update("DELETE FROM jobs.job_posts WHERE company_id IN (?,?)", COMPANY_A, COMPANY_B);
         jdbc.update("DELETE FROM jobs.company_visibility WHERE company_id IN (?,?)", COMPANY_A, COMPANY_B);
         category = jdbc.queryForObject("SELECT min(category_id) FROM jobs.job_categories", Long.class);
@@ -151,10 +153,18 @@ class JobRestApiIntegrationTests {
         return data(request("POST", "/api/v1/recruiter/jobs/" + job.path("jobPostId").asText() + "/" + command,
                 "{\"version\":" + job.path("version").asLong() + ",\"reason\":\"test close\"}", recruiterA), 200);
     }
-    JsonNode published(String title, boolean negotiable) throws Exception { return command(create(fullBody(title, negotiable)), "publish"); }
+    JsonNode approve(JsonNode job) throws Exception {
+        String admin = token(USER_A, "ADMIN", List.of());
+        return data(request("PATCH", "/api/v1/admin/jobs/" + job.path("jobPostId").asText() + "/approve",
+                "{}", admin), 200);
+    }
+    JsonNode published(String title, boolean negotiable) throws Exception {
+        return approve(command(create(fullBody(title, negotiable)), "publish"));
+    }
     String jobPath(JsonNode job) { return "/api/v1/recruiter/jobs/" + job.path("jobPostId").asText(); }
     String publicPath(JsonNode job) { return "/api/v1/jobs/" + job.path("jobPostId").asText(); }
-    JobMaintenance maintenance() { return new JobMaintenance(jdbc, companyClient, visibility, TEST_CLOCK); }
+    JobMaintenance maintenance() { return new JobMaintenance(new com.searchjob.jobpostingservice.application.service.JobMaintenanceService(
+            new com.searchjob.jobpostingservice.infrastructure.persistence.adapter.JobMaintenancePersistenceAdapter(jdbc), companyClient, visibility, TEST_CLOCK)); }
 
     String structuredBody(String title, String addresses) {
         return fullBody(title, false).replace("\"location\":\"Da Nang\"", "\"locations\":" + addresses);
@@ -237,7 +247,7 @@ class JobRestApiIntegrationTests {
         String name = "Disabled-" + UUID.randomUUID();
         long id = data(request("POST", base, "{\"categoryName\":\"" + name + "\"}", admin), 201).path("categoryId").asLong();
         String body = fullBody("Old selection", false).replace("\"categoryId\":" + category, "\"categoryId\":" + id);
-        var job = command(create(body), "publish");
+        var job = approve(command(create(body), "publish"));
         data(request("PUT", base + "/" + id, "{\"categoryName\":\"" + name + "\",\"isActive\":false}", admin), 200);
         assertEquals(400, request("POST", "/api/v1/recruiter/jobs", body, recruiterA).statusCode());
         var updateBody = (tools.jackson.databind.node.ObjectNode) mapper.readTree(body);
@@ -376,7 +386,7 @@ class JobRestApiIntegrationTests {
         long ward1 = wards.get(0).path("id").asLong(), ward2 = wards.get(1).path("id").asLong();
         String addresses = "[{\"provinceId\":%d,\"wardId\":%d,\"addressLine\":\"123 Test\"},{\"provinceId\":%d,\"wardId\":%d}]"
                 .formatted(province, ward1, province, ward2);
-        var job = command(create(structuredBody("Structured", addresses)), "publish");
+        var job = approve(command(create(structuredBody("Structured", addresses)), "publish"));
         assertEquals(2, job.path("locations").size());
         assertFalse(job.path("locations").get(0).has("districtId"));
         assertEquals(province, job.path("locations").get(0).path("provinceId").asLong());
@@ -390,8 +400,8 @@ class JobRestApiIntegrationTests {
         assertEquals(1, data(request("GET", base + "&wardId=" + ward2, null, null), 200).path("totalElements").asLong());
         long otherProvince = provinces.get(1).path("id").asLong();
         long otherWard = data(request("GET", "/api/v1/job-locations?parentId=" + otherProvince, null, null), 200).get(0).path("id").asLong();
-        var multi = command(create(structuredBody("Two cities", "[{\"provinceId\":%d,\"wardId\":%d},{\"provinceId\":%d,\"wardId\":%d}]"
-                .formatted(province, ward1, otherProvince, otherWard))), "publish");
+        var multi = approve(command(create(structuredBody("Two cities", "[{\"provinceId\":%d,\"wardId\":%d},{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(province, ward1, otherProvince, otherWard))), "publish"));
         assertEquals(0, data(request("GET", base + "&provinceId=" + province + "&wardId=" + otherWard, null, null), 200).path("totalElements").asLong());
         assertEquals(1, data(request("GET", base + "&provinceId=" + otherProvince + "&wardId=" + otherWard, null, null), 200).path("totalElements").asLong());
         assertEquals(2, data(request("GET", "/api/v1/recruiter/jobs?provinceId=" + province, null, recruiterA), 200).path("totalElements").asLong());
@@ -405,11 +415,11 @@ class JobRestApiIntegrationTests {
         long outside = provinces.get(2).path("id").asLong();
         long secondWard = data(request("GET", "/api/v1/job-locations?parentId=" + second, null, null), 200)
                 .get(0).path("id").asLong();
-        var firstJob = command(create(structuredBody("First city", "[{\"provinceId\":" + first + "}]")), "publish");
-        var secondJob = command(create(structuredBody("Second city", "[{\"provinceId\":" + second + "}]")), "publish");
-        var bothJob = command(create(structuredBody("Both cities", "[{\"provinceId\":%d},{\"provinceId\":%d,\"wardId\":%d}]"
-                .formatted(first, second, secondWard))), "publish");
-        command(create(structuredBody("Outside", "[{\"provinceId\":" + outside + "}]")), "publish");
+        var firstJob = approve(command(create(structuredBody("First city", "[{\"provinceId\":" + first + "}]")), "publish"));
+        var secondJob = approve(command(create(structuredBody("Second city", "[{\"provinceId\":" + second + "}]")), "publish"));
+        var bothJob = approve(command(create(structuredBody("Both cities", "[{\"provinceId\":%d},{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(first, second, secondWard))), "publish"));
+        approve(command(create(structuredBody("Outside", "[{\"provinceId\":" + outside + "}]")), "publish"));
         published("Legacy location only", false);
 
         String base = "/api/v1/jobs?companyId=" + COMPANY_A;
@@ -441,15 +451,15 @@ class JobRestApiIntegrationTests {
         long ward1 = firstWards.get(0).path("id").asLong(), outsideWard = firstWards.get(1).path("id").asLong();
         long ward2 = data(request("GET", "/api/v1/job-locations?parentId=" + second, null, null), 200)
                 .get(0).path("id").asLong();
-        var firstJob = command(create(structuredBody("First ward", "[{\"provinceId\":%d,\"wardId\":%d}]"
-                .formatted(first, ward1))), "publish");
-        var secondJob = command(create(structuredBody("Second ward", "[{\"provinceId\":%d,\"wardId\":%d}]"
-                .formatted(second, ward2))), "publish");
-        var bothJob = command(create(structuredBody("Both wards", "[{\"provinceId\":%d,\"wardId\":%d},{\"provinceId\":%d,\"wardId\":%d}]"
-                .formatted(first, ward1, second, ward2))), "publish");
-        command(create(structuredBody("Unselected ward", "[{\"provinceId\":%d,\"wardId\":%d}]"
-                .formatted(first, outsideWard))), "publish");
-        command(create(structuredBody("Province only", "[{\"provinceId\":" + first + "}]")), "publish");
+        var firstJob = approve(command(create(structuredBody("First ward", "[{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(first, ward1))), "publish"));
+        var secondJob = approve(command(create(structuredBody("Second ward", "[{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(second, ward2))), "publish"));
+        var bothJob = approve(command(create(structuredBody("Both wards", "[{\"provinceId\":%d,\"wardId\":%d},{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(first, ward1, second, ward2))), "publish"));
+        approve(command(create(structuredBody("Unselected ward", "[{\"provinceId\":%d,\"wardId\":%d}]"
+                .formatted(first, outsideWard))), "publish"));
+        approve(command(create(structuredBody("Province only", "[{\"provinceId\":" + first + "}]")), "publish"));
         published("Legacy location only", false);
 
         String base = "/api/v1/jobs?companyId=" + COMPANY_A;
@@ -499,7 +509,7 @@ class JobRestApiIntegrationTests {
     }
     @Test void legacyUpdatesPreserveLocationsAndExplicitEmptyArrayClearsThem() throws Exception {
         long province = jdbc.queryForObject("SELECT min(id) FROM jobs.locations WHERE type='PROVINCE'", Long.class);
-        var job = command(create(structuredBody("Before", "[{\"provinceId\":" + province + "}]")), "publish");
+        var job = approve(command(create(structuredBody("Before", "[{\"provinceId\":" + province + "}]")), "publish"));
         job = data(request("PUT", jobPath(job), fullBody("Legacy update", false).strip().replaceFirst("\\}$", ",\"version\":" + job.path("version").asLong() + "}"), recruiterA), 200);
         assertEquals(1, job.path("locations").size());
         assertNotEquals("Da Nang", job.path("location").asText());
@@ -515,7 +525,8 @@ class JobRestApiIntegrationTests {
         String id = job.path("jobPostId").asText();
         var detail = data(request("GET", publicPath(job), null, null), 200);
         assertEquals(2, detail.path("skills").size());
-        assertFalse(detail.has("version")); assertFalse(detail.has("createdBy"));
+        assertEquals(job.path("version").asLong(), detail.path("version").asLong());
+        assertFalse(detail.has("createdBy"));
         long beforeVersion = job.path("version").asLong();
         request("GET", publicPath(job), null, null);
         assertEquals(beforeVersion, jdbc.queryForObject("SELECT version FROM jobs.job_posts WHERE job_post_id=?", Long.class, UUID.fromString(id)));
@@ -565,7 +576,7 @@ class JobRestApiIntegrationTests {
         var complete = create(fullBody("Verified only", false));
         assertEquals(403, request("POST", jobPath(complete) + "/publish", "{\"version\":0}", recruiterA).statusCode());
         verification.put(COMPANY_A, "VERIFIED");
-        complete = command(complete, "publish");
+        complete = approve(command(complete, "publish"));
         assertEquals(400, request("PUT", jobPath(complete), "{\"version\":" + complete.path("version").asLong() + "}", recruiterA).statusCode());
         var after = data(request("GET", jobPath(complete), null, recruiterA), 200);
         assertEquals("Verified only", after.path("title").asText());
@@ -670,16 +681,28 @@ class JobRestApiIntegrationTests {
         assertEquals(409, request("POST", jobPath(draft) + "/close", "{\"version\":0}", recruiterA).statusCode());
         assertEquals(400, request("POST", jobPath(draft) + "/publish", "{}", recruiterA).statusCode());
         assertEquals(400, request("DELETE", jobPath(draft), null, recruiterA).statusCode());
-        var active = command(draft, "publish");
+        var active = approve(command(draft, "publish"));
         assertEquals(409, request("POST", jobPath(active) + "/publish", "{\"version\":" + active.path("version").asLong() + "}", recruiterA).statusCode());
         UUID id = UUID.fromString(active.path("jobPostId").asText());
         jdbc.update("UPDATE jobs.job_posts SET deadline=? WHERE job_post_id=?", Timestamp.from(TEST_CLOCK.instant()), id);
-        assertEquals(409, request("PUT", jobPath(active), "{\"version\":" + active.path("version").asLong() + "}", recruiterA).statusCode());
+        assertEquals(400, request("PUT", jobPath(active), "{\"version\":" + active.path("version").asLong() + "}", recruiterA).statusCode());
+    }
+    @Test void extendingExpiredJobSavesPausedUntilRecruiterResumes() throws Exception {
+        var active = published("Extend deadline", false);
+        UUID id = UUID.fromString(active.path("jobPostId").asText());
+        jdbc.update("UPDATE jobs.job_posts SET deadline=? WHERE job_post_id=?", Timestamp.from(TEST_CLOCK.instant()), id);
+        var update = (tools.jackson.databind.node.ObjectNode) mapper.readTree(fullBody("Extended deadline", false));
+        update.put("version", active.path("version").asLong());
+        var paused = data(request("PUT", jobPath(active), mapper.writeValueAsString(update), recruiterA), 200);
+        assertEquals("PAUSED", paused.path("status").asText());
+        assertEquals("Extended deadline", paused.path("title").asText());
+        assertEquals("PAUSED", data(request("GET", jobPath(active), null, recruiterA), 200).path("status").asText());
+        assertEquals("ACTIVE", command(paused, "resume").path("status").asText());
     }
     @Test void publishesNegotiableSalaryWithoutRangeAndRequiresRangeOtherwise() throws Exception {
         var body = (tools.jackson.databind.node.ObjectNode) mapper.readTree(fullBody("Negotiable", true));
         body.remove("salaryMin"); body.remove("salaryMax");
-        var active = command(create(mapper.writeValueAsString(body)), "publish");
+        var active = approve(command(create(mapper.writeValueAsString(body)), "publish"));
         assertEquals("ACTIVE", active.path("status").asText());
         body.put("isSalaryNegotiable", false);
         var missingRange = create(mapper.writeValueAsString(body));
@@ -698,8 +721,8 @@ class JobRestApiIntegrationTests {
     }
     @Test void listQueriesDoNotGrowPerJob() throws Exception {
         long province = jdbc.queryForObject("SELECT min(id) FROM jobs.locations WHERE type='PROVINCE'", Long.class);
-        for (int i = 0; i < 5; i++) command(create(structuredBody("Query count " + i,
-                "[{\"provinceId\":" + province + "}]")), "publish");
+        for (int i = 0; i < 5; i++) approve(command(create(structuredBody("Query count " + i,
+                "[{\"provinceId\":" + province + "}]")), "publish"));
         var statistics = entityManagerFactory.unwrap(org.hibernate.SessionFactory.class).getStatistics();
         statistics.setStatisticsEnabled(true);
         try {

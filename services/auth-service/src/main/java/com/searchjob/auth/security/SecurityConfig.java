@@ -2,6 +2,7 @@ package com.searchjob.auth.security;
 
 import com.searchjob.auth.security.jwt.JwtAuthenticationEntryPoint;
 import com.searchjob.auth.security.jwt.JwtAuthenticationFilter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -20,6 +21,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -29,10 +31,16 @@ public class SecurityConfig {
 
     private final JwtAuthenticationEntryPoint unauthorizedHandler;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final String corsOrigins;
 
-    public SecurityConfig(JwtAuthenticationEntryPoint unauthorizedHandler, JwtAuthenticationFilter jwtAuthenticationFilter) {
+    public SecurityConfig(
+        JwtAuthenticationEntryPoint unauthorizedHandler,
+        JwtAuthenticationFilter jwtAuthenticationFilter,
+        @Value("${app.cors.allowed-origins:http://localhost:3000,https://talentai.me,https://www.talentai.me}") String corsOrigins
+    ) {
         this.unauthorizedHandler = unauthorizedHandler;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.corsOrigins = corsOrigins;
     }
 
     @Bean
@@ -46,7 +54,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            @Value("${app.expose-api-docs:true}") boolean exposeApiDocs) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -63,13 +73,17 @@ public class SecurityConfig {
                     "/api/v1/auth/verify-otp",
                     "/api/v1/auth/reset-password"
                 ).permitAll()
-                .requestMatchers("/actuator/**", "/health", "/ready").permitAll()
+                .requestMatchers("/health", "/ready", "/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/actuator/**").access((authentication, context) ->
+                        new org.springframework.security.authorization.AuthorizationDecision(exposeApiDocs))
                 .requestMatchers(
                     "/swagger-ui/**",
                     "/swagger-ui.html",
                     "/v3/api-docs/**"
-                ).permitAll()
+                ).access((authentication, context) ->
+                        new org.springframework.security.authorization.AuthorizationDecision(exposeApiDocs))
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             );
 
@@ -80,8 +94,13 @@ public class SecurityConfig {
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
+        List<String> origins = Arrays.stream(corsOrigins.split(","))
+            .map(String::trim)
+            .filter(s -> !s.isEmpty())
+            .toList();
+
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of("*"));
+        configuration.setAllowedOrigins(origins.isEmpty() ? List.of("http://localhost:3000") : origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Correlation-ID"));
         configuration.setExposedHeaders(List.of("Authorization"));

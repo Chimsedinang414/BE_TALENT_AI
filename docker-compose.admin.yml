@@ -1,8 +1,3 @@
-# Standalone local admin stack. Uses existing DB URLs from .env.
-# Do NOT merge with docker-compose.yml or docker-compose.infra.yml.
-# Start: powershell -File scripts/start-admin.ps1
-# Regenerate: python scripts/prepare-admin-config.py (requires PyYAML).
-
 name: talentai-admin
 services:
   redis:
@@ -62,8 +57,8 @@ services:
     healthcheck:
       test:
       - CMD-SHELL
-      - KAFKA_HEAP_OPTS='-Xms16m -Xmx64m' /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list ||
-        exit 1
+      - KAFKA_HEAP_OPTS='-Xms16m -Xmx64m' /opt/kafka/bin/kafka-topics.sh --bootstrap-server
+        localhost:9092 --list || exit 1
       interval: 30s
       timeout: 30s
       start_period: 60s
@@ -99,6 +94,10 @@ services:
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '5'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
       MANAGEMENT_HEALTH_MAIL_ENABLED: 'false'
+      SPRING_FLYWAY_URL: ${AUTH_DB_URL:?Set AUTH_DB_URL in .env}
+      SPRING_FLYWAY_USER: ${AUTH_DB_USER:?Set AUTH_DB_USER in .env}
+      SPRING_FLYWAY_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+      AUTH_DB_SCHEMA: ${AUTH_DB_SCHEMA:-auth}
     deploy:
       resources:
         limits:
@@ -145,6 +144,12 @@ services:
       MANAGEMENT_TRACING_ENABLED: 'false'
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '5'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+      SPRING_FLYWAY_URL: ${COMPANY_DB_URL:?Set COMPANY_DB_URL in .env}
+      SPRING_FLYWAY_USER: ${COMPANY_DB_USER:?Set COMPANY_DB_USER in .env}
+      SPRING_FLYWAY_PASSWORD: ${COMPANY_DB_PASSWORD:?Set COMPANY_DB_PASSWORD in .env}
+      COMPANY_DB_SCHEMA: ${COMPANY_DB_SCHEMA:-company}
+      COMPANY_CQRS_READ_STORE: postgres
+      COMPANY_CDC_CONSUMER_ENABLED: 'false'
     deploy:
       resources:
         limits:
@@ -177,8 +182,8 @@ services:
       SPRING_DATASOURCE_URL: ${JOBS_DB_URL:?Set JOBS_DB_URL in .env}
       SPRING_DATASOURCE_USERNAME: ${JOBS_DB_USER:?Set JOBS_DB_USER in .env}
       SPRING_DATASOURCE_PASSWORD: ${JOBS_DB_PASSWORD:?Set JOBS_DB_PASSWORD in .env}
-      SPRING_FLYWAY_USER: ${JOBS_DB_USER}
-      SPRING_FLYWAY_PASSWORD: ${JOBS_DB_PASSWORD}
+      SPRING_FLYWAY_USER: ${JOBS_DB_USER:?Set JOBS_DB_USER in .env}
+      SPRING_FLYWAY_PASSWORD: ${JOBS_DB_PASSWORD:?Set JOBS_DB_PASSWORD in .env}
       JOBS_DB_USER: ${JOBS_DB_USER}
       JOBS_DB_PASSWORD: ${JOBS_DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
@@ -196,6 +201,10 @@ services:
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '5'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
       JOBS_SCHEDULING_ENABLED: 'false'
+      SPRING_FLYWAY_URL: ${JOBS_DB_URL:?Set JOBS_DB_URL in .env}
+      JOBS_DB_SCHEMA: ${JOBS_DB_SCHEMA:-jobs}
+      JOBS_CQRS_READ_STORE: postgres
+      JOBS_CDC_CONSUMER_ENABLED: 'false'
     deploy:
       resources:
         limits:
@@ -250,6 +259,10 @@ services:
       MANAGEMENT_TRACING_ENABLED: 'false'
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '5'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+      SPRING_FLYWAY_URL: ${PAY_DB_URL:?Set PAY_DB_URL in .env}
+      SPRING_FLYWAY_USER: ${PAY_DB_USER:?Set PAY_DB_USER in .env}
+      SPRING_FLYWAY_PASSWORD: ${PAY_DB_PASSWORD:?Set PAY_DB_PASSWORD in .env}
+      PAY_DB_SCHEMA: ${PAY_DB_SCHEMA:-payment}
     deploy:
       resources:
         limits:

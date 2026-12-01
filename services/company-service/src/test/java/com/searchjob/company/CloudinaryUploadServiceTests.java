@@ -1,9 +1,11 @@
 package com.searchjob.company;
 
+import com.searchjob.company.adapter.in.web.MultipartUpload;
+import com.searchjob.company.domain.exception.FailureType;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
-import com.searchjob.company.exception.CompanyException;
-import com.searchjob.company.service.CloudinaryUploadService;
+import com.searchjob.company.domain.exception.CompanyException;
+import com.searchjob.company.adapter.out.storage.CloudinaryUploadService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,7 +48,7 @@ class CloudinaryUploadServiceTests {
             assertEquals(false, options.get("overwrite"));
             return Map.of("public_id", publicId, "secure_url", "https://example.com/logo.png");
         });
-        var result = service.upload(png(), companyId, "logo");
+        var result = service.upload(MultipartUpload.from(png()), companyId, "logo");
         assertEquals("https://example.com/logo.png", result.secureUrl());
     }
 
@@ -76,7 +78,7 @@ class CloudinaryUploadServiceTests {
             return Map.of("public_id", "webp-image", "secure_url", "https://example.com/cover.webp");
         });
         var file = new MockMultipartFile("file", filename, "image/webp", bytes);
-        assertEquals("https://example.com/cover.webp", service.upload(file, UUID.randomUUID(), "cover").secureUrl());
+        assertEquals("https://example.com/cover.webp", service.upload(MultipartUpload.from(file), UUID.randomUUID(), "cover").secureUrl());
     }
 
     @Test
@@ -98,8 +100,8 @@ class CloudinaryUploadServiceTests {
                 .thenThrow(new IllegalStateException("SDK failure"));
         for (int i = 0; i < 2; i++) {
             var ex = assertThrows(CompanyException.class,
-                    () -> service.upload(png(), UUID.randomUUID(), "logo"));
-            assertEquals(HttpStatus.BAD_GATEWAY, ex.getStatus());
+                    () -> service.upload(MultipartUpload.from(png()), UUID.randomUUID(), "logo"));
+            assertEquals(FailureType.BAD_GATEWAY, ex.getStatus());
         }
     }
 
@@ -109,15 +111,15 @@ class CloudinaryUploadServiceTests {
                 .thenReturn(Map.of("public_id", "invalid-response"));
         when(uploader.destroy(anyString(), anyMap())).thenReturn(Map.of("result", "ok"));
         var ex = assertThrows(CompanyException.class,
-                () -> service.upload(png(), UUID.randomUUID(), "logo"));
+                () -> service.upload(MultipartUpload.from(png()), UUID.randomUUID(), "logo"));
         assertEquals("INVALID_UPLOAD_RESPONSE", ex.getCode());
         verify(uploader).destroy(anyString(), anyMap());
     }
 
     private void assertStatus(HttpStatus expected, MockMultipartFile file) {
         var ex = assertThrows(CompanyException.class,
-                () -> service.upload(file, UUID.randomUUID(), "logo"));
-        assertEquals(expected, ex.getStatus());
+                () -> service.upload(MultipartUpload.from(file), UUID.randomUUID(), "logo"));
+        assertEquals(FailureType.valueOf(expected.name()), ex.getStatus());
     }
 
     private MockMultipartFile png() throws IOException {

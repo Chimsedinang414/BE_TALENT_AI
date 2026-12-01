@@ -1,10 +1,10 @@
 package com.searchjob.auth.config;
 
-import com.searchjob.auth.entity.Role;
-import com.searchjob.auth.entity.RoleName;
-import com.searchjob.auth.entity.User;
-import com.searchjob.auth.repository.RoleRepository;
-import com.searchjob.auth.repository.UserRepository;
+import com.searchjob.auth.domain.model.Role;
+import com.searchjob.auth.domain.model.RoleName;
+import com.searchjob.auth.domain.model.User;
+import com.searchjob.auth.application.port.out.RolePersistencePort;
+import com.searchjob.auth.application.port.out.UserPersistencePort;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -15,14 +15,15 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class LocalAdminInitializerTest {
-    private final UserRepository users = mock(UserRepository.class);
-    private final RoleRepository roles = mock(RoleRepository.class);
+    private final UserPersistencePort users = mock(UserPersistencePort.class);
+    private final RolePersistencePort roles = mock(RolePersistencePort.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final String email = "admin.local.1234abcd@talentai.test";
     private final String password = "Development-Password-123!";
 
     @Test void createsASeparateAdminWithAnEncodedPassword() {
-        var role = Role.builder().name(RoleName.ADMIN).build();
+        var role = new Role();
+        role.setName(RoleName.ADMIN);
         when(roles.findByName(RoleName.ADMIN)).thenReturn(Optional.of(role));
         when(encoder.encode(password)).thenReturn("encoded-password");
         new LocalAdminInitializer(users, roles, encoder, email, password).run();

@@ -1,11 +1,12 @@
 package com.searchjob.company;
 
-import com.searchjob.company.entity.Company;
-import com.searchjob.company.exception.CompanyException;
-import com.searchjob.company.repository.CompanyRepository;
-import com.searchjob.company.service.CloudinaryUploadService;
-import com.searchjob.company.service.CompanyService;
-import com.searchjob.company.utils.ImageUploadResult;
+import com.searchjob.company.domain.exception.FailureType;
+import com.searchjob.company.adapter.out.persistence.entity.Company;
+import com.searchjob.company.domain.exception.CompanyException;
+import com.searchjob.company.adapter.out.persistence.repository.CompanyRepository;
+import com.searchjob.company.adapter.out.storage.CloudinaryUploadService;
+import com.searchjob.company.application.service.CompanyService;
+import com.searchjob.company.application.model.ImageUploadResult;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -98,7 +99,7 @@ class CompanyImageApiTests {
         when(uploads.upload(any(), eq(companyId), eq("logo")))
                 .thenReturn(new ImageUploadResult("new-logo", "https://example.com/new.png"));
         doThrow(new IllegalStateException("Simulated failure after flush"))
-                .when(companyService).getOwn(owner);
+                .when(companyService).response(any());
         mvc.perform(multipart(OWN + "/logo").file(file()).header("Authorization", token(owner, "RECRUITER")))
                 .andExpect(status().isInternalServerError());
         assertEquals("old-logo", companies.findById(companyId).orElseThrow().getLogoPublicId());
@@ -109,7 +110,7 @@ class CompanyImageApiTests {
     @Test
     void preservesOldImageWhenCloudinaryFails() throws Exception {
         when(uploads.upload(any(), eq(companyId), eq("logo"))).thenThrow(
-                new CompanyException(HttpStatus.BAD_GATEWAY, "IMAGE_UPLOAD_FAILED", "Upload failed"));
+                new CompanyException(FailureType.BAD_GATEWAY, "IMAGE_UPLOAD_FAILED", "Upload failed"));
         mvc.perform(multipart(OWN + "/logo").file(file()).header("Authorization", token(owner, "RECRUITER")))
                 .andExpect(status().isBadGateway());
         assertEquals("old-logo", companies.findById(companyId).orElseThrow().getLogoPublicId());
