@@ -774,7 +774,7 @@
   "/api/v1/recruiter/jobs/{id}/publish":
     "post":
       "operationId": "publishJob"
-      "summary": "DRAFT to ACTIVE"
+      "summary": "Publish immediately without admin approval"
       "security":
         -
           "bearerAuth": []
@@ -811,7 +811,7 @@
           "$ref": "#/components/responses/409"
         "503":
           "$ref": "#/components/responses/503"
-      "description": "Requires RECRUITER and job_post:update or job_post:*. Expected version required. CLOSED and EXPIRED are terminal. Publish/resume require VERIFIED company and nonblank title, description, requirements, category, location, experienceLevel, jobType, workMode, positive headCount, future deadline, and a complete salary range unless negotiable. Skills and benefits may be empty. First publishedAt is retained on resume. No payment or quota checks."
+      "description": "Requires RECRUITER and job_post:update or job_post:*. Expected version required. DRAFT, REJECTED and legacy PENDING_REVIEW jobs become ACTIVE immediately after validation; admin approval is not required. First publication sets publishedAt and preserves it on subsequent publication. HIDDEN and soft-deleted jobs cannot be published. CLOSED and EXPIRED are terminal. Publish/resume require VERIFIED company and nonblank title, description, requirements, category, location, experienceLevel, jobType, workMode, positive headCount, future deadline, and a complete salary range unless negotiable. Skills and benefits may be empty. First publishedAt is retained on resume. No payment or quota checks."
       "parameters":
         -
           "$ref": "#/components/parameters/Id"

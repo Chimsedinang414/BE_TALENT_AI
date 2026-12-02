@@ -36,7 +36,7 @@ Trade-off là schema phải cho phép nhiều cột null và luật bắt buộc
 
 ## Vòng đời rõ ràng và trạng thái cuối
 
-Chỉ publish DRAFT, pause ACTIVE, resume PAUSED, close ACTIVE/PAUSED. CLOSED/EXPIRED không sửa hoặc resume được; muốn đăng lại tạo draft mới. Điều này đơn giản hóa deadline, thống kê và sự kiện sau này, nhưng recruiter chưa có chức năng clone/reopen. Close lưu lý do và timestamp, resume giữ publishedAt lần đầu.
+Publish DRAFT, REJECTED hoặc PENDING_REVIEW cũ chuyển thẳng sang ACTIVE sau khi kiểm tra nội dung và doanh nghiệp VERIFIED; không chờ Admin duyệt. Tin cũ không được tự động công khai, nhà tuyển dụng gọi lại publish với version hiện tại. Admin hậu kiểm bằng khóa/xóa mềm và xử lý báo cáo; recruiter không thể tự đăng lại tin HIDDEN hoặc đã xóa. Pause ACTIVE, resume PAUSED, close ACTIVE/PAUSED. CLOSED/EXPIRED không sửa hoặc resume được; muốn đăng lại tạo draft mới. Điều này đơn giản hóa deadline, thống kê và sự kiện sau này, nhưng recruiter chưa có chức năng clone/reopen. Close lưu lý do và timestamp, resume giữ publishedAt lần đầu.
 
 Tại deadline <= now, API coi tin EXPIRED dù worker chưa cập nhật DB. GET không ghi state. Worker cập nhật theo batch với SKIP LOCKED, trạng thái điều kiện và version=version+1 để nhiều instance không expire cùng tin hai lần; command đang dùng version cũ sẽ conflict. Java Clock chuẩn UTC microsecond phù hợp PostgreSQL, tránh khác biệt ở biên nanosecond.
 

@@ -1,5 +1,14 @@
 # Job Posting Service
 
+## Publishing
+
+Creating a job still saves a draft. Publishing a valid job for a verified company
+changes it directly to `ACTIVE` and records its first `publishedAt`; no admin
+approval is required. Existing `PENDING_REVIEW` and `REJECTED` jobs can be published
+using their current version and the same validation. Admin hide/soft-delete and
+report moderation remain available. Search visibility follows the existing CQRS
+projection delay when Elasticsearch is enabled.
+
 ## Architecture
 
 The service follows Clean Architecture with dependencies pointing inward:

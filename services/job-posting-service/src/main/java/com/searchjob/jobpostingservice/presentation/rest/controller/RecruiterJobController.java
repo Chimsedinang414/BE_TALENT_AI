@@ -145,7 +145,7 @@ public class RecruiterJobController {
     @PostMapping({"/{id}/publish", "/{id}/pause", "/{id}/resume", "/{id}/close"})
     @Operation(
             summary = "Điều khiển trạng thái vòng đời tin tuyển dụng",
-            description = "Thực hiện chuyển đổi trạng thái tin tuyển dụng: publish (xuất bản tin), pause (tạm dừng nhận hồ sơ), resume (mở lại tin), close (đóng tin vĩnh viễn)",
+            description = "Thực hiện chuyển đổi trạng thái tin tuyển dụng: publish (công khai ngay tin hợp lệ của doanh nghiệp đã xác minh, không chờ Admin duyệt; hỗ trợ DRAFT, REJECTED và PENDING_REVIEW cũ), pause (tạm dừng nhận hồ sơ), resume (mở lại tin), close (đóng tin vĩnh viễn)",
             security = @SecurityRequirement(name = "Bearer Authentication")
     )
     @ApiResponses({
