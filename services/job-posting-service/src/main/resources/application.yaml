@@ -82,6 +82,8 @@ springdoc:
     try-it-out-enabled: true
 
 jobs:
+  reports:
+    service-token: ${REPORT_MODERATION_SERVICE_TOKEN:}
   cqrs:
     read-store: ${JOBS_CQRS_READ_STORE:elasticsearch}
     elasticsearch-url: ${JOBS_ELASTICSEARCH_URL:http://localhost:9200}

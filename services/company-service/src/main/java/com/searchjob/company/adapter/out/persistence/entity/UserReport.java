@@ -27,6 +27,28 @@ import org.hibernate.annotations.UpdateTimestamp;
 })
 public class UserReport {
 
+    @Column(name = "job_snapshot", columnDefinition = "text", updatable = false)
+    private String jobSnapshot;
+
+    @Column(name = "moderated_job_snapshot", columnDefinition = "text")
+    private String moderatedJobSnapshot;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "moderation_action", length = 30)
+    private com.searchjob.company.domain.model.ReportJobAction action;
+
+    @Column(name = "action_reason", length = 500)
+    private String actionReason;
+
+    @Column(name = "action_by")
+    private UUID actionBy;
+
+    @Column(name = "moderation_log_id")
+    private UUID moderationLogId;
+
+    @Column(name = "action_at")
+    private Instant actionAt;
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(updatable = false, nullable = false)

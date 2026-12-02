@@ -43,4 +43,10 @@ public class JobModerationLogJpaEntity {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    @Column(name = "report_id", updatable = false, unique = true)
+    private UUID reportId;
+
+    @Column(name = "job_snapshot", updatable = false, columnDefinition = "text")
+    private String jobSnapshot;
 }

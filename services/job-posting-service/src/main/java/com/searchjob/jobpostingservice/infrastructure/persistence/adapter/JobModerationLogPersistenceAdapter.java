@@ -31,7 +31,14 @@ public class JobModerationLogPersistenceAdapter implements JobModerationLogStore
         entity.setOldStatus(log.oldStatus());
         entity.setNewStatus(log.newStatus());
         entity.setCreatedAt(log.createdAt());
+        entity.setReportId(log.reportId());
+        entity.setJobSnapshot(log.jobSnapshot());
         return toDomain(repository.saveAndFlush(entity));
+    }
+
+    @Override
+    public java.util.Optional<JobModerationLog> findByReportId(UUID reportId) {
+        return repository.findByReportId(reportId).map(this::toDomain);
     }
 
     @Override
@@ -49,7 +56,9 @@ public class JobModerationLogPersistenceAdapter implements JobModerationLogStore
                 entity.getReason(),
                 entity.getOldStatus(),
                 entity.getNewStatus(),
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                entity.getReportId(),
+                entity.getJobSnapshot()
         );
     }
 }

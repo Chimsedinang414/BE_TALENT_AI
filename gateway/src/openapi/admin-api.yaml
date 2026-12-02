@@ -737,6 +737,11 @@ paths:
     patch:
       tags: [Reports]
       operationId: resolveAdminReport
+      description: >-
+        Resolving a JOB requires action and reason. HIDE also locks recruiter edits.
+        A durable decision is saved as INVESTIGATING before calling job-posting-service.
+        RESOLVED is saved only after confirmed success. Retry the same action and reason
+        after a timeout or 503. A different decision or reopening a terminal report returns 409.
       summary: Cập nhật trạng thái và ghi chú xử lý
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/ReportId' }]
@@ -750,12 +755,18 @@ paths:
               properties:
                 status: { type: string, enum: [INVESTIGATING, RESOLVED, DISMISSED] }
                 adminNote: { type: string, maxLength: 2000 }
+                action: { type: string, enum: [HIDE, SOFT_DELETE], description: Required for RESOLVED JOB reports only. }
+                reason: { type: string, minLength: 5, maxLength: 500, description: Required with action. }
       responses:
         '200':
           description: Đã xử lý
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ReportEnvelope' }
+        '400': { description: Invalid decision or missing action/reason for a JOB report. }
+        '409': { description: REPORT_ACTION_CONFLICT. Retry the originally requested action and reason. }
+        '502': { description: Invalid moderation receipt. Report remains INVESTIGATING. }
+        '503': { description: JOB_MODERATION_UNAVAILABLE. Report remains INVESTIGATING and can be retried. }
 
   /api/v1/admin/audit-logs:
     get:
@@ -1188,6 +1199,8 @@ components:
                         properties:
                           id: { type: string, format: uuid }
                           jobPostId: { type: string, format: uuid }
+                          reportId: { type: string, format: uuid, nullable: true }
+                          jobSnapshot: { type: string, nullable: true, description: Immutable JSON text before enforcement for report-linked actions. }
                           actorId: { type: string, format: uuid }
                           action: { type: string }
                           reason: { type: string, nullable: true }
@@ -1364,6 +1377,16 @@ components:
         adminNote: { type: string, nullable: true }
         resolvedBy: { type: string, format: uuid, nullable: true }
         createdAt: { type: string, format: date-time }
+        evidenceUrl: { type: string, nullable: true }
+        resolvedAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time }
+        action: { type: string, enum: [HIDE, SOFT_DELETE], nullable: true }
+        actionReason: { type: string, nullable: true }
+        actionBy: { type: string, format: uuid, nullable: true }
+        moderationLogId: { type: string, format: uuid, nullable: true }
+        actionAt: { type: string, format: date-time, nullable: true }
+        jobSnapshot: { type: string, nullable: true, description: Immutable JSON text captured when the report was submitted. }
+        moderatedJobSnapshot: { type: string, nullable: true, description: Immutable JSON text captured immediately before enforcement. }
     ReportEnvelope:
       allOf:
         - $ref: '#/components/schemas/ServiceEnvelope'

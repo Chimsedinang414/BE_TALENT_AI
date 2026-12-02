@@ -10,6 +10,7 @@ import java.util.UUID;
 
 public interface UserReportRepository {
     Optional<UserReport> findById(UUID id);
+    Optional<UserReport> findByIdForUpdate(UUID id);
     UserReport save(UserReport report);
     PageResult<UserReport> findByReporterUserIdOrderByCreatedAtDesc(UUID userId, PageQuery query);
     boolean existsByReporterUserIdAndTargetTypeAndTargetIdAndStatus(UUID userId, ReportTargetType targetType, String targetId, ReportStatus status);

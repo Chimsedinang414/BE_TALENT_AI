@@ -18,6 +18,27 @@ Each developer runs isolated database containers and volumes locally. Database s
 
    MongoDB initialization scripts run automatically for new volumes; the command above applies unapplied, ledger-tracked scripts to an existing local volume.
 
+## Company location administration
+
+Company location administration uses `GET/POST /api/v1/admin/locations`,
+`GET/PUT/DELETE /api/v1/admin/locations/{id}`, and
+`GET /api/v1/admin/locations/{id}/usage`, all requiring `ADMIN`.
+Create/update accepts `{ "name": "Da Nang", "region": "Central" }`.
+Names are trimmed and unique ignoring case; blank or omitted regions become null.
+Usage returns `{ "locationId": 1, "inUse": true, "companyCount": 5 }` in the
+standard `{ code, message, data }` envelope. Counts include suspended companies;
+deletion returns `409 LOCATION_IN_USE` while any company references the location.
+The public `GET /api/v1/locations` remains available for lookup.
+These APIs manage `company.locations`; job locations are a separate catalog.
+
+For an existing PostgreSQL database, apply
+`services/company-service/src/main/resources/db/migration/V5__location_admin_management.sql`
+as the company schema owner before enabling location writes. Company-service currently
+uses Hibernate schema updates and does not run Flyway; this SQL must be applied explicitly.
+It adds the database uniqueness guard for concurrent writes and fails if existing names
+are ambiguous after trimming and ignoring case. Fresh local/cloud schema scripts include
+the same index.
+
 ## Demo company and logo seeding
 
 Company records must belong to a recruiter account. Do not insert demo companies directly into `company.companies` and then post jobs, because the job service also requires the company to be verified.

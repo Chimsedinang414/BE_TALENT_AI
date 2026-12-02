@@ -4,6 +4,14 @@
   "version": "0.3.0"
   "description": "REST contract for recruiter CRUD, lifecycle, public search, saved jobs and catalogs. Payment/quota is deferred. Admin job categories support optional company industry parents and industry-deletion events. All time values are ISO-8601 UTC. An Authorization header, if supplied on public routes, must still contain a valid access token."
 "paths":
+  /api/v1/reports/jobs:
+    $ref: './report-moderation.openapi.yaml#/paths/~1api~1v1~1reports~1jobs'
+  /api/v1/reports/my:
+    $ref: './report-moderation.openapi.yaml#/paths/~1api~1v1~1reports~1my'
+  /api/v1/admin/reports:
+    $ref: './report-moderation.openapi.yaml#/paths/~1api~1v1~1admin~1reports'
+  /api/v1/admin/reports/{id}:
+    $ref: './report-moderation.openapi.yaml#/paths/~1api~1v1~1admin~1reports~1{id}'
   /api/v1/admin/job-categories:
     get:
       operationId: listAdminJobCategories

@@ -35,6 +35,8 @@ class CompanyFeaturesTests {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private com.searchjob.company.application.port.out.ReportedJobGateway jobs;
 
     private String token(UUID userId, String... roles) {
         var key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET));
@@ -124,15 +126,24 @@ class CompanyFeaturesTests {
     }
 
     @Test
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     void testUserReportAndAdminResolution() throws Exception {
         UUID candidateId = UUID.randomUUID();
         UUID adminId = UUID.randomUUID();
         String userToken = token(candidateId, "ROLE_CANDIDATE");
         String adminToken = token(adminId, "ROLE_ADMIN");
+        UUID jobId = UUID.randomUUID();
+        org.mockito.Mockito.when(jobs.snapshot(jobId)).thenReturn(
+                new com.searchjob.company.application.port.out.ReportedJobGateway.Snapshot(jobId, "Tuyển dụng bẫy thu phí", "{\"title\":\"evidence\"}"));
+        org.mockito.Mockito.when(jobs.moderate(org.mockito.ArgumentMatchers.eq(jobId), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(adminId), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(invocation -> new com.searchjob.company.application.port.out.ReportedJobGateway.Receipt(
+                        UUID.randomUUID(), jobId, invocation.getArgument(1), adminId,
+                        invocation.getArgument(3), invocation.getArgument(4), java.time.Instant.now(), "{\"title\":\"evidence\"}"));
 
         // 1. Candidate reports a suspicious job
         CreateReportRequest reportReq = new CreateReportRequest(
-                "job-12345",
+                jobId.toString(),
                 "Tuyển dụng bẫy thu phí",
                 ReportReason.FRAUD,
                 "Bắt nộp tiền cọc khi phỏng vấn",
@@ -156,10 +167,11 @@ class CompanyFeaturesTests {
                         .header("Authorization", "Bearer " + userToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content").isArray())
-                .andExpect(jsonPath("$.data.content[0].targetId").value("job-12345"));
+                .andExpect(jsonPath("$.data.content[0].targetId").value(jobId.toString()));
 
         // 3. Admin views and resolves the report
-        ReportResolutionRequest resolveReq = new ReportResolutionRequest(ReportStatus.RESOLVED, "Đã xác minh và gỡ bỏ tin đăng");
+        ReportResolutionRequest resolveReq = new ReportResolutionRequest(ReportStatus.RESOLVED, "Đã xác minh và gỡ bỏ tin đăng",
+                com.searchjob.company.domain.model.ReportJobAction.SOFT_DELETE, "Đã xác minh tin tuyển dụng lừa đảo");
         mvc.perform(patch("/api/v1/admin/reports/" + reportId)
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)

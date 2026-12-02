@@ -187,6 +187,8 @@ services:
     ports:
       - "127.0.0.1:${COMPANY_SERVICE_PORT:-3003}:3003"
     environment:
+      - JOBS_SERVICE_URL=http://job-posting-service:3004
+      - REPORT_MODERATION_SERVICE_TOKEN=${REPORT_MODERATION_SERVICE_TOKEN:-}
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL or local postgres container)
@@ -235,6 +237,7 @@ services:
     ports:
       - "127.0.0.1:${JOBS_SERVICE_PORT:-3004}:3004"
     environment:
+      - REPORT_MODERATION_SERVICE_TOKEN=${REPORT_MODERATION_SERVICE_TOKEN:-}
       # Tăng heap cho jobs-service vì xử lý search + Elasticsearch nhiều hơn
       - JAVA_TOOL_OPTIONS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker

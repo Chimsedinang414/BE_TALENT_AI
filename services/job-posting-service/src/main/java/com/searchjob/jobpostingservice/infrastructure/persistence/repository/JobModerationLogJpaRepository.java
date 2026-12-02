@@ -8,5 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface JobModerationLogJpaRepository extends JpaRepository<JobModerationLogJpaEntity, UUID> {
 
+    java.util.Optional<JobModerationLogJpaEntity> findByReportId(UUID reportId);
+
     Page<JobModerationLogJpaEntity> findByJobPostId(UUID jobPostId, Pageable pageable);
 }

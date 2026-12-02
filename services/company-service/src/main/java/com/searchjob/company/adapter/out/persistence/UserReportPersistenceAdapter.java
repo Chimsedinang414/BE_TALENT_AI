@@ -34,6 +34,11 @@ public class UserReportPersistenceAdapter implements UserReportRepository {
     }
 
     @Override
+    public Optional<UserReport> findByIdForUpdate(UUID id) {
+        return repository.findByIdForUpdate(id).map(PersistenceMapper::toDomain);
+    }
+
+    @Override
     public PageResult<UserReport> findByReporterUserIdOrderByCreatedAtDesc(UUID userId, PageQuery query) {
         return PageMapping.result(repository.findByReporterUserIdOrderByCreatedAtDesc(userId, PageMapping.pageable(query)), query, PersistenceMapper::toDomain);
     }

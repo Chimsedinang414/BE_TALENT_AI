@@ -7,6 +7,8 @@ import com.searchjob.company.application.model.PageResult;
 import com.searchjob.company.application.model.RequestContext;
 import com.searchjob.company.application.port.out.AuditLogWriter;
 import com.searchjob.company.application.port.out.UserReportRepository;
+import com.searchjob.company.application.port.out.ReportedJobGateway;
+import com.searchjob.company.application.port.out.Transactions;
 import com.searchjob.company.application.service.UserReportService;
 import com.searchjob.company.domain.model.ReportStatus;
 import com.searchjob.company.domain.model.ReportTargetType;
@@ -18,8 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service("userReportService")
 @Transactional(readOnly = true)
 public class SpringUserReportService extends UserReportService {
-    public SpringUserReportService(UserReportRepository userReportRepository, AuditLogWriter auditLogService) {
-        super(userReportRepository, auditLogService);
+    public SpringUserReportService(UserReportRepository userReportRepository, AuditLogWriter auditLogService, ReportedJobGateway jobs, Transactions transactions) {
+        super(userReportRepository, auditLogService, jobs, transactions);
     }
 
     @Override
@@ -47,7 +49,7 @@ public class SpringUserReportService extends UserReportService {
     }
 
     @Override
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ReportResponse resolveReport(UUID id,
             UUID adminId,
             ReportResolutionRequest request,
