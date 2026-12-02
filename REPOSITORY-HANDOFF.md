@@ -1,5 +1,7 @@
 # Bàn giao repository và cấu hình local — 2026-11-29
 
+> Bổ sung 03/12/2026: bộ chạy Admin cho máy mới đang được chuẩn bị tại [ADMIN-TEAM-SETUP.md](ADMIN-TEAM-SETUP.md). Compose độc lập build từ source Git và tạo PostgreSQL/Mongo/Redis/Kafka riêng, không đọc `.env` gốc hoặc dùng image trong `tmp`. Đã kiểm tra database trắng và Auth build/đăng nhập thật; chưa nghiệm thu toàn bộ 10 service. Source địa điểm upstream `0aae146` còn thiếu trên nhánh `feat/admin-local-integration`, chờ người dùng cho phép tích hợp. Chưa stage/commit/push bộ mới; Frontend và stack demo cũ giữ tắt, project kiểm tra mới cũng đã dừng.
+
 > Cập nhật 01/12/2026: đã fetch và đưa main/2de0d1b vào working tree trên nhánh feat/admin-local-integration bằng merge --no-commit. Xung đột đã xử lý; chưa tạo merge commit/push. **tmp/admin-runtime-20261201 đang chứa môi trường Admin test hoạt động, không dọn thư mục này.** Xem mục đồng bộ mới nhất ở cuối file.
 
 Rà soát trên backend `main/b55266b` và frontend `feat/admin-interface/74f8d82`,

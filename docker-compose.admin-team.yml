@@ -1,0 +1,534 @@
+# Portable isolated Admin development stack; see ADMIN-TEAM-SETUP.md.
+name: talentai-admin-team
+services:
+  redis:
+    image: redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${ADMIN_TEAM_REDIS_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+    command:
+    - redis-server
+    - --requirepass
+    - ${ADMIN_TEAM_REDIS_PASSWORD:?Run scripts/start-admin-team.ps1 first}
+    - --maxmemory
+    - 96mb
+    - --maxmemory-policy
+    - allkeys-lru
+    volumes:
+    - redis_data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - redis-cli -a "$$REDIS_PASSWORD" ping || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+    - admin-internal
+  kafka:
+    image: apache/kafka@sha256:77e3df9054047a88b520d0cc46e16696d3b22022e1d580aeccd2632df6532837
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 0
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 0@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,PLAINTEXT_HOST://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    volumes:
+    - kafka_data:/var/lib/kafka/data
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - KAFKA_HEAP_OPTS='-Xms16m -Xmx64m' /opt/kafka/bin/kafka-topics.sh --bootstrap-server
+        localhost:9092 --list || exit 1
+      interval: 30s
+      timeout: 30s
+      start_period: 60s
+      retries: 5
+    networks:
+    - admin-internal
+  auth-service:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.admin-team
+      args:
+        SERVICE: auth-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0
+        -Djava.security.egd=file:/dev/./urandom
+      SPRING_PROFILES_ACTIVE: docker,local-admin
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/searchjob_auth?currentSchema=auth
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      JWT_SECRET: ${ADMIN_TEAM_JWT_SECRET:?Run scripts/start-admin-team.ps1 first}
+      APP_JWT_SECRET: ${ADMIN_TEAM_JWT_SECRET:?Run scripts/start-admin-team.ps1 first}
+      APP_JWT_ACCESS_EXPIRY: ${JWT_ACCESS_TOKEN_EXPIRY:-15m}
+      APP_JWT_REFRESH_EXPIRY: ${JWT_REFRESH_TOKEN_EXPIRY:-7d}
+      SPRING_MAIL_HOST: 127.0.0.1
+      SPRING_MAIL_PORT: ${MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ''
+      SPRING_MAIL_PASSWORD: ''
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: '6379'
+      SPRING_DATA_REDIS_PASSWORD: ${ADMIN_TEAM_REDIS_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      FRONTEND_URL: http://localhost:3100
+      MANAGEMENT_TRACING_ENABLED: 'false'
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '5'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+      MANAGEMENT_HEALTH_MAIL_ENABLED: 'false'
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres:5432/searchjob_auth?currentSchema=auth
+      SPRING_FLYWAY_USER: postgres
+      SPRING_FLYWAY_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      AUTH_DB_SCHEMA: auth
+      AUTH_DB_URL: jdbc:postgresql://postgres:5432/searchjob_auth?currentSchema=auth
+      AUTH_DB_USER: postgres
+      AUTH_DB_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      SPRING_FLYWAY_SCHEMAS: auth
+      SPRING_FLYWAY_DEFAULT_SCHEMA: auth
+      SPRING_FLYWAY_ENABLED: 'true'
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${ADMIN_TEAM_REDIS_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      KAFKA_BROKERS: kafka:9092
+      ADMIN_DEV_EMAIL: ${ADMIN_TEAM_EMAIL:?Run scripts/start-admin-team.ps1 first}
+      ADMIN_DEV_PASSWORD: ${ADMIN_TEAM_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+    networks:
+    - admin-internal
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget --no-verbose --tries=1 --spider http://localhost:3001/actuator/health
+        || exit 1
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+  company-service:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.admin-team
+      args:
+        SERVICE: company-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms192m -Xmx384m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0
+        -Djava.security.egd=file:/dev/./urandom
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/searchjob_company?currentSchema=company
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      JWT_SECRET: ${ADMIN_TEAM_JWT_SECRET:?Run scripts/start-admin-team.ps1 first}
+      APP_JWT_SECRET: ${ADMIN_TEAM_JWT_SECRET:?Run scripts/start-admin-team.ps1 first}
+      CLOUDINARY_CLOUD_NAME: ''
+      CLOUDINARY_API_KEY: ''
+      CLOUDINARY_API_SECRET: ''
+      CLOUDINARY_FOLDER_PREFIX: ${CLOUDINARY_FOLDER_PREFIX:-searchjob}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: '6379'
+      SPRING_DATA_REDIS_PASSWORD: ${ADMIN_TEAM_REDIS_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MANAGEMENT_TRACING_ENABLED: 'false'
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '5'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres:5432/searchjob_company?currentSchema=company
+      SPRING_FLYWAY_USER: postgres
+      SPRING_FLYWAY_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      COMPANY_DB_SCHEMA: company
+      COMPANY_CQRS_READ_STORE: postgres
+      COMPANY_CDC_CONSUMER_ENABLED: 'false'
+      COMPANY_DB_URL: jdbc:postgresql://postgres:5432/searchjob_company?currentSchema=company
+      COMPANY_DB_USER: postgres
+      COMPANY_DB_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      SPRING_FLYWAY_SCHEMAS: company
+      SPRING_FLYWAY_DEFAULT_SCHEMA: company
+      SPRING_FLYWAY_ENABLED: 'true'
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${ADMIN_TEAM_REDIS_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      KAFKA_BROKERS: kafka:9092
+      FRONTEND_URL: http://localhost:3100
+      MANAGEMENT_HEALTH_MAIL_ENABLED: 'false'
+      SPRING_MAIL_HOST: 127.0.0.1
+      SPRING_MAIL_USERNAME: ''
+      SPRING_MAIL_PASSWORD: ''
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+    networks:
+    - admin-internal
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget --no-verbose --tries=1 --spider http://localhost:3003/health || exit
+        1
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+  job-posting-service:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.admin-team
+      args:
+        SERVICE: job-posting-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms192m -Xmx512m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0
+        -Djava.security.egd=file:/dev/./urandom
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/searchjob_jobs?currentSchema=jobs
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      SPRING_FLYWAY_USER: postgres
+      SPRING_FLYWAY_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      JOBS_DB_USER: postgres
+      JOBS_DB_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      JWT_SECRET: ${ADMIN_TEAM_JWT_SECRET:?Run scripts/start-admin-team.ps1 first}
+      APP_JWT_SECRET: ${ADMIN_TEAM_JWT_SECRET:?Run scripts/start-admin-team.ps1 first}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: '6379'
+      SPRING_DATA_REDIS_PASSWORD: ${ADMIN_TEAM_REDIS_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JOBS_GRPC_ENABLED: 'false'
+      JOBS_GRPC_HOST: 0.0.0.0
+      JOBS_GRPC_PORT: '50054'
+      JOBS_GRPC_ALLOW_PLAINTEXT: ${JOBS_GRPC_ALLOW_PLAINTEXT:-true}
+      COMPANY_SERVICE_URL: http://company-service:3003
+      MANAGEMENT_TRACING_ENABLED: 'false'
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '5'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+      JOBS_SCHEDULING_ENABLED: 'false'
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres:5432/searchjob_jobs?currentSchema=jobs
+      JOBS_DB_SCHEMA: jobs
+      JOBS_CQRS_READ_STORE: postgres
+      JOBS_CDC_CONSUMER_ENABLED: 'false'
+      JOBS_DB_URL: jdbc:postgresql://postgres:5432/searchjob_jobs?currentSchema=jobs
+      SPRING_FLYWAY_SCHEMAS: jobs
+      SPRING_FLYWAY_DEFAULT_SCHEMA: jobs
+      SPRING_FLYWAY_ENABLED: 'true'
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${ADMIN_TEAM_REDIS_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      KAFKA_BROKERS: kafka:9092
+      FRONTEND_URL: http://localhost:3100
+      MANAGEMENT_HEALTH_MAIL_ENABLED: 'false'
+      SPRING_MAIL_HOST: 127.0.0.1
+      SPRING_MAIL_USERNAME: ''
+      SPRING_MAIL_PASSWORD: ''
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+    - admin-internal
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget --no-verbose --tries=1 --spider http://localhost:3004/health || exit
+        1
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+  payment-service:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.admin-team
+      args:
+        SERVICE: payment-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxRAMPercentage=75.0
+        -Djava.security.egd=file:/dev/./urandom
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/searchjob_payments?currentSchema=payment
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      JWT_SECRET: ${ADMIN_TEAM_JWT_SECRET:?Run scripts/start-admin-team.ps1 first}
+      APP_JWT_SECRET: ${ADMIN_TEAM_JWT_SECRET:?Run scripts/start-admin-team.ps1 first}
+      PAYMENT_GATEWAY_API_KEY: ''
+      PAYMENT_WEBHOOK_SECRET: ''
+      MOMO_PARTNER_CODE: ''
+      MOMO_ACCESS_KEY: ''
+      MOMO_SECRET_KEY: ''
+      MOMO_BASE_URL: ''
+      MOMO_IPN_URL: ''
+      ZALOPAY_APP_ID: ''
+      ZALOPAY_KEY1: ''
+      ZALOPAY_KEY2: ''
+      ZALOPAY_BASE_URL: ''
+      ZALOPAY_APP_USER: ''
+      ZALOPAY_CALLBACK_URL: ''
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: '6379'
+      SPRING_DATA_REDIS_PASSWORD: ${ADMIN_TEAM_REDIS_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MANAGEMENT_TRACING_ENABLED: 'false'
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '5'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres:5432/searchjob_payments?currentSchema=payment
+      SPRING_FLYWAY_USER: postgres
+      SPRING_FLYWAY_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      PAY_DB_SCHEMA: payment
+      PAY_DB_URL: jdbc:postgresql://postgres:5432/searchjob_payments?currentSchema=payment
+      PAY_DB_USER: postgres
+      PAY_DB_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      SPRING_FLYWAY_SCHEMAS: payment
+      SPRING_FLYWAY_DEFAULT_SCHEMA: payment
+      SPRING_FLYWAY_ENABLED: 'true'
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${ADMIN_TEAM_REDIS_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      KAFKA_BROKERS: kafka:9092
+      FRONTEND_URL: http://localhost:3100
+      MANAGEMENT_HEALTH_MAIL_ENABLED: 'false'
+      SPRING_MAIL_HOST: 127.0.0.1
+      SPRING_MAIL_USERNAME: ''
+      SPRING_MAIL_PASSWORD: ''
+      PAYMENT_SCHEDULING_ENABLED: 'false'
+      APP_DATASOURCE_URL: jdbc:postgresql://postgres:5432/searchjob_payments?currentSchema=payment
+      APP_DATASOURCE_USERNAME: postgres
+      APP_DATASOURCE_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      APP_FLYWAY_URL: jdbc:postgresql://postgres:5432/searchjob_payments?currentSchema=payment
+      APP_FLYWAY_USER: postgres
+      APP_FLYWAY_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+    networks:
+    - admin-internal
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget --no-verbose --tries=1 --spider http://localhost:3008/actuator/health
+        || exit 1
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+  api-gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      NODE_OPTIONS: --max-old-space-size=192
+      PORT: '3000'
+      AUTH_SERVICE_URL: http://auth-service:3001
+      PROFILE_SERVICE_URL: http://profile-service:3002
+      COMPANY_SERVICE_URL: http://company-service:3003
+      JOBS_SERVICE_URL: http://job-posting-service:3004
+      APP_SERVICE_URL: http://application-service:3005
+      AI_SERVICE_URL: http://ai-matching-service:3006
+      NTF_SERVICE_URL: http://notification-service:3007
+      PAY_SERVICE_URL: http://payment-service:3008
+      SUB_SERVICE_URL: http://subscription-service:3009
+      JWT_SECRET: ${ADMIN_TEAM_JWT_SECRET:?Run scripts/start-admin-team.ps1 first}
+      GATEWAY_RATE_LIMIT_WINDOW_MS: '60000'
+      GATEWAY_RATE_LIMIT_MAX: '300'
+      CORRELATION_ID_HEADER: ${CORRELATION_ID_HEADER:-X-Correlation-ID}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REDIS_PASSWORD: ${ADMIN_TEAM_REDIS_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      MANAGEMENT_TRACING_ENABLED: 'false'
+      FRONTEND_URL: http://localhost:3100
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    networks:
+    - admin-internal
+    - gateway-edge
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget --no-verbose --tries=1 --spider http://localhost:3000/health || exit
+        1
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    ports:
+    - 127.0.0.1:${ADMIN_TEAM_GATEWAY_PORT:-8000}:3000
+  postgres:
+    image: postgres@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      AUTH_DB_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      COMPANY_DB_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      JOBS_DB_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      APP_DB_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      PAY_DB_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      SUB_DB_PASSWORD: ${ADMIN_TEAM_DB_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+    volumes:
+    - postgres_data:/var/lib/postgresql
+    - ./infrastructure/scripts/db-init/01_init_postgres.sql:/opt/talentai/init-postgres.sql:ro
+    - ./infrastructure/scripts/admin-team-init.sh:/docker-entrypoint-initdb.d/01-admin-team.sh:ro
+    networks:
+    - admin-internal
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -h 127.0.0.1 -U postgres -d postgres
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    restart: unless-stopped
+  notification-mongo:
+    image: mongo@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
+    volumes:
+    - notification_mongo_data:/data/db
+    networks:
+    - admin-internal
+    healthcheck:
+      test:
+      - CMD
+      - mongosh
+      - --quiet
+      - --eval
+      - db.adminCommand({ping:1}).ok
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  notification-service:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.admin-team
+      args:
+        SERVICE: notification-service
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx256m
+      NTF_SERVICE_PORT: '3007'
+      NTF_MONGO_URI: mongodb://notification-mongo:27017/talentai_admin_team
+      JWT_SECRET: ${ADMIN_TEAM_JWT_SECRET:?Run scripts/start-admin-team.ps1 first}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PASSWORD: ${ADMIN_TEAM_REDIS_PASSWORD:?Run scripts/start-admin-team.ps1
+        first}
+      KAFKA_BROKERS: kafka:9092
+      MAIL_ENABLED: 'false'
+      FIREBASE_ENABLED: 'false'
+      MANAGEMENT_HEALTH_MAIL_ENABLED: 'false'
+      MANAGEMENT_TRACING_ENABLED: 'false'
+      NOTIFICATION_WS_ALLOWED_ORIGINS: http://localhost:3100
+    networks:
+    - admin-internal
+    depends_on:
+      notification-mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -q --spider http://localhost:3007/actuator/health || exit 1
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 20
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+networks:
+  admin-internal:
+    internal: true
+  gateway-edge:
+    driver: bridge
+volumes:
+  postgres_data: {}
+  redis_data: {}
+  kafka_data: {}
+  notification_mongo_data: {}

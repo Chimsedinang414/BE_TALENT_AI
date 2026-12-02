@@ -1,0 +1,18 @@
+# syntax=docker/dockerfile:1
+# Build only repository source; no prebuilt JAR, private image or tmp dependency.
+FROM maven:3.9-eclipse-temurin-21 AS builder
+ARG SERVICE
+WORKDIR /workspace/services/${SERVICE}
+COPY shared/ /workspace/shared/
+COPY services/${SERVICE}/pom.xml ./
+COPY services/${SERVICE}/src/ ./src/
+RUN --mount=type=cache,id=talentai-maven-m2,target=/root/.m2,sharing=locked \
+    mvn -B -ntp -Dmaven.test.skip=true package
+
+FROM eclipse-temurin:21-jre-alpine
+ARG SERVICE
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+WORKDIR /app
+COPY --from=builder --chown=appuser:appgroup /workspace/services/${SERVICE}/target/*.jar /app/app.jar
+USER appuser
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

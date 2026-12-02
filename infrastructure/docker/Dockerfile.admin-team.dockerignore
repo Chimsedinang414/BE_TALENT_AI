@@ -1,0 +1,12 @@
+.git
+.agents
+.codex
+.aws
+**/.env*
+**/target
+**/node_modules
+tmp
+docs
+unit-test-demo
+exports
+**/*.log

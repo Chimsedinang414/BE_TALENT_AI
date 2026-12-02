@@ -1,5 +1,7 @@
 # TALENT_AI
 
+> **Bàn giao Admin cho máy mới:** xem [ADMIN-TEAM-SETUP.md](ADMIN-TEAM-SETUP.md) và bộ `docker-compose.admin-team.yml`. Không dùng `.env`/image/database private của máy cũ. Bộ này đang chờ tích hợp source upstream địa điểm `0aae146` trước khi nghiệm thu đầy đủ.
+
 > Local update 2026-12-01: main/2de0d1b source has been merged for review without creating a commit. The running Admin test stack is isolated under `tmp/admin-runtime-20261201`; do not start the old stack on port8000 at the same time. See the latest entry in REPOSITORY-HANDOFF.md.
 
 Trước khi chia sẻ thay đổi lên Git, đọc [bàn giao repository và phân loại file](REPOSITORY-HANDOFF.md).
