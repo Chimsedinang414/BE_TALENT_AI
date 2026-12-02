@@ -336,7 +336,7 @@ jobs:
         run: |
           docker volume create talentai-cqrs-maven
           docker compose -p talentai-application-cqrs-ci -f tests/cqrs/docker-compose.yml up -d --wait --wait-timeout 240 postgres kafka elasticsearch connect
-          docker compose -p talentai-application-cqrs-ci -f tests/cqrs/docker-compose.yml run --rm tests mvn -B verify
+          docker compose -p talentai-application-cqrs-ci -f tests/cqrs/docker-compose.yml run --rm tests mvn -B -U verify
 
       - name: Stop application CQRS test infrastructure
         if: always() && matrix.name == 'application-service'

@@ -30,7 +30,8 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JwtAuthenticator authenticator,
-            @Value("${app.expose-api-docs:true}") boolean exposeApiDocs) throws Exception {
+            @Value("${app.expose-api-docs:true}") boolean exposeApiDocs,
+            @Value("${app.expose-actuator:false}") boolean exposeActuator) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .requestCache(AbstractHttpConfigurer::disable)
@@ -47,7 +48,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/health", "/ready", "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/actuator/**").access((authentication, context) ->
-                                new AuthorizationDecision(exposeApiDocs))
+                                new AuthorizationDecision(exposeActuator))
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
                         .access((authentication, context) -> new AuthorizationDecision(exposeApiDocs))
                         .requestMatchers("/api/v1/webhooks/**").permitAll()

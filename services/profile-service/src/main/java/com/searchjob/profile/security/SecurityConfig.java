@@ -17,7 +17,8 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JwtAuthenticationFilter jwtFilter,
-            @Value("${app.expose-api-docs:true}") boolean exposeApiDocs) throws Exception {
+            @Value("${app.expose-api-docs:true}") boolean exposeApiDocs,
+            @Value("${app.expose-actuator:false}") boolean exposeActuator) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(errors -> errors
@@ -37,7 +38,7 @@ public class SecurityConfig {
                         // Public endpoints — no token required (chỉ health check và swagger docs)
                         .requestMatchers("/health", "/ready", "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/actuator/**").access((authentication, context) ->
-                                new AuthorizationDecision(exposeApiDocs))
+                                new AuthorizationDecision(exposeActuator))
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                         .access((authentication, context) -> new AuthorizationDecision(exposeApiDocs))
                         // Xem chi tiết CV theo ID: Bắt buộc đăng nhập, chỉ cho phép Candidate, Recruiter và Admin

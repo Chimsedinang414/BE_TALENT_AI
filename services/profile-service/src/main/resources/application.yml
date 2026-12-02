@@ -27,6 +27,7 @@ management:
 
 app:
   expose-api-docs: ${EXPOSE_API_DOCS:true}
+  expose-actuator: ${EXPOSE_ACTUATOR:false}
 
 jwt:
   secret: ${JWT_SECRET}

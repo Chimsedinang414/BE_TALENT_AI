@@ -56,7 +56,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            @Value("${app.expose-api-docs:true}") boolean exposeApiDocs) throws Exception {
+            @Value("${app.expose-api-docs:true}") boolean exposeApiDocs,
+            @Value("${app.expose-actuator:false}") boolean exposeActuator) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -75,7 +76,7 @@ public class SecurityConfig {
                 ).permitAll()
                 .requestMatchers("/health", "/ready", "/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/actuator/**").access((authentication, context) ->
-                        new org.springframework.security.authorization.AuthorizationDecision(exposeApiDocs))
+                        new org.springframework.security.authorization.AuthorizationDecision(exposeActuator))
                 .requestMatchers(
                     "/swagger-ui/**",
                     "/swagger-ui.html",
