@@ -59,13 +59,13 @@ Các kết quả kiểm thử của đợt 29/11 bên dưới là lịch sử tr
 
 | Nhóm | Có cần chạy ứng dụng? | Khuyến nghị |
 | --- | --- | --- |
-| Backend `tmp/` | Không | Đã ignore; chứa snapshot trước/sau, script điều tra và kết quả local. Lưu ngoài repo nếu muốn giữ chứng cứ; có thể dọn sau khi commit/đối chiếu. Không đưa cả thư mục lên Git |
+| Backend `tmp/` | Một số thư mục đang phục vụ môi trường test | Đã dọn snapshot/script cũ ra archive ngày 03/12/2026. Giữ các thư mục runtime và build context được liệt kê ở mục mới nhất; không xóa toàn bộ tmp và không đưa lên Git |
 | Backend `unit-test-demo/results/` | Không, runner tự sinh | Đã ignore; giữ một bộ bằng chứng cần nộp ở nơi lưu trữ riêng, không commit mọi lần chạy |
 | `node_modules/`, `target/`, `dist/`, `.next/`, `.next-e2e/`, coverage, `test-results/`, log, cache, `__pycache__/`, `.tsbuildinfo` | Cần một số file để chạy tại máy nhưng tái tạo được | Không commit; chưa xóa để tránh ảnh hưởng phiên đang chạy hoặc mất dependency cache offline |
 | Frontend `next-env.d.ts` | Next.js sinh lại | Đang ignore, không sửa tay |
 | Frontend `src/lib/api/generated/schema.d.ts` | Có | Phải commit; sinh bằng `gen:api`, CI so sánh file này. Không đánh đồng mọi file generated với file rác |
 | Frontend `public/` | Có, UI tham chiếu | Giữ ảnh/logo đang dùng; không xóa ảnh chỉ vì kích thước lớn |
-| Frontend `artifacts/talentai-recruiter-ui.zip` | Không | Gói bàn giao cũ đã tracked; có thể chuyển sang release/storage riêng sau khi thống nhất. Ignore mới không gỡ được file đã tracked; đợt này giữ nguyên |
+| Frontend `artifacts/talentai-recruiter-ui.zip` | Không | Đã lưu ngoài repo ngày 03/12/2026 cùng hai file mô tả gói; ba file xóa khỏi working tree Frontend chờ người dùng commit |
 | Frontend `reviews/`, `.agent/`, `.agents/` | Không phải runtime | Tài liệu/quy tắc nhóm đã tracked; giữ nguyên, không gộp/xóa các skill chỉ vì có nội dung giống nhau |
 | Backend `BaoCao_PBL6_TalentAI/`, `docs/arc42/` | Không phải runtime | Hai thư mục đã không còn khi kiểm tra dọn báo cáo. Đã xóa các script/ảnh báo cáo còn sót trong tmp theo yêu cầu; xem ghi nhận bên dưới |
 | Backend `docs/` | Không phải runtime | `.gitignore` hiện ignore toàn bộ docs mới, nhưng 7 file cũ đã tracked vẫn được theo dõi. Không bỏ ignore toàn thư mục vì có nhiều báo cáo, bản xuất và lịch sử local; tài liệu bàn giao này đặt ở root để nhóm thấy |
@@ -261,3 +261,35 @@ git commit -m "merge: sync main and preserve local admin integration"
 ~~~
 
 Lệnh này chỉ tạo merge commit local, không push. Giữ nguyên branch hiện tại. Không dùng reset --hard, clean -fd, down -v hoặc xóa volume. Không dọn tmp đang chứa runtime test/backup trước khi đã bàn giao môi trường khác.
+
+<a id="admin-notifications-20261202"></a>
+## Notification test local — 02/12/2026
+
+Project `talentai-admin-next` hiện10 container healthy, bổ sung Notification/Mongo test riêng; Gateway8000, Next start3100. Mail/Firebase tắt, Notification/Mongo không publish port và chỉ ở mạng internal. Vẫn dùng `tmp/admin-runtime-20261201/compose.yml` với `runtime.env` private; không dùng Compose mặc định/Neon gốc, không xóa volume.
+
+Source HEAD `de85f15` có bản sửa wiring local chưa commit: thêm NotificationSchedulingConfig, gán scheduler có qualifier trong WebSocketConnectionRegistry và broker heartbeat; thêm NotificationWebSocketStartupTest. Không thay API/DTO/nghiệp vụ thanh toán/thông báo;25 unit Backend PASS, loại trừ RealEmailSendTest. Image mới `talentai-admin-next-notification-service:local-20261202` chứa bản sửa này, digest trong manifest private. Source/image cũ không bị tự pull hoặc build lại.
+
+Frontend mới có `/admin/notifications`, chuông, hộp thư và gửi in-app cho một tài khoản. Năm luồng đã qua Gateway/BFF/Mongo thật;201 chỉaccepted, preference tắt có thể không lưu. Không có lịch sử gửi toàn hệ thống hoặc STOMP bridge browser; không đưa token ra client. Xem docs/project-status.md và docs/admin-api-audit.md ở repo Frontend, mục02/12/2026.
+
+Khởi động current private stack: `docker compose -p talentai-admin-next --env-file .\tmp\admin-runtime-20261201\runtime.env -f .\tmp\admin-runtime-20261201\compose.yml up -d --no-build --wait --wait-timeout 300`. Không commit env/helper/evidence/backup. Không commit/push/reset trong đợt này; các thay đổi test/demo cũ được bảo toàn.
+
+<a id="admin-locations-20261202"></a>
+## Demo Company location — 02/12/2026
+
+Company/Gateway của test project `talentai-admin-next` đã chạy API location upstream `0aae146`, image tags `locations-0aae146`; source HEAD/branch và code nghiệp vụ đang mở giữ nguyên. Không pull/merge/commit/push. Config private vẫn `tmp/admin-runtime-20261201/compose.yml` và `runtime.env`, chỉ đổi hai image/build context;10container healthy, Gateway8000/Next start3100. Đã áp dụng riêng SQL V5 unique-name upstream trên Company test nội bộ vì runtime cũ tắt Flyway, backup trước khi sửa ba seed trùng chưa liên kết; sequence được tăng tới max ID để tạo không trùng. Không xóa hàng/volume/DB hoặc ghi VPS/Neon. Xem docs frontend mục admin-locations-20261202; evidence/config/dump trong tmp/admin-location-20261202 không commit.
+
+## Dọn file tạm trước khi chia sẻ Git — 03/12/2026
+
+- Source, BFF, hook/schema/adapter, contract và generated API types, toàn bộ test và fixture nghiệp vụ được giữ nguyên. Kiểm tra import TypeScript: cả 15 file source mới chưa tracked đều có nơi tham chiếu; không xóa vì nhầm là file rác. Các module thông báo dùng chung/BFF còn được code và test sử dụng dù đã gỡ màn hình Admin.
+- Xóa cache `.next-e2e` không có server sử dụng (873,14 MiB). Chuyển 94 mục, khoảng 204,53 MiB, ra ngoài hai repo: ảnh/log/test-results, source snapshot, script điều tra/merge cũ, Swagger JSON tải về, output báo cáo tạm, kết quả unit-test-demo và ba file gói ZIP tuyển dụng cũ. Đây là lưu trữ local có thể khôi phục, không xóa bản sao dữ liệu. Giữ lịch sử `reviews/`, source của unit-test-demo và Java test chưa tracked.
+- Nơi lưu riêng: `E:/PBL_Backend/TalentAI-local-archive/repo-cleanup-20261203/`; giữ cấu trúc `BE/` và `FE/`, có manifest thao tác. Một số bản sao private chứa cấu hình/tài khoản/dump, không đưa thư mục này lên Git. Bằng chứng cũ trỏ `tmp/<tên-lượt>` đã lưu theo cùng đường dẫn tương đối trong archive, trừ các thư mục runtime giữ tại chỗ.
+- Các thư mục Backend `tmp/admin-runtime-20261201`, `tmp/admin-location-20261202`, `tmp/admin-notification-20261202`, `tmp/admin-complete-20261201` còn phục vụ Compose/build context/fixture/log và khôi phục môi trường, được bảo toàn. Không xóa toàn bộ tmp. Thư mục `tmp/repo-cleanup-20261202` là manifest/kiểm tra của lượt này, đã ignore. `.next` đang phục vụ Frontend và `node_modules`/JAR/cache Maven được giữ.
+- Hash bảo toàn 4.131 file private/runtime/index (bỏ qua log có thể tăng khi server chạy); toàn bộ source/contract/test của cả hai repo giữ nguyên. `.env`, `.env.admin.local`, `.env.admin-test.local`, Frontend `.env.local` không đổi và vẫn Git ignore; `.env.example` giữ để nhóm cấu hình. Git index không bị stage/reset. Kiểm tra literal private không phát hiện giá trị mới được đưa vào file chia sẻ so với HEAD; các literal mặc định/test đã có trong HEAD không bị tự thay đổi. Đây không phải quét toàn bộ lịch sử Git.
+- Typecheck, lint, contract lint và 83 file / 712 unit test PASS sau dọn. Lint còn 10 cảnh báo cũ; contract lint còn 4 cảnh báo cũ. Browser thật local: đăng nhập Admin, 5 API đọc (users, companies, jobs, industries, orders) và Dashboard desktop/mobile PASS; không ghi nghiệp vụ hoặc fallback mock. Không build lại vì source/contract không đổi; `.next` hiện tại được giữ, Frontend3100/Gateway8000 HTTP200.
+- Không chỉnh nghiệp vụ Backend/Candidate/Recruiter, không chạy migration, không xóa database hoặc Docker volume, không commit/push/pull/merge hoặc chuyển branch.
+
+### Chuẩn bị commit/push
+
+Frontend cần đưa source/BFF, contract + examples + generated types, test, docs Admin, script chuyển môi trường và thay đổi `.gitignore` cùng ba file artifact đã xóa vào review. Backend còn sửa wiring Notification, test Java mới và `unit-test-demo/` của các lượt trước; đó là công việc thật, nên review/commit theo nhóm phù hợp, không bỏ chỉ vì đang untracked.
+
+Ở từng repo, dùng `git status --short`, `git diff --stat`, `git diff --check`, `git ls-files --others --exclude-standard` để kiểm tra trước khi stage. `pull` lấy code về, `push` đưa commit lên remote. Chưa chạy lệnh nào trong hai việc đó ở lượt dọn này. Không dùng force-add `.env*`, `tmp`, archive, log hoặc output build. Máy khác tự cấu hình từ template; không copy database test/private env lên Git.

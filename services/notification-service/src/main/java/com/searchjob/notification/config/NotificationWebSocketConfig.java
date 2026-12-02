@@ -2,6 +2,8 @@ package com.searchjob.notification.config;
 
 import com.searchjob.notification.security.StompJwtAuthenticationInterceptor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
@@ -21,13 +23,16 @@ public class NotificationWebSocketConfig implements WebSocketMessageBrokerConfig
     private final StompJwtAuthenticationInterceptor authenticationInterceptor;
     private final WebSocketConnectionRegistry connections;
     private final String[] allowedOrigins;
+    private final TaskScheduler scheduler;
 
     public NotificationWebSocketConfig(
             StompJwtAuthenticationInterceptor authenticationInterceptor,
             WebSocketConnectionRegistry connections,
+            @Qualifier("notificationTaskScheduler") TaskScheduler scheduler,
             @Value("${notification.websocket.allowed-origins}") String allowedOrigins) {
         this.authenticationInterceptor = authenticationInterceptor;
         this.connections = connections;
+        this.scheduler = scheduler;
         this.allowedOrigins = Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim).filter(value -> !value.isBlank()).toArray(String[]::new);
     }
@@ -39,7 +44,8 @@ public class NotificationWebSocketConfig implements WebSocketMessageBrokerConfig
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/queue").setHeartbeatValue(new long[]{10000, 10000});
+        registry.enableSimpleBroker("/queue").setTaskScheduler(scheduler)
+                .setHeartbeatValue(new long[]{10000, 10000});
         registry.setUserDestinationPrefix("/user");
         registry.setApplicationDestinationPrefixes("/app");
     }

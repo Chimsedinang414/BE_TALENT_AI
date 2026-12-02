@@ -1,6 +1,7 @@
 package com.searchjob.notification.security;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -25,7 +26,7 @@ public class WebSocketConnectionRegistry {
 
     public WebSocketConnectionRegistry(
             @Value("${notification.websocket.max-sessions-per-user:8}") int maxSessionsPerUser,
-            TaskScheduler scheduler,
+            @Qualifier("notificationTaskScheduler") TaskScheduler scheduler,
             StringRedisTemplate redis) {
         this.maxSessionsPerUser = Math.max(1, maxSessionsPerUser);
         this.scheduler = scheduler;
