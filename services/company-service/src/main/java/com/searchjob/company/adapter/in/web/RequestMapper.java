@@ -29,7 +29,7 @@ final class RequestMapper {
         return new com.searchjob.company.application.dto.request.IndustryUpsertRequest(request.name(), request.description());
     }
     static com.searchjob.company.application.dto.request.ReportResolutionRequest command(com.searchjob.company.adapter.in.web.dto.request.ReportResolutionRequest request) {
-        return new com.searchjob.company.application.dto.request.ReportResolutionRequest(request.status(), request.adminNote());
+        return new com.searchjob.company.application.dto.request.ReportResolutionRequest(request.status(), request.adminNote(), request.action(), request.reason());
     }
     static com.searchjob.company.application.dto.request.VerificationDecisionRequest command(com.searchjob.company.adapter.in.web.dto.request.VerificationDecisionRequest request) {
         return new com.searchjob.company.application.dto.request.VerificationDecisionRequest(request.status());

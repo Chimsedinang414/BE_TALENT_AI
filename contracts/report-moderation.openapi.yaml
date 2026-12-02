@@ -1,0 +1,213 @@
+openapi: 3.0.3
+info:
+  title: User reports and linked job moderation
+  version: 1.0.0
+  description: |
+    Authenticated users report published jobs. The server validates the job and captures
+    posting content, ignoring the client title for jobs. HATE_SPEECH covers hateful content.
+    Admins resolve JOB reports with HIDE (also prevents recruiter editing/publishing) or
+    SOFT_DELETE (preserves the posting row). Every action records the report ID, actor,
+    reason, timestamp and an immutable copy of the content before enforcement.
+
+    A decision is committed as INVESTIGATING before contacting job-posting-service.
+    Only a confirmed receipt changes it to RESOLVED. On 503 or an ambiguous timeout,
+    retry the same action/reason on the same report ID. This reuses the existing receipt.
+    Decisions already requested cannot be changed or dismissed; terminal reports cannot
+    be reopened. INVESTIGATING alone never sets resolvedBy/resolvedAt.
+
+    Deployment: set a shared, nonempty REPORT_MODERATION_SERVICE_TOKEN on company-service
+    and job-posting-service, and JOBS_SERVICE_URL on company-service. Empty credentials
+    fail closed. Internal /api/v1/internal/report-jobs endpoints are not gateway-routed.
+    Apply company-service db/migration/V6__report_linked_moderation.sql as the DB owner;
+    job-posting-service applies V14__report_linked_moderation.sql through Flyway.
+    Existing reports without snapshots retain null evidence; content is never fabricated.
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/reports/jobs:
+    post:
+      operationId: reportJob
+      summary: Report a fraudulent, inappropriate or hateful job posting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateReport' }
+      responses:
+        '201':
+          description: Report created with PENDING status and server-captured evidence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportEnvelope' }
+        '400': { description: Invalid input or invalid job UUID }
+        '401': { description: Login required }
+        '404': { description: Job does not exist or is not currently published }
+        '409': { description: Reporter already has a PENDING or INVESTIGATING report for this job }
+        '503': { description: Job service or service authentication unavailable; no report created }
+  /api/v1/reports/my:
+    get:
+      operationId: listMyReports
+      summary: List the authenticated user's own reports and results
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Reports ordered by creation time descending
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportPageEnvelope' }
+        '401': { description: Login required }
+  /api/v1/admin/reports:
+    get:
+      operationId: listAdminReports
+      summary: List reports (ADMIN only)
+      parameters:
+        - name: targetType
+          in: query
+          schema: { type: string, enum: [JOB, COMPANY] }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ReportStatus' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Filtered page of reports
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportPageEnvelope' }
+        '401': { description: Login required }
+        '403': { description: ADMIN role required }
+  /api/v1/admin/reports/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getAdminReport
+      summary: Read a report and its evidence (ADMIN only)
+      responses:
+        '200':
+          description: Report details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportEnvelope' }
+        '401': { description: Login required }
+        '403': { description: ADMIN role required }
+        '404': { description: REPORT_NOT_FOUND }
+    patch:
+      operationId: resolveAdminReport
+      summary: Apply a decision to the linked job and finish the report (ADMIN only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReportResolution' }
+            examples:
+              hide:
+                value: { status: RESOLVED, action: HIDE, reason: Confirmed fraudulent posting, adminNote: Evidence verified }
+              softDelete:
+                value: { status: RESOLVED, action: SOFT_DELETE, reason: Confirmed hateful content, adminNote: Evidence retained }
+              dismiss:
+                value: { status: DISMISSED, adminNote: No violation found }
+      responses:
+        '200':
+          description: Report updated; a RESOLVED JOB includes a confirmed moderationLogId and actionAt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportEnvelope' }
+        '400': { description: Missing action/reason for RESOLVED JOB or invalid transition/input }
+        '401': { description: Login required }
+        '403': { description: ADMIN role required }
+        '404': { description: Report or job not found }
+        '409': { description: REPORT_ACTION_CONFLICT; retry the original decision }
+        '502': { description: Invalid moderation receipt; report stays INVESTIGATING }
+        '503': { description: JOB_MODERATION_UNAVAILABLE; decision retained as INVESTIGATING for retry }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, default: 20 }
+  schemas:
+    ReportStatus:
+      type: string
+      enum: [PENDING, INVESTIGATING, RESOLVED, DISMISSED]
+    ReportReason:
+      type: string
+      enum: [FRAUD, SPAM, FAKE_INFO, SALARY_SCAM, INAPPROPRIATE_CONTENT, HATE_SPEECH, OTHER]
+    ReportJobAction:
+      type: string
+      enum: [HIDE, SOFT_DELETE]
+      description: HIDE prevents public display and recruiter editing. SOFT_DELETE preserves all posting content.
+    CreateReport:
+      type: object
+      required: [targetId, reason, description]
+      properties:
+        targetId: { type: string, format: uuid }
+        targetTitle: { type: string, maxLength: 255, description: Ignored for JOB; title comes from job service. }
+        reason: { $ref: '#/components/schemas/ReportReason' }
+        description: { type: string, minLength: 1, maxLength: 3000 }
+        evidenceUrl: { type: string, maxLength: 2048 }
+    ReportResolution:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [INVESTIGATING, RESOLVED, DISMISSED] }
+        adminNote: { type: string, maxLength: 2000 }
+        action: { $ref: '#/components/schemas/ReportJobAction' }
+        reason: { type: string, minLength: 5, maxLength: 500 }
+      description: action/reason are required for RESOLVED JOB, and must be omitted for all other decisions.
+    Report:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        reporterUserId: { type: string, format: uuid }
+        targetType: { type: string, enum: [JOB, COMPANY] }
+        targetId: { type: string }
+        targetTitle: { type: string, nullable: true }
+        reason: { $ref: '#/components/schemas/ReportReason' }
+        description: { type: string }
+        evidenceUrl: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/ReportStatus' }
+        adminNote: { type: string, nullable: true }
+        resolvedBy: { type: string, format: uuid, nullable: true }
+        resolvedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        action: { type: string, enum: [HIDE, SOFT_DELETE], nullable: true }
+        actionReason: { type: string, nullable: true }
+        actionBy: { type: string, format: uuid, nullable: true }
+        moderationLogId: { type: string, format: uuid, nullable: true }
+        actionAt: { type: string, format: date-time, nullable: true }
+        jobSnapshot: { type: string, nullable: true, description: Immutable JSON text at report submission. }
+        moderatedJobSnapshot: { type: string, nullable: true, description: Immutable JSON text immediately before enforcement. }
+    ReportEnvelope:
+      type: object
+      properties:
+        code: { type: integer, example: 200 }
+        message: { type: string, example: Success }
+        data: { $ref: '#/components/schemas/Report' }
+    ReportPageEnvelope:
+      type: object
+      properties:
+        code: { type: integer, example: 200 }
+        message: { type: string, example: Success }
+        data:
+          type: object
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/Report' }
+            number: { type: integer }
+            size: { type: integer }
+            totalElements: { type: integer, format: int64 }
+            totalPages: { type: integer }

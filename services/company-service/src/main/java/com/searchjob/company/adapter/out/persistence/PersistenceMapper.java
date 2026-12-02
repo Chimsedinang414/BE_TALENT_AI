@@ -245,6 +245,13 @@ public final class PersistenceMapper {
         target.setAdminNote(source.getAdminNote());
         target.setResolvedBy(source.getResolvedBy());
         target.setResolvedAt(source.getResolvedAt());
+        target.setJobSnapshot(source.getJobSnapshot());
+        target.setModeratedJobSnapshot(source.getModeratedJobSnapshot());
+        target.setAction(source.getAction());
+        target.setActionReason(source.getActionReason());
+        target.setActionBy(source.getActionBy());
+        target.setModerationLogId(source.getModerationLogId());
+        target.setActionAt(source.getActionAt());
         target.setCreatedAt(source.getCreatedAt());
         target.setUpdatedAt(source.getUpdatedAt());
         return target;
@@ -265,6 +272,13 @@ public final class PersistenceMapper {
         target.setAdminNote(source.getAdminNote());
         target.setResolvedBy(source.getResolvedBy());
         target.setResolvedAt(source.getResolvedAt());
+        target.setJobSnapshot(source.getJobSnapshot());
+        target.setModeratedJobSnapshot(source.getModeratedJobSnapshot());
+        target.setAction(source.getAction());
+        target.setActionReason(source.getActionReason());
+        target.setActionBy(source.getActionBy());
+        target.setModerationLogId(source.getModerationLogId());
+        target.setActionAt(source.getActionAt());
         target.setCreatedAt(source.getCreatedAt());
         target.setUpdatedAt(source.getUpdatedAt());
         return target;

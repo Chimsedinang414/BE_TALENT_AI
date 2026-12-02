@@ -178,6 +178,7 @@ paths:
   /api/v1/admin/jobs/{id}/history:
     get:
       operationId: getAdminJobHistory
+      description: Report-linked entries include reportId and immutable jobSnapshot JSON text captured before enforcement.
       summary: Get moderation action history for a job posting
       tags: [Admin Job Moderation]
       security:

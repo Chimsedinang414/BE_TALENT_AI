@@ -34,5 +34,12 @@ public record ReportResponse(
 
         Instant createdAt,
 
-        Instant updatedAt
+        Instant updatedAt,
+        com.searchjob.company.domain.model.ReportJobAction action,
+        String actionReason,
+        UUID actionBy,
+        UUID moderationLogId,
+        Instant actionAt,
+        String jobSnapshot,
+        String moderatedJobSnapshot
 ) {}

@@ -66,7 +66,8 @@ public class AdminReportController {
     }
 
     @PatchMapping("/{id}")
-    @Operation(summary = "Admin xử lý báo cáo: cập nhật trạng thái (RESOLVED/DISMISSED) và ghi chú xử lý")
+    @Operation(summary = "Admin kết luận báo cáo và xử lý tin liên kết",
+            description = "RESOLVED cho JOB bắt buộc action HIDE/SOFT_DELETE và reason. Chỉ hoàn tất sau khi job-service xác nhận; lỗi giữ INVESTIGATING cùng kết luận để thử lại. DISMISSED không thay đổi tin.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Xử lý báo cáo thành công"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ",

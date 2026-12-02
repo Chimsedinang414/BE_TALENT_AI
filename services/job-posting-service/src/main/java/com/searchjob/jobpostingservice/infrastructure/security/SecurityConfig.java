@@ -23,6 +23,7 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, exception) ->
                                 SecurityErrorWriter.write(response, 403, "FORBIDDEN", "Insufficient permissions")))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/v1/internal/report-jobs/**").permitAll()
                         .requestMatchers("/api/v1/admin/job-categories", "/api/v1/admin/job-categories/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/jobs", "/api/v1/admin/jobs/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/health", "/ready", "/api/v1/jobs", "/api/v1/jobs/*",

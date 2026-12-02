@@ -8,5 +8,7 @@ public interface JobModerationLogStore {
 
     JobModerationLog save(JobModerationLog log);
 
+    java.util.Optional<JobModerationLog> findByReportId(UUID reportId);
+
     PageResponse<JobModerationLog> findByJobPostId(UUID jobPostId, int page, int size);
 }

@@ -146,6 +146,11 @@ class AdminJobServiceTests {
         final List<JobModerationLog> logs = new ArrayList<>();
 
         @Override
+        public Optional<JobModerationLog> findByReportId(UUID reportId) {
+            return logs.stream().filter(log -> reportId.equals(log.reportId())).findFirst();
+        }
+
+        @Override
         public JobModerationLog save(JobModerationLog log) {
             logs.add(log);
             return log;

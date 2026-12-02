@@ -18,6 +18,28 @@ public class UserReport {
     private Instant resolvedAt;
     private Instant createdAt;
     private Instant updatedAt;
+    private String jobSnapshot;
+    private String moderatedJobSnapshot;
+    private ReportJobAction action;
+    private String actionReason;
+    private UUID actionBy;
+    private UUID moderationLogId;
+    private Instant actionAt;
+
+    public String getJobSnapshot() { return jobSnapshot; }
+    public void setJobSnapshot(String value) { jobSnapshot = value; }
+    public String getModeratedJobSnapshot() { return moderatedJobSnapshot; }
+    public void setModeratedJobSnapshot(String value) { moderatedJobSnapshot = value; }
+    public ReportJobAction getAction() { return action; }
+    public void setAction(ReportJobAction value) { action = value; }
+    public String getActionReason() { return actionReason; }
+    public void setActionReason(String value) { actionReason = value; }
+    public UUID getActionBy() { return actionBy; }
+    public void setActionBy(UUID value) { actionBy = value; }
+    public UUID getModerationLogId() { return moderationLogId; }
+    public void setModerationLogId(UUID value) { moderationLogId = value; }
+    public Instant getActionAt() { return actionAt; }
+    public void setActionAt(Instant value) { actionAt = value; }
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
