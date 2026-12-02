@@ -28,7 +28,7 @@ Mỗi request recruiter gọi Company Service `GET /api/v1/recruiter/company` b�
 | GET | `/api/v1/recruiter/jobs/{id}` | 200, chi tiết quản lý có version |
 | PUT | `/api/v1/recruiter/jobs/{id}` | 200, thay toàn bộ nội dung và skills |
 | DELETE | `/api/v1/recruiter/jobs/{id}?version=...` | 204, soft delete |
-| POST | `/api/v1/recruiter/jobs/{id}/publish` | 200, DRAFT sang ACTIVE |
+| POST | `/api/v1/recruiter/jobs/{id}/publish` | 200, DRAFT/REJECTED/PENDING_REVIEW cũ sang ACTIVE ngay, không chờ Admin duyệt |
 | POST | `/api/v1/recruiter/jobs/{id}/pause` | 200, ACTIVE sang PAUSED |
 | POST | `/api/v1/recruiter/jobs/{id}/resume` | 200, PAUSED sang ACTIVE |
 | POST | `/api/v1/recruiter/jobs/{id}/close` | 200, ACTIVE/PAUSED sang CLOSED |
@@ -74,12 +74,16 @@ Validation chung: title tối đa 200 ký tự; description/requirements/benefit
 
 ## Publish và vòng đời
 
+Tạo tin vẫn lưu bản nháp `DRAFT`. Khi nhà tuyển dụng gọi `publish`, tin hợp lệ chuyển thẳng sang `ACTIVE`, được công khai và nhận ứng tuyển mà không cần Admin duyệt. `publishedAt` được ghi tại lần đăng đầu tiên và giữ nguyên khi đăng lại hoặc resume. Với read store Elasticsearch, hiển thị tìm kiếm theo độ trễ đồng bộ CQRS hiện có.
+
+Tin cũ ở `PENDING_REVIEW` hoặc `REJECTED` có thể gọi lại `publish` với version hiện tại và phải thỏa đầy đủ điều kiện đăng tin. Không tự động công khai các tin cũ khi triển khai. Tin `HIDDEN` hoặc đã xóa mềm không được phép đăng lại; Admin tiếp tục khóa/xóa tin vi phạm và xử lý báo cáo theo luồng kiểm duyệt.
+
 Các command nhận `{"version": 1}`. Close cho phép thêm `reason` tối đa 500 ký tự; trống hoặc thiếu dùng `closed_by_recruiter`. Các command cần permission update, không phát sinh permission mới trong Auth Service.
 
 Publish/resume yêu cầu company VERIFIED tại lần gọi REST hiện tại. Tin phải có title, description, requirements không trống; category, location, experienceLevel, jobType, workMode, headcount dương, deadline tương lai; nếu không thương lượng phải có đủ salaryMin/salaryMax. Benefits và danh sách skills có thể rỗng. Với lương thương lượng, có thể bỏ range; nếu gửi range thì vẫn phải không âm và đúng thứ tự.
 
 ```text
-DRAFT  -> ACTIVE
+DRAFT / REJECTED / PENDING_REVIEW (cũ) -> ACTIVE
 ACTIVE -> PAUSED / CLOSED / EXPIRED
 PAUSED -> ACTIVE / CLOSED / EXPIRED
 ```

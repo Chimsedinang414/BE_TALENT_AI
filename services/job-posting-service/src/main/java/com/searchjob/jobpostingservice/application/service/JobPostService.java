@@ -93,11 +93,14 @@ public class JobPostService
     var now = clock.instant();
     switch (command) {
       case "publish" -> {
-        if (status != PostStatus.DRAFT && status != PostStatus.REJECTED) throw transition();
+        if (status != PostStatus.DRAFT && status != PostStatus.REJECTED
+            && status != PostStatus.PENDING_REVIEW) throw transition();
         requireVerified(company);
         validatePublish(job);
-        job.setStatus(PostStatus.PENDING_REVIEW);
-        visibility.record(company, clock.instant());
+        job.setStatus(PostStatus.ACTIVE);
+        if (job.getPublishedAt() == null) job.setPublishedAt(now);
+        job.setUpdatedAt(now);
+        visibility.record(company, now);
       }
       case "resume" -> {
         requireStatus(status, PostStatus.PAUSED);
