@@ -84,7 +84,8 @@ public final class ProjectionClient {
   public synchronized void initialize() {
     if (initialized) return;
     var props = new LinkedHashMap<String, Object>();
-    for (String key : List.of("id", "ownerId", "companyId", "status", "currency"))
+    for (String key :
+        List.of("id", "ownerId", "companyId", "status", "currency", "operationalStatus"))
       props.put(key, Map.of("type", "keyword"));
     for (String key : List.of("name", "title", "description", "location"))
       props.put(key, Map.of("type", "wildcard"));
