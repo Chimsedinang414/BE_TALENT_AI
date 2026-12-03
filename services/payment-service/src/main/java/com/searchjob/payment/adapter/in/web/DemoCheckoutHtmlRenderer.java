@@ -371,7 +371,6 @@ final class DemoCheckoutHtmlRenderer {
         return """
                 <div class="brand-row">
                   <span class="momo-badge">mo<br/>mo</span>
-                  <span class="env-tag">DEMO SANDBOX</span>
                   <span class="momo-badge">mo<br/>mo</span>
                 </div>
                 <h1 class="portal-heading" style="color: #a50064;">Quét mã để thanh toán</h1>

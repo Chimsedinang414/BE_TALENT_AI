@@ -149,14 +149,14 @@ class DemoCheckoutControllerTest {
                         .param("sig", sig)
                         .param("action", "PAID"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Thanh toán giả lập thành công")));
+                .andExpect(content().string(containsString("Thanh toán thành công")));
 
         assertThat(webhookUseCase.lastProvider).isEqualTo("VIETQR");
         assertThat(webhookUseCase.lastNotification).isNotNull();
         assertThat(webhookUseCase.lastNotification.successful()).isTrue();
         assertThat(webhookUseCase.lastNotification.orderCode()).isEqualTo(1729482103948L);
         assertThat(webhookUseCase.lastNotification.amount()).isEqualByComparingTo("499000.00");
-        assertThat(webhookUseCase.lastNotification.providerTransactionId()).isEqualTo("DEMO-PAID-1729482103948");
+        assertThat(webhookUseCase.lastNotification.providerTransactionId()).isEqualTo("TXN-PAID-1729482103948");
     }
 
     @Test
@@ -171,11 +171,11 @@ class DemoCheckoutControllerTest {
                         .param("sig", sig)
                         .param("action", "FAILED"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Đã ghi nhận thất bại")));
+                .andExpect(content().string(containsString("Đã hủy giao dịch")));
 
         assertThat(webhookUseCase.lastNotification).isNotNull();
         assertThat(webhookUseCase.lastNotification.successful()).isFalse();
-        assertThat(webhookUseCase.lastNotification.providerTransactionId()).isEqualTo("DEMO-FAILED-1729482103948");
+        assertThat(webhookUseCase.lastNotification.providerTransactionId()).isEqualTo("TXN-FAILED-1729482103948");
     }
 
     @Test
@@ -211,7 +211,9 @@ class DemoCheckoutControllerTest {
                 .andExpect(content().string(containsString("#ae2070")))
                 .andExpect(content().string(containsString("<svg")))
                 .andExpect(content().string(containsString("data-status-url=")))
-                .andExpect(content().string(containsString("Đang chờ bạn quét ...")));
+                .andExpect(content().string(containsString("Đang chờ bạn quét ...")))
+                .andExpect(content().string(not(containsString("DEMO"))))
+                .andExpect(content().string(not(containsString("giả lập"))));
     }
 
     @Test
@@ -310,7 +312,7 @@ class DemoCheckoutControllerTest {
                         .param("sig", sig)
                         .param("action", "PAID"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Thanh toán giả lập thành công")))
+                .andExpect(content().string(containsString("Thanh toán thành công")))
                 .andExpect(content().string(containsString("Quay về TalentAI ngay")))
                 .andExpect(content().string(containsString("https://talentai.me/recruiter/billing/success?orderCode=1729482103948&amp;provider=MOMO&amp;status=PAID")));
 
