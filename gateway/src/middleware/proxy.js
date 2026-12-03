@@ -105,7 +105,9 @@ function createProxy(target) {
         }
       },
       proxyRes: (proxyRes) => {
-        if (proxyRes.statusCode >= 502 && proxyRes.statusCode <= 504) {
+        // 502 can come from upstream business adapters reporting an external dependency error
+        // (e.g., payment-service -> MoMo/ZaloPay); only 503/504 indicate the upstream service itself is down.
+        if (proxyRes.statusCode === 503 || proxyRes.statusCode === 504) {
           recordFailure(target);
         } else {
           recordSuccess(target);
