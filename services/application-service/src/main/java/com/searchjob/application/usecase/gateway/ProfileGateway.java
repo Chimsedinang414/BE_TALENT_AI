@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 
 public interface ProfileGateway {
-    Resume resume(UUID resumeId, UUID userId, String bearer);
-    Map<String, Object> candidateSnapshot(UUID userId, String bearer);
+    record ApplicationProfile(Resume resume, Map<String, Object> candidateSnapshot) {}
+    ApplicationProfile applicationSnapshot(UUID resumeId, UUID userId, String bearer);
     UUID ownCompany(String bearer);
 }

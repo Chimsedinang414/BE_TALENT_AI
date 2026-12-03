@@ -54,6 +54,18 @@ Gateway interfaces are retained for dependency inversion: business policy still 
 
 ## Compatibility and transactions
 
+Submission calls Profile's `GetApplicationProfileSnapshot` RPC once through `GrpcProfileGateway`.
+The response contains the selected resume's metadata and candidate profile, education, experience,
+and certificates. Application retains the existing JSON snapshot fields, null values, timestamp,
+Cloudinary copy, and rollback cleanup. Company ownership checks still use REST through `CompanyClient`.
+
+Set `PROFILE_GRPC_HOST`, `PROFILE_GRPC_PORT` (default `50052`), and `PROFILE_GRPC_SERVICE_TOKEN`
+(same random token of at least 32 characters on both services). Each call also forwards the candidate JWT.
+`PROFILE_GRPC_TIMEOUT` defaults to `PT5S`; channels are reused and calls are not retried.
+TLS is the JVM default: use `PROFILE_GRPC_CA_CERTIFICATE` for a private CA. For local development,
+explicitly set `PROFILE_GRPC_ALLOW_PLAINTEXT=true` on both services. Compose uses the internal
+service network and requires `PROFILE_GRPC_SERVICE_TOKEN` in `.env`.
+
 - REST paths, methods, JSON fields, pagination, permissions and error codes remain unchanged. `FailurePresenter` maps failure categories to HTTP status codes.
 - REST records and `{ success, data }` envelopes belong to presenters. Legacy snapshot defaults are applied there, without changing stored snapshots or gRPC snapshot data.
 - Use-case output contains plain values, without exposing a domain aggregate or persistence entity to controllers.

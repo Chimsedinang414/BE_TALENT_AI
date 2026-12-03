@@ -1,0 +1,29 @@
+# Compose reads environment files on the host; they do not belong in build contexts.
+**/.env
+**/.env.*
+**/.aws
+
+# Repository, editor and agent metadata.
+**/.git
+.github
+**/.idea
+**/.vscode
+**/.agents
+**/.codex
+
+# Dependencies and outputs are created inside the build stages.
+**/node_modules
+**/target
+**/dist
+**/coverage
+**/.nyc_output
+**/__pycache__
+**/.pytest_cache
+**/*.pyc
+**/*.class
+
+# Local scratch files and logs.
+.tmp
+.tmp-*
+**/*.log
+npm-debug.log*

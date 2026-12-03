@@ -99,6 +99,8 @@ services:
       - APP_JWT_SECRET=${JWT_SECRET}
       - JWT_ACCESS_EXPIRATION_MS=${JWT_ACCESS_EXPIRATION_MS:-900000}
       - JWT_REFRESH_EXPIRATION_MS=${JWT_REFRESH_EXPIRATION_MS:-604800000}
+      # Upstream Services
+      - APP_SERVICES_COMPANY_URL=http://company-service:3003
       # OAuth2 Social Login [Fix H-06]
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - FACEBOOK_APP_ID=${FACEBOOK_APP_ID:-}
@@ -142,8 +144,8 @@ services:
   profile-service:
     image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-profile-service:${IMAGE_TAG:-latest}
     build:
-      context: ./services/profile-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./services/profile-service/Dockerfile
     container_name: searchjob-profile
     restart: unless-stopped
     ports:
@@ -159,6 +161,14 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
       - AUTH_SERVICE_URL=${AUTH_SERVICE_URL:-http://auth-service:3001}
+      # Internal gRPC, reachable only on the service network.
+      - PROFILE_GRPC_ENABLED=true
+      - PROFILE_GRPC_BIND_HOST=0.0.0.0
+      - PROFILE_GRPC_PORT=50052
+      - PROFILE_GRPC_SERVICE_TOKEN=${PROFILE_GRPC_SERVICE_TOKEN:?Set PROFILE_GRPC_SERVICE_TOKEN in .env}
+      - PROFILE_GRPC_ALLOW_PLAINTEXT=${PROFILE_GRPC_ALLOW_PLAINTEXT:-true}
+      - PROFILE_GRPC_TLS_CERTIFICATE=${PROFILE_GRPC_TLS_CERTIFICATE:-}
+      - PROFILE_GRPC_TLS_PRIVATE_KEY=${PROFILE_GRPC_TLS_PRIVATE_KEY:-}
       # Cloudinary
       - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
       - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
@@ -354,7 +364,12 @@ services:
       - JOB_GRPC_ALLOW_PLAINTEXT=${JOBS_GRPC_ALLOW_PLAINTEXT:-true}
       - JOBS_GRPC_SERVICE_TOKEN=${JOBS_GRPC_SERVICE_TOKEN:-talentai_internal_grpc_token_min_32_characters_2026}
       # Upstream Services & Cloudinary
-      - PROFILE_SERVICE_URL=http://profile-service:3002
+      - PROFILE_GRPC_HOST=profile-service
+      - PROFILE_GRPC_PORT=50052
+      - PROFILE_GRPC_SERVICE_TOKEN=${PROFILE_GRPC_SERVICE_TOKEN:?Set PROFILE_GRPC_SERVICE_TOKEN in .env}
+      - PROFILE_GRPC_ALLOW_PLAINTEXT=${PROFILE_GRPC_ALLOW_PLAINTEXT:-true}
+      - PROFILE_GRPC_CA_CERTIFICATE=${PROFILE_GRPC_CA_CERTIFICATE:-}
+      - PROFILE_GRPC_TIMEOUT=${PROFILE_GRPC_TIMEOUT:-PT5S}
       - COMPANY_SERVICE_URL=http://company-service:3003
       - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
       - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}

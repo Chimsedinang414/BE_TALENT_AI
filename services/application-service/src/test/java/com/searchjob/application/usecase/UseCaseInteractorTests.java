@@ -82,8 +82,8 @@ class UseCaseInteractorTests {
         var resume = new Resume(resumeId, user, "url", "CLOUDINARY", "source", "cv.pdf", "application/pdf", 100L, 1);
         when(jobs.status(job)).thenReturn(new JobGateway.JobStatus(job.toString(), company.toString(), true));
         when(jobs.snapshot(job)).thenReturn(new JobGateway.JobSnapshot(job.toString(), company.toString(), "Developer", "Company", "City", "full_time", "junior", List.of("Java"), clock.instant().toString()));
-        when(profiles.resume(resumeId, user, "token")).thenReturn(resume);
-        when(profiles.candidateSnapshot(user, "token")).thenReturn(Map.of("fullName", "Candidate"));
+        when(profiles.applicationSnapshot(resumeId, user, "token"))
+                .thenReturn(new ProfileGateway.ApplicationProfile(resume, Map.of("fullName", "Candidate")));
         when(storage.copy(any(), eq(user), eq(resume))).thenReturn("copied-cv");
         when(store.saveAndFlush(any())).thenAnswer(invocation -> {
             JobApplication app = invocation.getArgument(0); app.setVersion(0L); return app;

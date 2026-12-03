@@ -10,3 +10,10 @@ mvnw.cmd
 .classpath
 .project
 .settings/
+
+# Compose supplies environment variables at runtime.
+.env
+.env.*
+**/.env
+**/.env.*
+*.log

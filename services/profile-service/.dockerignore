@@ -1,0 +1,17 @@
+# Compose supplies environment variables at runtime.
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Maven builds dependencies and artifacts inside the image.
+target/
+**/target
+*.log
+.git/
+.idea/
+.vscode/
+.settings/
+*.iml
+.classpath
+.project

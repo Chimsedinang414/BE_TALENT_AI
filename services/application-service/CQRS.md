@@ -24,7 +24,7 @@ Chạy các lệnh từ **repository root**, với Docker Desktop dùng Linux co
 
 Nếu chưa có file thì sao chép `.env.example` thành `.env`. Giữ cấu hình upstream và credential thật đang dùng của hệ thống. Điền các password còn trống bằng giá trị ngẫu nhiên, bao gồm `APP_CDC_DB_PASSWORD` mới. Mật khẩu này dùng cho role replication riêng, khác với `APP_DB_PASSWORD` và `POSTGRES_ADMIN_PASSWORD`.
 
-Để submit thật qua API, cần cấu hình Cloudinary cùng profile-service, JWT secret chung, Job gRPC service token và các upstream sẵn sàng. Các biến bắt buộc của dịch vụ khác trong Compose vẫn cần giá trị hợp lệ; riêng bộ test ở phần cuối không cần credential Cloudinary/AI thật.
+Để submit thật qua API, cần cấu hình Cloudinary cùng profile-service, JWT secret chung, Job gRPC service token, `PROFILE_GRPC_SERVICE_TOKEN` dùng chung giữa Application/Profile và các upstream sẵn sàng. Profile cung cấp snapshot nộp đơn qua một gRPC call trên cổng 50052; xem README của hai service để cấu hình TLS hoặc plaintext khi chạy local. Các biến bắt buộc của dịch vụ khác trong Compose vẫn cần giá trị hợp lệ; riêng bộ test ở phần cuối không cần credential Cloudinary/AI thật.
 
 Các giá trị mặc định cho CDC local:
 
