@@ -189,7 +189,7 @@ public class DemoCheckoutController {
 
         String normalizedAction = "FAILED".equalsIgnoreCase(action) ? "FAILED" : "PAID";
         boolean successful = "PAID".equals(normalizedAction);
-        String txnId = "DEMO-" + normalizedAction + "-" + orderCode;
+        String txnId = "TXN-" + normalizedAction + "-" + orderCode;
         String rawPayload = "{\"source\":\"demo-checkout\",\"orderCode\":" + orderCode
                 + ",\"amount\":" + DemoCheckoutTokenHelper.normalizeAmount(order.getAmount())
                 + ",\"action\":\"" + normalizedAction + "\"}";
@@ -213,10 +213,10 @@ public class DemoCheckoutController {
         String callbackUrl = tokenHelper.buildCallbackRedirectUrl(
                 targetRedirect, orderCode, order.getPaymentProvider(), normalizedAction);
 
-        String title = successful ? "Thanh toán giả lập thành công" : "Đã ghi nhận thất bại";
+        String title = successful ? "Thanh toán thành công" : "Đã hủy giao dịch";
         String detail = successful
-                ? "Đơn hàng #" + orderCode + " đã chuyển sang trạng thái PAID và gửi callback xác nhận về hệ thống TalentAI. Trình duyệt trên máy tính sẽ tự động cập nhật."
-                : "Đơn hàng #" + orderCode + " đã chuyển sang trạng thái FAILED và gửi callback về hệ thống TalentAI.";
+                ? "Đơn hàng #" + orderCode + " đã được thanh toán thành công và gửi xác nhận về hệ thống TalentAI."
+                : "Đơn hàng #" + orderCode + " đã được hủy và gửi thông báo về hệ thống TalentAI.";
 
         return htmlResponse(HttpStatus.OK, DemoCheckoutHtmlRenderer.renderResultPage(new ResultPageModel(
                 order.getPaymentProvider(), orderCode, order.getAmount(), txnId,
@@ -273,7 +273,7 @@ public class DemoCheckoutController {
         String target = paid ? returnUrl : (hasText(cancelUrl) ? cancelUrl : returnUrl);
         String callbackUrl = tokenHelper.buildCallbackRedirectUrl(
                 target, order.getOrderCode(), order.getPaymentProvider(), effectiveStatus);
-        String title = paid ? "Thanh toán giả lập thành công" : "Đơn hàng đã kết thúc";
+        String title = paid ? "Thanh toán thành công" : "Đơn hàng đã kết thúc";
         String message = paid
                 ? "Đơn hàng #" + order.getOrderCode() + " đã được thanh toán thành công."
                 : "Đơn hàng #" + order.getOrderCode() + " hiện ở trạng thái " + effectiveStatus + ".";
