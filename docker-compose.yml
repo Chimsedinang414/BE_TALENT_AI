@@ -38,7 +38,11 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - GATEWAY_RATE_LIMIT_WINDOW_MS=${GATEWAY_RATE_LIMIT_WINDOW_MS:-60000}
       - GATEWAY_RATE_LIMIT_MAX=${GATEWAY_RATE_LIMIT_MAX:-100}
+      - GATEWAY_AUTH_RATE_LIMIT_MAX=${GATEWAY_AUTH_RATE_LIMIT_MAX:-20}
+      - GATEWAY_ADMIN_RATE_LIMIT_MAX=${GATEWAY_ADMIN_RATE_LIMIT_MAX:-60}
       - GATEWAY_WEBHOOK_RATE_LIMIT_MAX=${GATEWAY_WEBHOOK_RATE_LIMIT_MAX:-1000}
+      - GATEWAY_PROXY_TIMEOUT_MS=${GATEWAY_PROXY_TIMEOUT_MS:-30000}
+      - GATEWAY_REQUEST_TIMEOUT_MS=${GATEWAY_REQUEST_TIMEOUT_MS:-35000}
       - TRUST_PROXY=${TRUST_PROXY:-1}
       - CORRELATION_ID_HEADER=${CORRELATION_ID_HEADER:-X-Correlation-ID}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
@@ -89,6 +93,7 @@ services:
       - SPRING_DATASOURCE_URL=${AUTH_DB_URL:-jdbc:postgresql://postgres:5432/${AUTH_DB_NAME:-searchjob_auth}?currentSchema=${AUTH_DB_SCHEMA:-auth}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USER:-svc_auth}
       - SPRING_DATASOURCE_PASSWORD=${AUTH_DB_PASSWORD}
+      - AUTH_DB_SCHEMA=${AUTH_DB_SCHEMA:-auth}
       # JWT
       - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
@@ -104,8 +109,11 @@ services:
       - SPRING_MAIL_PORT=${MAIL_PORT:-587}
       - SPRING_MAIL_USERNAME=${MAIL_USERNAME:-}
       - SPRING_MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      - MAIL_SMTP_AUTH=${MAIL_SMTP_AUTH:-true}
+      - MAIL_SMTP_STARTTLS=${MAIL_SMTP_STARTTLS:-true}
       - MAIL_FROM=${MAIL_FROM:-no-reply@talentai.vn}
       - MAIL_FROM_NAME=${MAIL_FROM_NAME:-TalentAI Platform}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,https://talentai.me,https://www.talentai.me}
       # Redis Cache
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
@@ -198,6 +206,7 @@ services:
       - SPRING_DATASOURCE_URL=${COMPANY_DB_URL:-jdbc:postgresql://postgres:5432/${COMPANY_DB_NAME:-searchjob_company}?currentSchema=${COMPANY_DB_SCHEMA:-company}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${COMPANY_DB_USER:-svc_company}
       - SPRING_DATASOURCE_PASSWORD=${COMPANY_DB_PASSWORD}
+      - COMPANY_DB_SCHEMA=${COMPANY_DB_SCHEMA:-company}
       # JWT (verify only)
       - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
@@ -256,6 +265,7 @@ services:
       - SPRING_FLYWAY_URL=${JOBS_DB_URL:-jdbc:postgresql://postgres:5432/${JOBS_DB_NAME:-searchjob_jobs}?currentSchema=${JOBS_DB_SCHEMA:-jobs}&sslmode=disable}
       - SPRING_FLYWAY_USER=${JOBS_DB_USER:-svc_jobs}
       - SPRING_FLYWAY_PASSWORD=${JOBS_DB_PASSWORD}
+      - JOBS_DB_SCHEMA=${JOBS_DB_SCHEMA:-jobs}
       - JOBS_DB_USER=${JOBS_DB_USER}
       - JOBS_DB_PASSWORD=${JOBS_DB_PASSWORD}
       # JWT (verify only)
@@ -316,6 +326,7 @@ services:
       - SPRING_DATASOURCE_PASSWORD=${APP_DB_PASSWORD}
       - SPRING_FLYWAY_USER=${APP_DB_USER:-svc_application}
       - SPRING_FLYWAY_PASSWORD=${APP_DB_PASSWORD}
+      - APP_DB_SCHEMA=${APP_DB_SCHEMA:-application}
       - APP_DB_USER=${APP_DB_USER}
       - APP_DB_PASSWORD=${APP_DB_PASSWORD}
       # JWT (verify only)
@@ -502,6 +513,9 @@ services:
       - SPRING_DATASOURCE_URL=${PAY_DB_URL:-jdbc:postgresql://postgres:5432/${PAY_DB_NAME:-searchjob_payments}?currentSchema=${PAY_DB_SCHEMA:-payment}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${PAY_DB_USER:-svc_payment}
       - SPRING_DATASOURCE_PASSWORD=${PAY_DB_PASSWORD}
+      - PAY_DB_SCHEMA=${PAY_DB_SCHEMA:-payment}
+      - SPRING_FLYWAY_SCHEMAS=${PAY_DB_SCHEMA:-payment}
+      - SPRING_FLYWAY_DEFAULT_SCHEMA=${PAY_DB_SCHEMA:-payment}
       # JWT (verify only)
       - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
@@ -524,9 +538,9 @@ services:
       - MOMO_SECRET_KEY=${MOMO_SECRET_KEY:-K951B6PE1waDMi640xX08PD3vg6EkVlz}
       - MOMO_BASE_URL=${MOMO_BASE_URL:-https://test-payment.momo.vn}
       - MOMO_IPN_URL=${MOMO_IPN_URL:-}
-      - ZALOPAY_APP_ID=${ZALOPAY_APP_ID:-2553}
-      - ZALOPAY_KEY1=${ZALOPAY_KEY1:-PcY4iZIKFCIdgZvA6ueMcMHHUbRLYjPL}
-      - ZALOPAY_KEY2=${ZALOPAY_KEY2:-kLtgPl8HHhfvMuDHPwKfgfsY4Ydm9eIz}
+      - ZALOPAY_APP_ID=${ZALOPAY_APP_ID:-}
+      - ZALOPAY_KEY1=${ZALOPAY_KEY1:-}
+      - ZALOPAY_KEY2=${ZALOPAY_KEY2:-}
       - ZALOPAY_BASE_URL=${ZALOPAY_BASE_URL:-https://sb-openapi.zalopay.vn}
       - ZALOPAY_APP_USER=${ZALOPAY_APP_USER:-talentai}
       - ZALOPAY_CALLBACK_URL=${ZALOPAY_CALLBACK_URL:-}
@@ -576,6 +590,9 @@ services:
       - SPRING_DATASOURCE_URL=${SUB_DB_URL:-jdbc:postgresql://postgres:5432/${SUB_DB_NAME:-searchjob_subscriptions}?currentSchema=${SUB_DB_SCHEMA:-subscription}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${SUB_DB_USER:-svc_subscription}
       - SPRING_DATASOURCE_PASSWORD=${SUB_DB_PASSWORD}
+      - SUB_DB_SCHEMA=${SUB_DB_SCHEMA:-subscription}
+      - SPRING_FLYWAY_SCHEMAS=${SUB_DB_SCHEMA:-subscription}
+      - SPRING_FLYWAY_DEFAULT_SCHEMA=${SUB_DB_SCHEMA:-subscription}
       # Internal API Security [Fix C-04-sub]
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-dev_internal_api_secret_key_2026}
       # JWT (verify only)
