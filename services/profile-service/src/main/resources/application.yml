@@ -35,6 +35,16 @@ auth:
 jwt:
   secret: ${JWT_SECRET}
 
+profile:
+  grpc:
+    enabled: ${PROFILE_GRPC_ENABLED:false}
+    host: ${PROFILE_GRPC_BIND_HOST:127.0.0.1}
+    port: ${PROFILE_GRPC_PORT:50052}
+    service-token: ${PROFILE_GRPC_SERVICE_TOKEN:}
+    allow-plaintext: ${PROFILE_GRPC_ALLOW_PLAINTEXT:false}
+    tls-certificate: ${PROFILE_GRPC_TLS_CERTIFICATE:}
+    tls-private-key: ${PROFILE_GRPC_TLS_PRIVATE_KEY:}
+
 cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME:}
   api-key: ${CLOUDINARY_API_KEY:}

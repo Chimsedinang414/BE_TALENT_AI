@@ -1,6 +1,7 @@
 package com.searchjob.profile.config;
 
 import com.searchjob.profile.application.port.in.CertificateUseCases;
+import com.searchjob.profile.application.port.in.ApplicationProfileUseCase;
 import com.searchjob.profile.application.port.in.EducationUseCases;
 import com.searchjob.profile.application.port.in.ExperienceUseCases;
 import com.searchjob.profile.application.port.in.ProfileUseCases;
@@ -13,6 +14,7 @@ import com.searchjob.profile.application.port.out.MediaStoragePort;
 import com.searchjob.profile.application.port.out.ProfilePersistencePort;
 import com.searchjob.profile.application.port.out.ResumePersistencePort;
 import com.searchjob.profile.application.service.CertificateApplicationService;
+import com.searchjob.profile.application.service.ApplicationProfileService;
 import com.searchjob.profile.application.service.EducationApplicationService;
 import com.searchjob.profile.application.service.ExperienceApplicationService;
 import com.searchjob.profile.application.service.ProfileApplicationService;
@@ -26,6 +28,14 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration
 public class ProfileUseCaseConfig {
+
+    @Bean
+    public ApplicationProfileUseCase applicationProfileUseCase(
+            ProfileUseCases profiles, ResumeUseCases resumes, EducationUseCases educations,
+            ExperienceUseCases experiences, CertificateUseCases certificates) {
+        return new ApplicationProfileService(
+                profiles, resumes, educations, experiences, certificates);
+    }
 
     @Bean
     public ProfileUseCases profileUseCases(

@@ -110,7 +110,7 @@ jobs:
 
           declare -A CONTEXTS=(
             ["auth-service"]="services/auth-service"
-            ["profile-service"]="services/profile-service"
+            ["profile-service"]="."
             ["company-service"]="services/company-service"
             ["job-posting-service"]="."
             ["application-service"]="."

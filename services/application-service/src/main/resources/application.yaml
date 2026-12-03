@@ -36,7 +36,13 @@ spring:
 jwt:
   secret: ${JWT_SECRET:password_dev}
 clients:
-  profile-url: ${PROFILE_SERVICE_URL:http://localhost:3002}
+  profile:
+    host: ${PROFILE_GRPC_HOST:localhost}
+    port: ${PROFILE_GRPC_PORT:50052}
+    service-token: ${PROFILE_GRPC_SERVICE_TOKEN:}
+    plaintext: ${PROFILE_GRPC_ALLOW_PLAINTEXT:false}
+    ca-certificate: ${PROFILE_GRPC_CA_CERTIFICATE:}
+    timeout: ${PROFILE_GRPC_TIMEOUT:PT5S}
   company-url: ${COMPANY_SERVICE_URL:http://localhost:3003}
   jobs:
     host: ${JOB_GRPC_HOST:localhost}

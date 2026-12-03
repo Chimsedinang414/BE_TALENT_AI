@@ -14,6 +14,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import java.io.IOException;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
+import com.searchjob.profile.grpc.ProfileServiceGrpc;
+import com.searchjob.profile.grpc.ProfileServiceProto.*;
 import com.searchjob.job.grpc.JobServiceGrpc;
 import com.searchjob.job.grpc.JobServiceOuterClass.*;
 import com.sun.net.httpserver.*;
@@ -63,6 +65,8 @@ class ApplicationApiIntegrationTests {
     static final HttpServer REMOTE;
     static final HttpServer MEDIA;
     static final Server JOB_SERVER;
+    static final Server PROFILE_SERVER;
+    static final AtomicInteger PROFILE_CALLS = new AtomicInteger();
     static final HttpClient HTTP = HttpClient.newHttpClient();
     static {
         try {
@@ -77,22 +81,6 @@ class ApplicationApiIntegrationTests {
                 if (path.equals("/api/v1/recruiter/company")) {
                     UUID company = actor.equals(OTHER_RECRUITER.toString()) ? OTHER_COMPANY : COMPANY;
                     body = "{\"data\":{\"id\":\"" + company + "\"}}";
-                } else if (path.equals("/api/v1/candidate/profile")) {
-                    body = "{\"success\":true,\"data\":{\"userId\":\"" + actor + "\",\"fullName\":\"" + (profileIncomplete ? "" : "Candidate")
-                            + "\",\"email\":\"candidate@example.com\",\"phone\":\"0900000000\",\"avatarUrl\":\"https://res.cloudinary.com/test-cloud/image/upload/avatar.jpg\",\"skills\":[\"Java\"],\"yearsOfExperience\":2}}";
-                } else if (List.of("/api/v1/candidate/education", "/api/v1/candidate/experience", "/api/v1/candidate/certificates").contains(path)) {
-                    if (detailsFailure != 0) { send(exchange, detailsFailure, "application/json", "{}".getBytes(StandardCharsets.UTF_8)); return; }
-                    String item = switch (path) {
-                        case "/api/v1/candidate/education" -> "\"school\":\"University\",\"degree\":\"Bachelor\",\"isStudying\":false";
-                        case "/api/v1/candidate/experience" -> "\"company\":\"Previous Company\",\"title\":\"Developer\",\"current\":true";
-                        default -> "\"name\":\"Java Certificate\",\"issuer\":\"Issuer\",\"credentialUrl\":\"https://example.com/credential\"";
-                    };
-                    body = "{\"data\":{\"items\":[" + (emptyDetails ? "" : "{\"id\":\"detail-1\",\"userId\":\"" + actor + "\"," + item + "}") + "]}}";
-                } else if (path.equals("/api/v1/cvs/" + RESUME) && actor.equals(USER.toString())) {
-                    body = "{\"success\":true,\"data\":{\"id\":\"" + RESUME + "\",\"userId\":\"" + (wrongResumeOwner ? OTHER_USER : USER)
-                            + "\",\"fileUrl\":\"" + SOURCE_URL + "\",\"storageProvider\":\"CLOUDINARY\",\"cloudinaryPublicId\":\"" + SOURCE
-                            + "\",\"fileName\":\"resume.pdf\",\"contentType\":\"application/pdf\",\"sizeBytes\":"
-                            + (sourceMetadataMismatch ? PDF.length + 1 : PDF.length) + ",\"version\":1}}";
                 } else { send(exchange,404,"application/json", "{}".getBytes(StandardCharsets.UTF_8)); return; }
                 send(exchange,200,"application/json",body.getBytes(StandardCharsets.UTF_8));
             });
@@ -112,6 +100,47 @@ class ApplicationApiIntegrationTests {
                     return next.startCall(call,headers);
                 }
             };
+            PROFILE_SERVER = ServerBuilder.forPort(0).addService(ServerInterceptors.intercept(new ProfileServiceGrpc.ProfileServiceImplBase() {
+                @Override public void getApplicationProfileSnapshot(GetApplicationProfileSnapshotRequest request,
+                        StreamObserver<GetApplicationProfileSnapshotResponse> observer) {
+                    PROFILE_CALLS.incrementAndGet();
+                    if (remoteFailure != 0 || detailsFailure != 0) { observer.onError(Status.UNAVAILABLE.asRuntimeException()); return; }
+                    if (!request.getUserId().equals(USER.toString()) || !request.getResumeId().equals(RESUME.toString())) {
+                        Metadata trailers = new Metadata();
+                        trailers.put(Metadata.Key.of("error-code", Metadata.ASCII_STRING_MARSHALLER), "CV_NOT_FOUND");
+                        observer.onError(Status.NOT_FOUND.asRuntimeException(trailers)); return;
+                    }
+                    var candidate = CandidateSnapshot.newBuilder().setUserId(request.getUserId())
+                            .setFullName(profileIncomplete ? "" : "Candidate").setEmail("candidate@example.com").setPhone("0900000000")
+                            .setAvatarUrl("https://res.cloudinary.com/test-cloud/image/upload/avatar.jpg").addSkills("Java").setYearsOfExperience(2);
+                    if (!emptyDetails) {
+                        candidate.addEducations(EducationSnapshot.newBuilder().setId("detail-1").setUserId(request.getUserId())
+                                .setSchool("University").setDegree("Bachelor").setIsStudying(false));
+                        candidate.addExperiences(ExperienceSnapshot.newBuilder().setId("detail-1").setUserId(request.getUserId())
+                                .setCompany("Previous Company").setTitle("Developer").setCurrent(true));
+                        candidate.addCertificates(CertificateSnapshot.newBuilder().setId("detail-1").setUserId(request.getUserId())
+                                .setName("Java Certificate").setIssuer("Issuer").setCredentialUrl("https://example.com/credential"));
+                    }
+                    observer.onNext(GetApplicationProfileSnapshotResponse.newBuilder().setCandidate(candidate)
+                            .setResume(SelectedResume.newBuilder().setId(RESUME.toString()).setUserId((wrongResumeOwner ? OTHER_USER : USER).toString())
+                                    .setFileUrl(SOURCE_URL).setStorageProvider("CLOUDINARY").setCloudinaryPublicId(SOURCE)
+                                    .setFileName("resume.pdf").setContentType("application/pdf")
+                                    .setSizeBytes(sourceMetadataMismatch ? PDF.length + 1 : PDF.length).setVersion(1)).build());
+                    observer.onCompleted();
+                }
+            }, new ServerInterceptor() {
+                @Override public <Q,R> ServerCall.Listener<Q> interceptCall(ServerCall<Q,R> call, Metadata headers, ServerCallHandler<Q,R> next) {
+                    if (!SERVICE_TOKEN.equals(headers.get(Metadata.Key.of("x-service-token", Metadata.ASCII_STRING_MARSHALLER)))) {
+                        call.close(Status.UNAUTHENTICATED, new Metadata()); return new ServerCall.Listener<>() {};
+                    }
+                    var bearer = headers.get(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER));
+                    try {
+                        Jwts.parser().verifyWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8))).build()
+                                .parseSignedClaims(bearer.substring(7));
+                    } catch (RuntimeException ex) { call.close(Status.UNAUTHENTICATED, new Metadata()); return new ServerCall.Listener<>() {}; }
+                    return next.startCall(call, headers);
+                }
+            })).build().start();
             JOB_SERVER = ServerBuilder.forPort(0).addService(ServerInterceptors.intercept(new JobServiceGrpc.JobServiceImplBase() {
                 @Override public void getJobStatus(GetJobStatusRequest request, StreamObserver<GetJobStatusResponse> observer) {
                     STATUS_CALLS.incrementAndGet();
@@ -143,7 +172,9 @@ class ApplicationApiIntegrationTests {
         r.add("spring.datasource.password", () -> requiredEnv("APP_TEST_DB_PASSWORD"));
         r.add("spring.flyway.user", () -> requiredEnv("APP_TEST_DB_USER"));
         r.add("spring.flyway.password", () -> requiredEnv("APP_TEST_DB_PASSWORD"));
-        r.add("jwt.secret",()->SECRET); r.add("clients.profile-url",()->"http://127.0.0.1:"+REMOTE.getAddress().getPort());
+        r.add("jwt.secret",()->SECRET);
+        r.add("clients.profile.host", () -> "127.0.0.1"); r.add("clients.profile.port", PROFILE_SERVER::getPort);
+        r.add("clients.profile.service-token", () -> SERVICE_TOKEN); r.add("clients.profile.plaintext", () -> true);
         r.add("clients.company-url",()->"http://127.0.0.1:"+REMOTE.getAddress().getPort());
         r.add("clients.jobs.host",()->"127.0.0.1"); r.add("clients.jobs.port",JOB_SERVER::getPort);
         r.add("clients.jobs.service-token",()->SERVICE_TOKEN); r.add("clients.jobs.plaintext",()->true);
@@ -182,7 +213,7 @@ class ApplicationApiIntegrationTests {
         awaitProjection();
         accepting=true; jobFailure=0; remoteFailure=0; storageFailure=false; closeAfterCopy=false;
         wrongResumeOwner=false; sourceMetadataMismatch=false; profileIncomplete=false; STATUS_CALLS.set(0);
-        emptyDetails=false; detailsFailure=0;
+        emptyDetails=false; detailsFailure=0; PROFILE_CALLS.set(0);
         OBJECTS.clear(); OBJECTS.put(SOURCE,PDF.clone());
         var uploader = mock(Uploader.class);
         var api = mock(Api.class);
@@ -220,6 +251,7 @@ class ApplicationApiIntegrationTests {
     @AfterEach void cleanup() { jdbc.execute("ALTER TABLE application.outbox DROP CONSTRAINT IF EXISTS qa_fail_event"); }
     @AfterAll static void close() throws Exception {
         REMOTE.stop(0); MEDIA.stop(0); JOB_SERVER.shutdownNow().awaitTermination(5,TimeUnit.SECONDS);
+        PROFILE_SERVER.shutdownNow().awaitTermination(5,TimeUnit.SECONDS);
     }
     String token(UUID user,String role,List<String> permissions) {
         return Jwts.builder().subject(user.toString()).claim("roles",List.of(role)).claim("permissions",permissions)
@@ -302,6 +334,7 @@ class ApplicationApiIntegrationTests {
         var app=submit(); assertEquals("submitted",app.path("status").asText()); assertEquals(0,app.path("version").asLong());
         assertEquals("Java Developer",app.path("jobSnapshot").path("title").asText());
         assertEquals("Candidate",app.path("applicantSnapshot").path("fullName").asText());
+        assertEquals(1, PROFILE_CALLS.get());
         assertFalse(app.has("resumeObjectKey")); assertEquals(1,count("applications")); assertEquals(1,count("status_history")); assertEquals(1,count("outbox"));
         OBJECTS.remove(SOURCE);
         var url=data(request("GET",path(app)+"/resume",null,recruiter),200).path("url").asText();

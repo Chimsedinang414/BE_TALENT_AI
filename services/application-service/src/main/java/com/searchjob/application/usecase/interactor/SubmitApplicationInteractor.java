@@ -59,8 +59,9 @@ public final class SubmitApplicationInteractor implements SubmitApplication {
         UUID company;
         try { company = UUID.fromString(snapshot.companyId()); }
         catch (IllegalArgumentException e) { throw ApplicationException.unavailable("Job snapshot"); }
-        var resume = profiles.resume(request.resumeId(), user, bearer);
-        var candidateSnapshot = profiles.candidateSnapshot(user, bearer);
+        var profile = profiles.applicationSnapshot(request.resumeId(), user, bearer);
+        var resume = profile.resume();
+        var candidateSnapshot = profile.candidateSnapshot();
         UUID id = UUID.randomUUID();
         String key = storage.copy(id, user, resume);
         boolean[] cleanupRegistered = {false};

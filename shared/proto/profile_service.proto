@@ -9,13 +9,92 @@ syntax = "proto3";
 package searchjob.profile.v1;
 
 option java_package = "com.searchjob.profile.grpc";
+option java_outer_classname = "ProfileServiceProto";
 option go_package = "github.com/searchjob/proto/profile/v1";
 
 // ProfileService provides internal operations for profile data retrieval.
 // This service is NOT exposed via API Gateway — internal use only.
 service ProfileService {
+  // One internal call for submission. Requires candidate JWT in authorization
+  // and Application's credential in x-service-token metadata.
+  rpc GetApplicationProfileSnapshot(GetApplicationProfileSnapshotRequest) returns (GetApplicationProfileSnapshotResponse);
+
   // Retrieves a lightweight profile snapshot for application purposes.
   rpc GetProfileSnapshot(GetProfileSnapshotRequest) returns (GetProfileSnapshotResponse);
+}
+
+message GetApplicationProfileSnapshotRequest {
+  string user_id = 1;
+  string resume_id = 2; // The version selected by the candidate, never the latest/default CV.
+}
+
+message GetApplicationProfileSnapshotResponse {
+  CandidateSnapshot candidate = 1;
+  SelectedResume resume = 2;
+}
+
+message CandidateSnapshot {
+  string user_id = 1;
+  string full_name = 2;
+  string email = 3;
+  optional string phone = 4;
+  optional string headline = 5;
+  optional string avatar_url = 6;
+  repeated string skills = 7;
+  optional int32 years_of_experience = 8;
+  repeated EducationSnapshot educations = 9;
+  repeated ExperienceSnapshot experiences = 10;
+  repeated CertificateSnapshot certificates = 11;
+}
+
+message SelectedResume {
+  string id = 1;
+  string user_id = 2;
+  string file_url = 3;
+  string storage_provider = 4;
+  string cloudinary_public_id = 5;
+  string file_name = 6;
+  string content_type = 7;
+  int64 size_bytes = 8;
+  int32 version = 9;
+}
+
+message EducationSnapshot {
+  string id = 1;
+  string user_id = 2;
+  optional string school = 3;
+  optional string degree = 4;
+  optional string field_of_study = 5;
+  optional string description = 6;
+  optional string start_date = 7; // ISO 8601, matching stored application snapshots.
+  optional string end_date = 8;
+  bool is_studying = 9;
+}
+
+message ExperienceSnapshot {
+  string id = 1;
+  string user_id = 2;
+  optional string company = 3;
+  optional string title = 4;
+  optional string location = 5;
+  optional string description = 6;
+  optional string start_date = 7;
+  optional string end_date = 8;
+  bool current = 9;
+}
+
+message CertificateSnapshot {
+  string id = 1;
+  string user_id = 2;
+  optional string name = 3;
+  optional string issuer = 4;
+  optional string credential_id = 5;
+  optional string credential_url = 6;
+  optional string attachment_url = 7;
+  optional string attachment_file_name = 8;
+  optional string attachment_content_type = 9;
+  optional string issued_at = 10;
+  optional string expires_at = 11;
 }
 
 message GetProfileSnapshotRequest {

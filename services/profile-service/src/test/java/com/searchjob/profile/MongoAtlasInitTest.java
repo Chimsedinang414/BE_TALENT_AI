@@ -7,12 +7,15 @@ import com.mongodb.client.model.IndexOptions;
 import com.mongodb.client.model.Indexes;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 
+// Administrative initializer, not a normal test: it writes to configured databases.
+@EnabledIfEnvironmentVariable(named = "RUN_MONGO_ATLAS_INIT", matches = "true")
 public class MongoAtlasInitTest {
 
     @Test
