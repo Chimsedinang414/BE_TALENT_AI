@@ -2,6 +2,7 @@ package com.searchjob.subscription.application.service;
 
 import com.searchjob.subscription.domain.model.UsageResult;
 import com.searchjob.subscription.application.port.out.SubscriptionRepositoryPort;
+import com.searchjob.subscription.application.port.out.TransactionPort;
 import com.searchjob.subscription.application.port.out.UsageCounterRepositoryPort;
 import com.searchjob.subscription.domain.exception.QuotaExceededException;
 import com.searchjob.subscription.domain.exception.SubscriptionNotFoundException;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -25,6 +27,7 @@ class UsageApplicationServiceTest {
 
     private FakeSubscriptionRepo subscriptionRepo;
     private FakeUsageRepo usageRepo;
+    private RecordingTransactionPort transactionPort;
     private UsageApplicationService service;
 
     private Subscription activeSubscription;
@@ -34,7 +37,8 @@ class UsageApplicationServiceTest {
     void setUp() {
         subscriptionRepo = new FakeSubscriptionRepo();
         usageRepo = new FakeUsageRepo();
-        service = new UsageApplicationService(subscriptionRepo, usageRepo);
+        transactionPort = new RecordingTransactionPort();
+        service = new UsageApplicationService(subscriptionRepo, usageRepo, transactionPort);
 
         plan = new Plan(UUID.randomUUID(), "BASIC", "Basic Plan", "Desc",
                 BigDecimal.valueOf(499000), "VND", 30, true, List.of(
@@ -111,9 +115,32 @@ class UsageApplicationServiceTest {
                 .hasMessageContaining("không được bật");
     }
 
-    static class FakeSubscriptionRepo implements SubscriptionRepositoryPort {
+    @Test
+    @DisplayName("consumeUsage executes inside transaction and locks subscription and quota before updating")
+    void should_execute_within_transaction_with_locks() {
+        UUID userId = activeSubscription.getUserId();
+        UsageCounter counter = new UsageCounter(1L, activeSubscription.getId(), "JOB_POST_LIMIT", 9, 0,
+                Instant.now().minusSeconds(86400), Instant.now().plusSeconds(86400 * 29));
+        usageRepo.counters.put("JOB_POST_LIMIT", counter);
+
+        UsageResult result = service.consumeUsage(userId, "JOB_POST_LIMIT", 1);
+
+        assertThat(result.used()).isEqualTo(10);
+        assertThat(result.remaining()).isZero();
+        assertThat(transactionPort.writeTransactions).isEqualTo(1);
+        assertThat(subscriptionRepo.lockedLookupInsideTransaction).isTrue();
+        assertThat(usageRepo.lockedLookupInsideTransaction).isTrue();
+    }
+
+    class FakeSubscriptionRepo implements SubscriptionRepositoryPort {
         Subscription sub;
+        boolean lockedLookupInsideTransaction;
+
         @Override public Optional<Subscription> findCurrentActiveByUserId(UUID userId, Instant asOf) {
+            return Optional.ofNullable(sub);
+        }
+        @Override public Optional<Subscription> findCurrentActiveByUserIdWithLock(UUID userId, Instant asOf) {
+            lockedLookupInsideTransaction = transactionPort.active;
             return Optional.ofNullable(sub);
         }
         @Override public Optional<Subscription> findByOrderId(UUID orderId) { return Optional.empty(); }
@@ -123,9 +150,12 @@ class UsageApplicationServiceTest {
         @Override public int bulkUpdateStatus(List<UUID> ids, SubscriptionStatus newStatus) { return 0; }
     }
 
-    static class FakeUsageRepo implements UsageCounterRepositoryPort {
+    class FakeUsageRepo implements UsageCounterRepositoryPort {
         Map<String, UsageCounter> counters = new HashMap<>();
+        boolean lockedLookupInsideTransaction;
+
         @Override public Optional<UsageCounter> findBySubscriptionIdAndFeatureKeyWithLock(UUID sId, String fKey) {
+            lockedLookupInsideTransaction = transactionPort.active;
             return Optional.ofNullable(counters.get(fKey));
         }
         @Override public Optional<UsageCounter> findBySubscriptionIdAndFeatureKey(UUID sId, String fKey) {
@@ -134,6 +164,23 @@ class UsageApplicationServiceTest {
         @Override public UsageCounter save(UsageCounter counter) {
             counters.put(counter.getFeatureKey(), counter);
             return counter;
+        }
+    }
+
+    static class RecordingTransactionPort implements TransactionPort {
+        int writeTransactions;
+        boolean active;
+
+        @Override
+        public <T> T inTransaction(Supplier<T> action) {
+            writeTransactions++;
+            boolean prev = active;
+            active = true;
+            try {
+                return action.get();
+            } finally {
+                active = prev;
+            }
         }
     }
 }

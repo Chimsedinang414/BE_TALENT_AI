@@ -30,6 +30,6 @@ public class ProcessedEventPersistenceAdapter implements ProcessedEventRepositor
     @Override
     public ProcessedEvent save(ProcessedEvent event) {
         return SubscriptionPersistenceMapper.toDomain(
-                processedEventRepository.save(SubscriptionPersistenceMapper.toEntity(event)));
+                processedEventRepository.saveAndFlush(SubscriptionPersistenceMapper.toEntity(event)));
     }
 }

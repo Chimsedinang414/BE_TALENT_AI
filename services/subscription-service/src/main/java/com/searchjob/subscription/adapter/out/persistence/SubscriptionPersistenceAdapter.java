@@ -5,10 +5,6 @@ import com.searchjob.subscription.adapter.out.persistence.repository.Subscriptio
 import com.searchjob.subscription.application.port.out.SubscriptionRepositoryPort;
 import com.searchjob.subscription.domain.model.Subscription;
 import com.searchjob.subscription.domain.model.SubscriptionStatus;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -16,15 +12,8 @@ import java.util.UUID;
 
 /**
  * Outbound persistence adapter for Subscription.
- *
- * <p>Handles the M-01 race condition: when two concurrent first-time calls try to
- * insert a FREE subscription simultaneously, only one succeeds; the loser catches the
- * {@code DataIntegrityViolationException} from {@code uq_subscription_active_per_user}
- * and reads the winner's row instead.
  */
 public class SubscriptionPersistenceAdapter implements SubscriptionRepositoryPort {
-
-    private static final Logger log = LoggerFactory.getLogger(SubscriptionPersistenceAdapter.class);
 
     private final SubscriptionRepository subscriptionRepository;
     private final PlanRepository planRepository;
@@ -37,6 +26,12 @@ public class SubscriptionPersistenceAdapter implements SubscriptionRepositoryPor
     @Override
     public Optional<Subscription> findCurrentActiveByUserId(UUID userId, Instant asOf) {
         return subscriptionRepository.findCurrentActiveByUserId(userId, asOf)
+                .map(SubscriptionPersistenceMapper::toDomain);
+    }
+
+    @Override
+    public Optional<Subscription> findCurrentActiveByUserIdWithLock(UUID userId, Instant asOf) {
+        return subscriptionRepository.findCurrentActiveByUserIdWithLock(userId, asOf)
                 .map(SubscriptionPersistenceMapper::toDomain);
     }
 
@@ -61,23 +56,37 @@ public class SubscriptionPersistenceAdapter implements SubscriptionRepositoryPor
 
     @Override
     public Subscription save(Subscription subscription) {
-        try {
-            var plan = planRepository.getReferenceById(subscription.getPlan().id());
-            subscriptionRepository.save(SubscriptionPersistenceMapper.toEntity(subscription, plan));
-            return subscription;
-        } catch (DataIntegrityViolationException e) {
-            // [M-01] Race condition: concurrent FREE provisioning — read the winner's row
-            log.warn("Concurrent free subscription insert for user {}. Reading existing row.", subscription.getUserId());
-            return subscriptionRepository
-                    .findCurrentActiveByUserId(subscription.getUserId(), Instant.now())
-                    .map(SubscriptionPersistenceMapper::toDomain)
-                    .orElseThrow(() -> e);
-        }
+        var plan = planRepository.getReferenceById(subscription.getPlan().id());
+        var targetStatus = com.searchjob.subscription.adapter.out.persistence.entity.SubscriptionStatus
+                .valueOf(subscription.getStatus().name());
+        var existingOpt = subscription.getId() != null
+                ? subscriptionRepository.findById(subscription.getId())
+                : Optional.<com.searchjob.subscription.adapter.out.persistence.entity.Subscription>empty();
+
+        var entity = existingOpt
+                .map(existing -> {
+                    existing.setPlan(plan);
+                    existing.setOrderId(subscription.getOrderId());
+                    existing.setStatus(targetStatus);
+                    existing.setStartedAt(subscription.getStartedAt());
+                    existing.setExpiresAt(subscription.getExpiresAt());
+                    return existing;
+                })
+                .orElseGet(() -> SubscriptionPersistenceMapper.toEntity(subscription, plan));
+
+        // Flush immediately so status transitions (e.g. UPGRADED -> new ACTIVE) respect unique index order.
+        var saved = subscriptionRepository.saveAndFlush(entity);
+        return SubscriptionPersistenceMapper.toDomain(saved);
     }
 
     @Override
     public int bulkUpdateStatus(List<UUID> ids, SubscriptionStatus newStatus) {
         return subscriptionRepository.bulkUpdateStatus(
                 ids, com.searchjob.subscription.adapter.out.persistence.entity.SubscriptionStatus.valueOf(newStatus.name()));
+    }
+
+    @Override
+    public int expireOverdueByUserId(UUID userId, Instant asOf) {
+        return subscriptionRepository.expireOverdueByUserId(userId, asOf);
     }
 }

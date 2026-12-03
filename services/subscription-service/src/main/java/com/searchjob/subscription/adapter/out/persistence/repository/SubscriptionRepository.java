@@ -60,5 +60,12 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
     @org.springframework.data.jpa.repository.Modifying
     @Query("UPDATE Subscription s SET s.status = :status WHERE s.id IN :ids")
     int bulkUpdateStatus(@Param("ids") List<UUID> ids, @Param("status") SubscriptionStatus status);
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Subscription s SET s.status = com.searchjob.subscription.adapter.out.persistence.entity.SubscriptionStatus.EXPIRED " +
+           "WHERE s.userId = :userId " +
+           "AND s.status = com.searchjob.subscription.adapter.out.persistence.entity.SubscriptionStatus.ACTIVE " +
+           "AND s.expiresAt <= :asOf")
+    int expireOverdueByUserId(@Param("userId") UUID userId, @Param("asOf") Instant asOf);
 }
 

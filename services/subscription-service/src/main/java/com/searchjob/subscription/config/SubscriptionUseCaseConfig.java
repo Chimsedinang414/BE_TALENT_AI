@@ -12,6 +12,7 @@ import com.searchjob.subscription.adapter.out.messaging.SubscriptionLifecycleOut
 import com.searchjob.subscription.adapter.out.persistence.PlanPersistenceAdapter;
 import com.searchjob.subscription.adapter.out.persistence.FailedActivationPersistenceAdapter;
 import com.searchjob.subscription.adapter.out.persistence.ProcessedEventPersistenceAdapter;
+import com.searchjob.subscription.adapter.out.persistence.SpringTransactionAdapter;
 import com.searchjob.subscription.adapter.out.persistence.SubscriptionPersistenceAdapter;
 import com.searchjob.subscription.adapter.out.persistence.UsageCounterPersistenceAdapter;
 import com.searchjob.subscription.adapter.out.persistence.repository.FailedActivationRepository;
@@ -33,11 +34,13 @@ import com.searchjob.subscription.application.port.out.PlanRepositoryPort;
 import com.searchjob.subscription.application.port.out.ProcessedEventRepositoryPort;
 import com.searchjob.subscription.application.port.out.SubscriptionRepositoryPort;
 import com.searchjob.subscription.application.port.out.SubscriptionLifecycleOutboxPort;
+import com.searchjob.subscription.application.port.out.TransactionPort;
 import com.searchjob.subscription.application.port.out.UsageCounterRepositoryPort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * Composition root: wires ports, adapters, and application services together.
@@ -84,6 +87,11 @@ public class SubscriptionUseCaseConfig {
     }
 
     @Bean
+    public TransactionPort transactionPort(PlatformTransactionManager transactionManager) {
+        return new SpringTransactionAdapter(transactionManager);
+    }
+
+    @Bean
     public SubscriptionLifecycleOutboxPort subscriptionLifecycleOutboxPort(
             JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
         return new SubscriptionLifecycleOutboxAdapter(jdbcTemplate, objectMapper);
@@ -102,18 +110,20 @@ public class SubscriptionUseCaseConfig {
             PlanRepositoryPort planRepositoryPort,
             UsageCounterRepositoryPort usageCounterRepositoryPort,
             ProcessedEventRepositoryPort processedEventRepositoryPort,
-            SubscriptionLifecycleOutboxPort subscriptionLifecycleOutboxPort) {
+            SubscriptionLifecycleOutboxPort subscriptionLifecycleOutboxPort,
+            TransactionPort transactionPort) {
         return new SubscriptionApplicationService(
                 subscriptionRepositoryPort, planRepositoryPort,
                 usageCounterRepositoryPort, processedEventRepositoryPort,
-                subscriptionLifecycleOutboxPort);
+                subscriptionLifecycleOutboxPort, transactionPort);
     }
 
     @Bean
     public UsageUseCase usageUseCase(
             SubscriptionRepositoryPort subscriptionRepositoryPort,
-            UsageCounterRepositoryPort usageCounterRepositoryPort) {
-        return new UsageApplicationService(subscriptionRepositoryPort, usageCounterRepositoryPort);
+            UsageCounterRepositoryPort usageCounterRepositoryPort,
+            TransactionPort transactionPort) {
+        return new UsageApplicationService(subscriptionRepositoryPort, usageCounterRepositoryPort, transactionPort);
     }
 
     @Bean
