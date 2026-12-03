@@ -79,4 +79,19 @@ class JwtTokenProviderTest {
         assertThat(hash1).isEqualTo(hash2);
         assertThat(hash1).hasSize(64); // SHA-256 produces 64-char hex string
     }
+
+    @Test
+    @DisplayName("Should include avatarUrl claim when non-blank and omit when blank")
+    void should_include_avatar_url_claim_when_present() {
+        UUID userId = UUID.randomUUID();
+        String withAvatar = jwtTokenProvider.generateAccessToken(
+                userId, "a@b.com", "Alice", "https://cdn.example.com/a.png", Set.of("CANDIDATE"), Set.of());
+        Claims claimsWithAvatar = jwtTokenProvider.getClaimsFromToken(withAvatar);
+        assertThat(claimsWithAvatar.get("avatarUrl")).isEqualTo("https://cdn.example.com/a.png");
+
+        String withoutAvatar = jwtTokenProvider.generateAccessToken(
+                userId, "a@b.com", "Alice", "   ", Set.of("CANDIDATE"), Set.of());
+        Claims claimsWithoutAvatar = jwtTokenProvider.getClaimsFromToken(withoutAvatar);
+        assertThat(claimsWithoutAvatar.containsKey("avatarUrl")).isFalse();
+    }
 }

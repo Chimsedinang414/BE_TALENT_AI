@@ -6,5 +6,15 @@ package com.searchjob.profile.domain.model;
 public record CandidateIdentity(
         String userId,
         String email,
-        String displayName
-) {}
+        String displayName,
+        String avatarUrl,
+        String bearerToken
+) {
+    public CandidateIdentity(String userId, String email, String displayName) {
+        this(userId, email, displayName, null, null);
+    }
+
+    public CandidateIdentity(String userId, String email, String displayName, String avatarUrl) {
+        this(userId, email, displayName, avatarUrl, null);
+    }
+}

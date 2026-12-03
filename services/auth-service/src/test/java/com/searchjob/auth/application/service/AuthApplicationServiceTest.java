@@ -270,6 +270,20 @@ class AuthApplicationServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
+    @Test
+    @DisplayName("Should update and clear user avatarUrl")
+    void should_updateAndClearAvatarUrl() {
+        AuthResult registered = authService.register(
+                new RegisterCommand("avatar@example.com", "Secret@123", "Avatar User", RoleName.CANDIDATE));
+        UUID userId = registered.user().getId();
+
+        User updated = authService.updateAvatar(userId, " https://cdn.example.com/avatar.png ");
+        assertThat(updated.getAvatarUrl()).isEqualTo("https://cdn.example.com/avatar.png");
+
+        User cleared = authService.updateAvatar(userId, "   ");
+        assertThat(cleared.getAvatarUrl()).isNull();
+    }
+
     private static final class InMemoryUserPort implements UserPersistencePort {
         private final Map<UUID, User> users = new HashMap<>();
 

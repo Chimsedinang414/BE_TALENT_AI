@@ -33,6 +33,7 @@ public class ProfilePersistenceMapper {
         profile.setLocation(doc.getLocation());
         profile.setAvatarUrl(doc.getAvatarUrl());
         profile.setAvatarPublicId(doc.getAvatarPublicId());
+        profile.setAvatarCleared(doc.isAvatarCleared());
         profile.setDob(doc.getDob());
         profile.setGender(doc.getGender());
         profile.setAddress(doc.getAddress());
@@ -85,6 +86,7 @@ public class ProfilePersistenceMapper {
         doc.setLocation(domain.getLocation());
         doc.setAvatarUrl(domain.getAvatarUrl());
         doc.setAvatarPublicId(domain.getAvatarPublicId());
+        doc.setAvatarCleared(domain.isAvatarCleared());
         doc.setDob(domain.getDob());
         doc.setGender(domain.getGender());
         doc.setAddress(domain.getAddress());

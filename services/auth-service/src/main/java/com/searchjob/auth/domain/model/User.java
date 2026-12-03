@@ -126,6 +126,15 @@ public class User {
         return false;
     }
 
+    public void updateAvatarUrl(String rawAvatarUrl) {
+        if (rawAvatarUrl == null) {
+            this.avatarUrl = null;
+            return;
+        }
+        String stripped = rawAvatarUrl.strip();
+        this.avatarUrl = stripped.isEmpty() ? null : stripped;
+    }
+
     public Set<String> extractRoleNames() {
         return roles.stream()
                 .map(Role::getName)

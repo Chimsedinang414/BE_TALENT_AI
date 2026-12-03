@@ -24,4 +24,8 @@ public interface AuthUseCases {
     User getProfile(UUID userId);
 
     User updateProfile(UUID userId, UpdateMeCommand command);
+
+    default User updateAvatar(UUID userId, String avatarUrl) {
+        return getProfile(userId);
+    }
 }

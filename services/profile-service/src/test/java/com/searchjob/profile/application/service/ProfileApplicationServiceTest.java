@@ -3,6 +3,7 @@ package com.searchjob.profile.application.service;
 import com.searchjob.profile.application.port.in.AddCertificateCommand;
 import com.searchjob.profile.application.port.in.SaveEducationCommand;
 import com.searchjob.profile.application.port.in.UpdateProfileCommand;
+import com.searchjob.profile.application.port.out.AuthAvatarSyncPort;
 import com.searchjob.profile.application.port.out.CertificatePersistencePort;
 import com.searchjob.profile.application.port.out.EducationPersistencePort;
 import com.searchjob.profile.application.port.out.MediaStoragePort;
@@ -33,6 +34,7 @@ class ProfileApplicationServiceTest {
     private InMemoryEducationPort educationPort;
     private InMemoryCertificatePort certificatePort;
     private FakeMediaStoragePort mediaStoragePort;
+    private FakeAuthAvatarSyncPort authAvatarSyncPort;
     private ProfileApplicationService profileService;
     private EducationApplicationService educationService;
     private CertificateApplicationService certificateService;
@@ -43,7 +45,8 @@ class ProfileApplicationServiceTest {
         educationPort = new InMemoryEducationPort();
         certificatePort = new InMemoryCertificatePort();
         mediaStoragePort = new FakeMediaStoragePort();
-        profileService = new ProfileApplicationService(profilePort, mediaStoragePort);
+        authAvatarSyncPort = new FakeAuthAvatarSyncPort();
+        profileService = new ProfileApplicationService(profilePort, mediaStoragePort, authAvatarSyncPort);
         educationService = new EducationApplicationService(educationPort);
         certificateService = new CertificateApplicationService(certificatePort, mediaStoragePort);
     }
@@ -249,6 +252,44 @@ class ProfileApplicationServiceTest {
         assertThat(mediaStoragePort.deletedPublicId).isEqualTo("avatar_to_delete");
         assertThat(result.getAvatarUrl()).isNull();
         assertThat(result.getAvatarPublicId()).isNull();
+        assertThat(result.isAvatarCleared()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Should backfill missing avatarUrl from auth-service and sync uploads/deletes back")
+    void should_sync_avatar_between_auth_and_profile() {
+        Profile legacy = new Profile();
+        legacy.setUserId("user-1");
+        profilePort.save(legacy);
+        authAvatarSyncPort.fetchedAvatarUrl = "https://lh3.googleusercontent.com/social.jpg";
+
+        CandidateIdentity candidate = new CandidateIdentity("user-1", "a@b.com", "User", null, "Bearer jwt-1");
+        Profile loaded = profileService.getOrCreateProfile(candidate);
+        assertThat(loaded.getAvatarUrl()).isEqualTo("https://lh3.googleusercontent.com/social.jpg");
+
+        byte[] content = "img".getBytes();
+        FilePayload file = new FilePayload("avatar.png", "image/png", content.length, content);
+        mediaStoragePort.stubImageResult = new MediaUploadResult(
+                "new_id", "http://cdn/new.png", "https://cdn/new.png",
+                "png", "image", 10L, 100, 100, Instant.now());
+        Profile uploaded = profileService.uploadAvatar(candidate, file);
+        assertThat(uploaded.getAvatarUrl()).isEqualTo("https://cdn/new.png");
+        assertThat(authAvatarSyncPort.lastSyncedAvatarUrl).isEqualTo("https://cdn/new.png");
+
+        // Blank avatarUrl in PUT /profile must not wipe out existing uploaded avatar.
+        UpdateProfileCommand blankAvatarCmd = new UpdateProfileCommand(
+                null, null, null, null, null, null, "   ", null, null, null,
+                null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null);
+        Profile afterBlankUpdate = profileService.updateProfile(candidate, blankAvatarCmd);
+        assertThat(afterBlankUpdate.getAvatarUrl()).isEqualTo("https://cdn/new.png");
+
+        // Deleting avatar clears it and prevents stale JWT claims from resurrecting it on next read.
+        profileService.deleteAvatar(candidate);
+        assertThat(authAvatarSyncPort.lastSyncedAvatarUrl).isNull();
+        CandidateIdentity staleJwt = new CandidateIdentity("user-1", "a@b.com", "User", "https://cdn/stale.png", "Bearer jwt-1");
+        Profile afterDeleteRead = profileService.getOrCreateProfile(staleJwt);
+        assertThat(afterDeleteRead.getAvatarUrl()).isNull();
     }
 
     @Test
@@ -373,6 +414,21 @@ class ProfileApplicationServiceTest {
         @Override
         public String buildTransformedUrl(String publicId, int width, int height, String crop) {
             return null;
+        }
+    }
+
+    private static class FakeAuthAvatarSyncPort implements AuthAvatarSyncPort {
+        String fetchedAvatarUrl;
+        String lastSyncedAvatarUrl = "__UNSET__";
+
+        @Override
+        public Optional<String> fetchAvatarUrl(String bearerToken) {
+            return Optional.ofNullable(fetchedAvatarUrl);
+        }
+
+        @Override
+        public void syncAvatarUrl(String bearerToken, String avatarUrl) {
+            this.lastSyncedAvatarUrl = avatarUrl;
         }
     }
 }

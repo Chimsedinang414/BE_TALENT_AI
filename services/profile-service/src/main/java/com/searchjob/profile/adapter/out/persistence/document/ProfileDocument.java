@@ -29,6 +29,8 @@ public class ProfileDocument {
     private String avatarUrl;
     @Field("avatar_public_id")
     private String avatarPublicId;
+    @Field("avatar_cleared")
+    private boolean avatarCleared;
     private Instant dob;
     private String gender;
     private String address;
@@ -88,6 +90,8 @@ public class ProfileDocument {
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
     public String getAvatarPublicId() { return avatarPublicId; }
     public void setAvatarPublicId(String avatarPublicId) { this.avatarPublicId = avatarPublicId; }
+    public boolean isAvatarCleared() { return avatarCleared; }
+    public void setAvatarCleared(boolean avatarCleared) { this.avatarCleared = avatarCleared; }
     public Instant getDob() { return dob; }
     public void setDob(Instant dob) { this.dob = dob; }
     public String getGender() { return gender; }

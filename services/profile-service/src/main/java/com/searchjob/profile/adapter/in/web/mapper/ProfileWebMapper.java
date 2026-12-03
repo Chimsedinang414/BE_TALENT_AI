@@ -45,7 +45,8 @@ public class ProfileWebMapper {
         Claims claims = principal.claims();
         String email = claims != null ? claims.get("email", String.class) : null;
         String displayName = claims != null ? claims.get("displayName", String.class) : null;
-        return new CandidateIdentity(principal.userId(), email, displayName);
+        String avatarUrl = claims != null ? claims.get("avatarUrl", String.class) : null;
+        return new CandidateIdentity(principal.userId(), email, displayName, avatarUrl, principal.bearerToken());
     }
 
     public FilePayload toFilePayload(MultipartFile file) {

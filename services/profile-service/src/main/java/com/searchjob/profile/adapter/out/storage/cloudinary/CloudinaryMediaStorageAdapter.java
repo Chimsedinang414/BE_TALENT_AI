@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -49,12 +50,8 @@ public class CloudinaryMediaStorageAdapter implements MediaStoragePort {
     @Override
     public MediaUploadResult uploadImage(FilePayload file, String subFolder) {
         validateImageFile(file);
-
-        Map<String, Object> options = new HashMap<>();
-        options.put("quality", "auto");
-        options.put("fetch_format", "auto");
-
-        return upload(file, subFolder, "image", options);
+        // Upload the original asset cleanly; delivery transformations belong on delivery URLs.
+        return upload(file, subFolder, "image", Collections.emptyMap());
     }
 
     @Override
@@ -109,7 +106,14 @@ public class CloudinaryMediaStorageAdapter implements MediaStoragePort {
             );
         } catch (IOException ex) {
             log.error("[Cloudinary] Failed to upload file to Cloudinary: {}", ex.getMessage(), ex);
-            throw new MediaStorageException("Failed to upload file to cloud storage: " + ex.getMessage(), false, ex);
+            throw new MediaStorageException("Failed to upload file to cloud storage: " + ex.getMessage(), true, ex);
+        } catch (RuntimeException ex) {
+            if (ex instanceof MediaStorageException || ex instanceof InvalidProfileInputException) {
+                throw ex;
+            }
+            // cloudinary-http44 throws RuntimeException for HTTP 4xx/5xx API errors and missing credentials.
+            log.error("[Cloudinary] Unexpected error uploading file to Cloudinary: {}", ex.getMessage(), ex);
+            throw new MediaStorageException("Failed to upload file to cloud storage: " + ex.getMessage(), true, ex);
         }
     }
 
@@ -127,9 +131,9 @@ public class CloudinaryMediaStorageAdapter implements MediaStoragePort {
             log.info("[Cloudinary] Deleting asset public_id: '{}', resource_type: '{}'", publicId, resourceType);
             Map<?, ?> result = cloudinary.uploader().destroy(publicId, params);
             log.info("[Cloudinary] Delete result for '{}': {}", publicId, result);
-        } catch (IOException ex) {
+        } catch (IOException | RuntimeException ex) {
             log.error("[Cloudinary] Failed to delete asset with public_id '{}': {}", publicId, ex.getMessage(), ex);
-            throw new MediaStorageException("Failed to delete file from cloud storage", false, ex);
+            throw new MediaStorageException("Failed to delete file from cloud storage", true, ex);
         }
     }
 
@@ -167,16 +171,31 @@ public class CloudinaryMediaStorageAdapter implements MediaStoragePort {
             throw new InvalidProfileInputException("Image file size must not exceed 5 MB");
         }
 
-        String extension = getFileExtension(file.originalFilename());
-        if (!ALLOWED_IMAGE_EXTENSIONS.contains(extension.toLowerCase())) {
+        String normalizedContentType = normalizeContentType(file.contentType());
+        String extension = getFileExtension(file.originalFilename()).toLowerCase(Locale.ROOT);
+        if (!extension.isEmpty()) {
+            if (!ALLOWED_IMAGE_EXTENSIONS.contains(extension)) {
+                throw new InvalidProfileInputException(
+                        "Unsupported image format. Allowed formats: " + ALLOWED_IMAGE_EXTENSIONS);
+            }
+        } else if (normalizedContentType == null || !ALLOWED_IMAGE_MIME_TYPES.contains(normalizedContentType)) {
+            // Browser canvas/cropper blobs may omit an extension; require a valid image MIME type in that case.
             throw new InvalidProfileInputException(
                     "Unsupported image format. Allowed formats: " + ALLOWED_IMAGE_EXTENSIONS);
         }
 
-        String contentType = file.contentType();
-        if (contentType != null && !ALLOWED_IMAGE_MIME_TYPES.contains(contentType.toLowerCase())) {
-            throw new InvalidProfileInputException("Invalid image MIME type: " + contentType);
+        if (normalizedContentType != null && !ALLOWED_IMAGE_MIME_TYPES.contains(normalizedContentType)) {
+            throw new InvalidProfileInputException("Invalid image MIME type: " + file.contentType());
         }
+    }
+
+    private String normalizeContentType(String contentType) {
+        if (contentType == null || contentType.isBlank()) {
+            return null;
+        }
+        int semicolonIndex = contentType.indexOf(';');
+        String baseType = semicolonIndex >= 0 ? contentType.substring(0, semicolonIndex) : contentType;
+        return baseType.strip().toLowerCase(Locale.ROOT);
     }
 
     private void validateRawFile(FilePayload file) {

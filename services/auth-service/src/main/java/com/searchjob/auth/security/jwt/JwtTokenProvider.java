@@ -56,6 +56,17 @@ public class JwtTokenProvider {
         Collection<String> roles,
         Collection<String> permissions
     ) {
+        return generateAccessToken(userId, email, displayName, null, roles, permissions);
+    }
+
+    public String generateAccessToken(
+        UUID userId,
+        String email,
+        String displayName,
+        String avatarUrl,
+        Collection<String> roles,
+        Collection<String> permissions
+    ) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + accessTokenExpirationMs);
 
@@ -65,6 +76,9 @@ public class JwtTokenProvider {
         claims.put("jti", jti);
         claims.put("email", email);
         claims.put("displayName", displayName);
+        if (avatarUrl != null && !avatarUrl.isBlank()) {
+            claims.put("avatarUrl", avatarUrl);
+        }
         claims.put("roles", new ArrayList<>(roles));
         claims.put("permissions", new ArrayList<>(permissions));
 

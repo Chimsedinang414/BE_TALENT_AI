@@ -210,4 +210,14 @@ public class AuthApplicationService implements AuthUseCases {
             return userPort.save(user);
         });
     }
+
+    @Override
+    public User updateAvatar(UUID userId, String avatarUrl) {
+        return TransactionSupport.inTransaction(transactionPort, () -> {
+            User user = userPort.findById(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+            user.updateAvatarUrl(avatarUrl);
+            return userPort.save(user);
+        });
+    }
 }
