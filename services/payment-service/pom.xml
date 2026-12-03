@@ -105,6 +105,13 @@
             <version>2.8.6</version>
         </dependency>
 
+        <!-- QR Code matrix generation for self-hosted demo checkout portals -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+
         <!-- H2 Database for unit testing -->
         <dependency>
             <groupId>com.h2database</groupId>

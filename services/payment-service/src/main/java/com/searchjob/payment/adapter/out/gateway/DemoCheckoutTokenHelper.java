@@ -40,6 +40,19 @@ public class DemoCheckoutTokenHelper {
     }
 
     public String buildCheckoutUrl(Long orderCode, BigDecimal amount, String returnUrl, String cancelUrl) {
+        return buildSignedEndpointUrl("/api/v1/webhooks/demo-checkout", orderCode, amount, returnUrl, cancelUrl);
+    }
+
+    public String buildScanUrl(Long orderCode, BigDecimal amount, String returnUrl, String cancelUrl) {
+        return buildSignedEndpointUrl("/api/v1/webhooks/demo-checkout/scan", orderCode, amount, returnUrl, cancelUrl);
+    }
+
+    private String buildSignedEndpointUrl(
+            String path,
+            Long orderCode,
+            BigDecimal amount,
+            String returnUrl,
+            String cancelUrl) {
         String baseUrl = demoProperties.getPublicBaseUrl();
         String normalizedBase = (baseUrl == null || baseUrl.isBlank())
                 ? DEFAULT_PUBLIC_BASE_URL
@@ -50,7 +63,8 @@ public class DemoCheckoutTokenHelper {
         String signature = sign(orderCode, amount, safeReturnUrl, safeCancelUrl);
 
         StringBuilder url = new StringBuilder(normalizedBase)
-                .append("/api/v1/webhooks/demo-checkout?orderCode=").append(orderCode)
+                .append(path)
+                .append("?orderCode=").append(orderCode)
                 .append("&amount=").append(normalizedAmount);
         if (!safeReturnUrl.isEmpty()) {
             url.append("&returnUrl=").append(URLEncoder.encode(safeReturnUrl, StandardCharsets.UTF_8));

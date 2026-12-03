@@ -61,7 +61,9 @@ public class VietQrAdapter implements PaymentGatewayPort {
             if (demoCheckoutTokenHelper != null && demoCheckoutTokenHelper.isEnabled()) {
                 String demoCheckoutUrl = demoCheckoutTokenHelper.buildCheckoutUrl(
                         command.orderCode(), command.amount(), command.returnUrl(), command.cancelUrl());
-                String demoQrImageUrl = demoCheckoutTokenHelper.buildQrImageUrl(demoCheckoutUrl);
+                String demoScanUrl = demoCheckoutTokenHelper.buildScanUrl(
+                        command.orderCode(), command.amount(), command.returnUrl(), command.cancelUrl());
+                String demoQrImageUrl = demoCheckoutTokenHelper.buildQrImageUrl(demoScanUrl);
 
                 log.info("Generated demo QR checkout link for orderCode: {}, checkoutUrl: {}",
                         command.orderCode(), demoCheckoutUrl);
