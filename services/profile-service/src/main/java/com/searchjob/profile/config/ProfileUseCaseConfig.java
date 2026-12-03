@@ -5,6 +5,7 @@ import com.searchjob.profile.application.port.in.EducationUseCases;
 import com.searchjob.profile.application.port.in.ExperienceUseCases;
 import com.searchjob.profile.application.port.in.ProfileUseCases;
 import com.searchjob.profile.application.port.in.ResumeUseCases;
+import com.searchjob.profile.application.port.out.AuthAvatarSyncPort;
 import com.searchjob.profile.application.port.out.CertificatePersistencePort;
 import com.searchjob.profile.application.port.out.EducationPersistencePort;
 import com.searchjob.profile.application.port.out.ExperiencePersistencePort;
@@ -29,8 +30,12 @@ public class ProfileUseCaseConfig {
     @Bean
     public ProfileUseCases profileUseCases(
             ProfilePersistencePort profilePersistencePort,
-            ObjectProvider<MediaStoragePort> mediaStorageProvider) {
-        return new ProfileApplicationService(profilePersistencePort, mediaStorageProvider.getIfAvailable());
+            ObjectProvider<MediaStoragePort> mediaStorageProvider,
+            ObjectProvider<AuthAvatarSyncPort> authAvatarSyncProvider) {
+        return new ProfileApplicationService(
+                profilePersistencePort,
+                mediaStorageProvider.getIfAvailable(),
+                authAvatarSyncProvider.getIfAvailable());
     }
 
     @Bean

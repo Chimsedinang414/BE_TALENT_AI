@@ -38,6 +38,7 @@ final class TokenSessionIssuer {
                 user.getId(),
                 user.getEmail(),
                 user.getDisplayName(),
+                user.getAvatarUrl(),
                 roles,
                 permissions
         );

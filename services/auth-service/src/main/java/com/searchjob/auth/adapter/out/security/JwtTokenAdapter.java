@@ -28,6 +28,17 @@ public class JwtTokenAdapter implements TokenProviderPort {
     }
 
     @Override
+    public String generateAccessToken(
+            UUID userId,
+            String email,
+            String displayName,
+            String avatarUrl,
+            Collection<String> roles,
+            Collection<String> permissions) {
+        return jwtTokenProvider.generateAccessToken(userId, email, displayName, avatarUrl, roles, permissions);
+    }
+
+    @Override
     public String generateRefreshToken(UUID userId) {
         return jwtTokenProvider.generateRefreshToken(userId);
     }

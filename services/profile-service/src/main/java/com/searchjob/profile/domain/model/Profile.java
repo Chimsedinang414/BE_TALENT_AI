@@ -20,6 +20,7 @@ public class Profile {
     private String location;
     private String avatarUrl;
     private String avatarPublicId;
+    private boolean avatarCleared;
     private Instant dob;
     private String gender;
     private String address;
@@ -51,6 +52,7 @@ public class Profile {
         profile.userId = candidate.userId();
         profile.email = candidate.email();
         profile.fullName = candidate.displayName();
+        profile.avatarUrl = normalizeBlankToNull(candidate.avatarUrl());
         profile.createdAt = now;
         profile.updatedAt = now;
         return profile;
@@ -65,6 +67,7 @@ public class Profile {
         String previousPublicId = this.avatarPublicId;
         this.avatarUrl = newAvatarUrl;
         this.avatarPublicId = newAvatarPublicId;
+        this.avatarCleared = false;
         this.updatedAt = now;
         return previousPublicId;
     }
@@ -73,6 +76,7 @@ public class Profile {
         String previousPublicId = this.avatarPublicId;
         this.avatarUrl = null;
         this.avatarPublicId = null;
+        this.avatarCleared = true;
         this.updatedAt = now;
         return previousPublicId;
     }
@@ -131,6 +135,8 @@ public class Profile {
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
     public String getAvatarPublicId() { return avatarPublicId; }
     public void setAvatarPublicId(String avatarPublicId) { this.avatarPublicId = avatarPublicId; }
+    public boolean isAvatarCleared() { return avatarCleared; }
+    public void setAvatarCleared(boolean avatarCleared) { this.avatarCleared = avatarCleared; }
     public Instant getDob() { return dob; }
     public void setDob(Instant dob) { this.dob = dob; }
     public String getGender() { return gender; }

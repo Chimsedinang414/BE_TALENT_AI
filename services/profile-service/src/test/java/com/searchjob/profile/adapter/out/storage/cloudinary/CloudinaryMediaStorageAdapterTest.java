@@ -65,6 +65,35 @@ class CloudinaryMediaStorageAdapterTest {
         assertThat(result.height()).isEqualTo(400);
         assertThat(fakeUploader.lastUploadedBytes).isEqualTo(content);
         assertThat(fakeUploader.lastUploadOptions).containsEntry("folder", "searchjob/avatars/user-1");
+        assertThat(fakeUploader.lastUploadOptions).doesNotContainKeys("fetch_format", "quality");
+    }
+
+    @Test
+    @DisplayName("Should allow extensionless blob upload when image MIME type is valid")
+    void should_allow_extensionless_blob_when_mime_type_is_valid() {
+        byte[] content = "fake-png-bytes".getBytes();
+        FilePayload blob = new FilePayload("blob", "image/png; charset=binary", content.length, content);
+        fakeUploader.uploadResult = Map.of(
+                "public_id", "searchjob/avatars/user-1/blob_123",
+                "url", "http://res.cloudinary.com/test-cloud/image/upload/v1/blob.png",
+                "secure_url", "https://res.cloudinary.com/test-cloud/image/upload/v1/blob.png"
+        );
+
+        MediaUploadResult result = storageAdapter.uploadImage(blob, "avatars/user-1");
+
+        assertThat(result.secureUrl()).isEqualTo("https://res.cloudinary.com/test-cloud/image/upload/v1/blob.png");
+    }
+
+    @Test
+    @DisplayName("Should wrap Cloudinary RuntimeException as bad gateway MediaStorageException")
+    void should_wrap_runtime_exception_from_cloudinary_as_bad_gateway() {
+        byte[] content = "fake-image-bytes".getBytes();
+        FilePayload file = new FilePayload("avatar.jpg", "image/jpeg", content.length, content);
+        fakeUploader.throwOnUpload = new RuntimeException("Invalid transformation");
+
+        assertThatThrownBy(() -> storageAdapter.uploadImage(file, "avatars/user-1"))
+                .isInstanceOf(MediaStorageException.class)
+                .satisfies(ex -> assertThat(((MediaStorageException) ex).isBadGateway()).isTrue());
     }
 
     @Test
@@ -194,6 +223,7 @@ class CloudinaryMediaStorageAdapterTest {
 
     private static class FakeUploader extends Uploader {
         Map<String, Object> uploadResult = new HashMap<>();
+        RuntimeException throwOnUpload;
         byte[] lastUploadedBytes;
         Map<String, Object> lastUploadOptions = new HashMap<>();
         String lastDestroyedPublicId;
@@ -206,6 +236,9 @@ class CloudinaryMediaStorageAdapterTest {
         @Override
         @SuppressWarnings({"rawtypes", "unchecked"})
         public Map upload(Object file, Map options) throws IOException {
+            if (throwOnUpload != null) {
+                throw throwOnUpload;
+            }
             if (file instanceof byte[] bytes) {
                 this.lastUploadedBytes = bytes;
             }

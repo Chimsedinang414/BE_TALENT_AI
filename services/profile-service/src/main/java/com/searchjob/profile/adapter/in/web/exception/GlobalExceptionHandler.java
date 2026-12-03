@@ -5,12 +5,16 @@ import com.searchjob.profile.domain.exception.InvalidProfileInputException;
 import com.searchjob.profile.domain.exception.MediaStorageException;
 import com.searchjob.profile.domain.exception.MediaStorageUnavailableException;
 import com.searchjob.profile.domain.exception.ResourceNotFoundException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -18,6 +22,8 @@ import java.util.List;
 /** Web exception adapter translating domain and validation exceptions into standard {@link ErrorResponse} bodies. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> validation(MethodArgumentNotValidException ex) {
@@ -29,7 +35,19 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorResponse> fileTooLarge() {
-        return ResponseEntity.badRequest().body(ErrorResponse.of("FILE_TOO_LARGE", "CV file must not exceed 5 MB", null));
+        return ResponseEntity.badRequest().body(ErrorResponse.of("FILE_TOO_LARGE", "Uploaded file must not exceed 5 MB", null));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> missingPart(MissingServletRequestPartException ex) {
+        return ResponseEntity.badRequest().body(
+                ErrorResponse.of("VALIDATION_FAILED", "Required multipart field '" + ex.getRequestPartName() + "' is missing", null));
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorResponse> invalidMultipart(MultipartException ex) {
+        return ResponseEntity.badRequest().body(
+                ErrorResponse.of("VALIDATION_FAILED", "Invalid multipart upload request", null));
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -65,5 +83,12 @@ public class GlobalExceptionHandler {
                 : status.is5xxServerError() ? "INTERNAL_SERVER_ERROR" : status.name();
         String message = ex.getReason() == null ? status.getReasonPhrase() : ex.getReason();
         return ResponseEntity.status(status).body(ErrorResponse.of(code, message, null));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> unexpected(Exception ex) {
+        log.error("Unhandled exception in profile-service", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ErrorResponse.of("INTERNAL_SERVER_ERROR", "An unexpected error occurred", null));
     }
 }

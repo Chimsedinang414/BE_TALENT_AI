@@ -29,6 +29,9 @@ app:
   expose-api-docs: ${EXPOSE_API_DOCS:true}
   expose-actuator: ${EXPOSE_ACTUATOR:false}
 
+auth:
+  service-url: ${AUTH_SERVICE_URL:http://localhost:3001}
+
 jwt:
   secret: ${JWT_SECRET}
 

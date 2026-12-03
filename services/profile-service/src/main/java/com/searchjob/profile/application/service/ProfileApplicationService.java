@@ -2,6 +2,7 @@ package com.searchjob.profile.application.service;
 
 import com.searchjob.profile.application.port.in.ProfileUseCases;
 import com.searchjob.profile.application.port.in.UpdateProfileCommand;
+import com.searchjob.profile.application.port.out.AuthAvatarSyncPort;
 import com.searchjob.profile.application.port.out.MediaStoragePort;
 import com.searchjob.profile.application.port.out.ProfilePersistencePort;
 import com.searchjob.profile.domain.model.CandidateIdentity;
@@ -13,6 +14,7 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Pure Java application service implementing candidate profile, avatar, and skills use cases.
@@ -23,30 +25,61 @@ public class ProfileApplicationService implements ProfileUseCases {
 
     private final ProfilePersistencePort profilePort;
     private final MediaStoragePort mediaStoragePort;
+    private final AuthAvatarSyncPort authAvatarSyncPort;
 
-    public ProfileApplicationService(ProfilePersistencePort profilePort, MediaStoragePort mediaStoragePort) {
+    public ProfileApplicationService(
+            ProfilePersistencePort profilePort,
+            MediaStoragePort mediaStoragePort,
+            AuthAvatarSyncPort authAvatarSyncPort) {
         this.profilePort = profilePort;
         this.mediaStoragePort = mediaStoragePort;
+        this.authAvatarSyncPort = authAvatarSyncPort;
+    }
+
+    public ProfileApplicationService(ProfilePersistencePort profilePort, MediaStoragePort mediaStoragePort) {
+        this(profilePort, mediaStoragePort, null);
     }
 
     public ProfileApplicationService(ProfilePersistencePort profilePort) {
-        this(profilePort, null);
+        this(profilePort, null, null);
     }
 
     @Override
     public Profile getOrCreateProfile(CandidateIdentity candidate) {
-        return profilePort.findByUserId(candidate.userId())
-                .orElseGet(() -> profilePort.save(Profile.createNew(candidate, Instant.now())));
+        Optional<Profile> existing = profilePort.findByUserId(candidate.userId());
+        if (existing.isEmpty()) {
+            Profile created = Profile.createNew(candidate, Instant.now());
+            if (created.getAvatarUrl() == null) {
+                resolveFallbackAvatar(candidate).ifPresent(created::setAvatarUrl);
+            }
+            return profilePort.save(created);
+        }
+
+        Profile profile = existing.get();
+        if (Profile.normalizeBlankToNull(profile.getAvatarUrl()) == null && !profile.isAvatarCleared()) {
+            Optional<String> fallbackAvatar = resolveFallbackAvatar(candidate);
+            if (fallbackAvatar.isPresent()) {
+                profile.setAvatarUrl(fallbackAvatar.get());
+                return profilePort.save(profile);
+            }
+        }
+        return profile;
     }
 
     @Override
     public Profile updateProfile(CandidateIdentity candidate, UpdateProfileCommand command) {
         Profile profile = getOrCreateProfile(candidate);
+        String previousAvatarUrl = profile.getAvatarUrl();
         applyBasicFields(profile, command);
         applyJobPreferenceFields(profile, command);
         applyPrivacyFields(profile, command);
         profile.touchUpdatedAt(Instant.now());
-        return profilePort.save(profile);
+        Profile saved = profilePort.save(profile);
+        String nextAvatarUrl = saved.getAvatarUrl();
+        if (nextAvatarUrl != null && !nextAvatarUrl.equals(previousAvatarUrl)) {
+            syncAvatarSafely(candidate, nextAvatarUrl);
+        }
+        return saved;
     }
 
     @Override
@@ -61,6 +94,7 @@ public class ProfileApplicationService implements ProfileUseCases {
 
         Profile saved = profilePort.save(profile);
         MediaStorageSupport.deleteSafely(storage, previousPublicId, "image", "previous avatar", log);
+        syncAvatarSafely(candidate, saved.getAvatarUrl());
         return saved;
     }
 
@@ -70,6 +104,7 @@ public class ProfileApplicationService implements ProfileUseCases {
         String previousPublicId = profile.clearAvatar(Instant.now());
         Profile saved = profilePort.save(profile);
         MediaStorageSupport.deleteSafely(mediaStoragePort, previousPublicId, "image", "avatar", log);
+        syncAvatarSafely(candidate, null);
         return saved;
     }
 
@@ -92,7 +127,14 @@ public class ProfileApplicationService implements ProfileUseCases {
         if (cmd.headline() != null) profile.setHeadline(cmd.headline());
         if (cmd.summary() != null) profile.setSummary(cmd.summary());
         if (cmd.location() != null) profile.setLocation(cmd.location());
-        if (cmd.avatarUrl() != null) profile.setAvatarUrl(cmd.avatarUrl());
+        if (cmd.avatarUrl() != null) {
+            // Ignore blank strings from profile edit forms so an existing uploaded avatar is not wiped out.
+            String normalizedAvatarUrl = Profile.normalizeBlankToNull(cmd.avatarUrl());
+            if (normalizedAvatarUrl != null) {
+                profile.setAvatarUrl(normalizedAvatarUrl);
+                profile.setAvatarCleared(false);
+            }
+        }
         if (cmd.dob() != null) profile.setDob(cmd.dob());
         if (cmd.gender() != null) profile.setGender(cmd.gender());
         if (cmd.address() != null) profile.setAddress(cmd.address());
@@ -131,5 +173,27 @@ public class ProfileApplicationService implements ProfileUseCases {
         if (cmd.searchable() != null) privacy.setSearchable(cmd.searchable());
         if (cmd.showEmail() != null) privacy.setShowEmail(cmd.showEmail());
         if (cmd.showPhone() != null) privacy.setShowPhone(cmd.showPhone());
+    }
+
+    private Optional<String> resolveFallbackAvatar(CandidateIdentity candidate) {
+        String fromClaims = Profile.normalizeBlankToNull(candidate.avatarUrl());
+        if (fromClaims != null) {
+            return Optional.of(fromClaims);
+        }
+        if (authAvatarSyncPort == null || candidate.bearerToken() == null || candidate.bearerToken().isBlank()) {
+            return Optional.empty();
+        }
+        return authAvatarSyncPort.fetchAvatarUrl(candidate.bearerToken());
+    }
+
+    private void syncAvatarSafely(CandidateIdentity candidate, String avatarUrl) {
+        if (authAvatarSyncPort == null || candidate.bearerToken() == null || candidate.bearerToken().isBlank()) {
+            return;
+        }
+        try {
+            authAvatarSyncPort.syncAvatarUrl(candidate.bearerToken(), avatarUrl);
+        } catch (Exception ex) {
+            log.warn("[AuthAvatarSync] Unexpected error syncing avatarUrl: {}", ex.getMessage());
+        }
     }
 }

@@ -14,6 +14,17 @@ public interface TokenProviderPort {
             Collection<String> permissions
     );
 
+    default String generateAccessToken(
+            UUID userId,
+            String email,
+            String displayName,
+            String avatarUrl,
+            Collection<String> roles,
+            Collection<String> permissions
+    ) {
+        return generateAccessToken(userId, email, displayName, roles, permissions);
+    }
+
     String generateRefreshToken(UUID userId);
 
     boolean validateToken(String token);
