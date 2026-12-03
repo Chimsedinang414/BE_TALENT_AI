@@ -32,6 +32,7 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class DemoCheckoutControllerTest {
@@ -85,7 +86,7 @@ class DemoCheckoutControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/v1/webhooks/demo-checkout renders HTML page when signature is valid")
+    @DisplayName("GET /api/v1/webhooks/demo-checkout renders VietQR portal with inline QR SVG and polling script")
     void should_render_checkout_page_when_signature_valid() throws Exception {
         String sig = tokenHelper.sign(pendingOrder.getOrderCode(), new BigDecimal("499000"));
 
@@ -96,7 +97,32 @@ class DemoCheckoutControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(content().string(containsString("1729482103948")))
-                .andExpect(content().string(containsString("Xác nhận thanh toán thành công")))
+                .andExpect(content().string(containsString("<svg")))
+                .andExpect(content().string(containsString("napas")))
+                .andExpect(content().string(containsString("/api/v1/webhooks/demo-checkout/portal.js")));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/webhooks/demo-checkout escapes XSS in description on MoMo portal and mobile scan page")
+    void should_escape_xss_in_order_description() throws Exception {
+        pendingOrder.setPaymentProvider("MOMO");
+        pendingOrder.setDescription("<script>alert(1)</script>");
+        String sig = tokenHelper.sign(pendingOrder.getOrderCode(), new BigDecimal("499000"));
+
+        mockMvc.perform(get("/api/v1/webhooks/demo-checkout")
+                        .param("orderCode", String.valueOf(pendingOrder.getOrderCode()))
+                        .param("amount", "499000")
+                        .param("sig", sig))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("&lt;script&gt;alert(1)&lt;/script&gt;")))
+                .andExpect(content().string(not(containsString("<script>alert(1)</script>"))));
+
+        mockMvc.perform(get("/api/v1/webhooks/demo-checkout/scan")
+                        .param("orderCode", String.valueOf(pendingOrder.getOrderCode()))
+                        .param("amount", "499000")
+                        .param("sig", sig))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("&lt;script&gt;alert(1)&lt;/script&gt;")))
                 .andExpect(content().string(not(containsString("<script"))));
     }
 
@@ -167,7 +193,7 @@ class DemoCheckoutControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/v1/webhooks/demo-checkout renders MoMo-branded portal and signed redirect inputs")
+    @DisplayName("GET /api/v1/webhooks/demo-checkout renders MoMo-branded QR portal with countdown and status URL")
     void should_render_momo_checkout_page_with_redirect_inputs() throws Exception {
         pendingOrder.setPaymentProvider("MOMO");
         String returnUrl = "https://talentai.me/recruiter/billing/success";
@@ -181,8 +207,31 @@ class DemoCheckoutControllerTest {
                         .param("cancelUrl", cancelUrl)
                         .param("sig", sig))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Quét mã để thanh toán")))
+                .andExpect(content().string(containsString("#ae2070")))
+                .andExpect(content().string(containsString("<svg")))
+                .andExpect(content().string(containsString("data-status-url=")))
+                .andExpect(content().string(containsString("Đang chờ bạn quét ...")));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/webhooks/demo-checkout/scan renders mobile confirm page with Thanh toán / Hủy")
+    void should_render_mobile_scan_page_for_momo_and_vietqr() throws Exception {
+        pendingOrder.setPaymentProvider("MOMO");
+        String returnUrl = "https://talentai.me/recruiter/billing/success";
+        String cancelUrl = "https://talentai.me/recruiter/billing/cancel";
+        String sig = tokenHelper.sign(pendingOrder.getOrderCode(), new BigDecimal("499000"), returnUrl, cancelUrl);
+
+        mockMvc.perform(get("/api/v1/webhooks/demo-checkout/scan")
+                        .param("orderCode", String.valueOf(pendingOrder.getOrderCode()))
+                        .param("amount", "499000")
+                        .param("returnUrl", returnUrl)
+                        .param("cancelUrl", cancelUrl)
+                        .param("sig", sig))
+                .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Ví MoMo")))
-                .andExpect(content().string(containsString("#a50064")))
+                .andExpect(content().string(containsString("Thanh toán")))
+                .andExpect(content().string(containsString("Hủy")))
                 .andExpect(content().string(containsString("name=\"returnUrl\"")))
                 .andExpect(content().string(not(containsString("<script"))));
     }
@@ -199,7 +248,48 @@ class DemoCheckoutControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("VietQR")))
                 .andExpect(content().string(containsString("0798922674")))
-                .andExpect(content().string(containsString("NGUYENANHQUAN")));
+                .andExpect(content().string(containsString("NGUYENANHQUAN")))
+                .andExpect(content().string(containsString("<svg")));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/webhooks/demo-checkout/status returns PAID and FE callback redirectUrl after payment")
+    void should_return_paid_status_and_callback_redirect_url() throws Exception {
+        pendingOrder.setPaymentProvider("MOMO");
+        String returnUrl = "https://talentai.me/recruiter/billing/success";
+        String cancelUrl = "https://talentai.me/recruiter/billing/cancel";
+        String sig = tokenHelper.sign(pendingOrder.getOrderCode(), new BigDecimal("499000"), returnUrl, cancelUrl);
+
+        mockMvc.perform(get("/api/v1/webhooks/demo-checkout/status")
+                        .param("orderCode", String.valueOf(pendingOrder.getOrderCode()))
+                        .param("amount", "499000")
+                        .param("returnUrl", returnUrl)
+                        .param("cancelUrl", cancelUrl)
+                        .param("sig", sig))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.redirectUrl").value(""));
+
+        pendingOrder.markPaid();
+
+        mockMvc.perform(get("/api/v1/webhooks/demo-checkout/status")
+                        .param("orderCode", String.valueOf(pendingOrder.getOrderCode()))
+                        .param("amount", "499000")
+                        .param("returnUrl", returnUrl)
+                        .param("cancelUrl", cancelUrl)
+                        .param("sig", sig))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PAID"))
+                .andExpect(jsonPath("$.redirectUrl").value(
+                        "https://talentai.me/recruiter/billing/success?orderCode=1729482103948&provider=MOMO&status=PAID"));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/webhooks/demo-checkout/portal.js serves polling script")
+    void should_serve_portal_polling_script() throws Exception {
+        mockMvc.perform(get("/api/v1/webhooks/demo-checkout/portal.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("pollStatus")));
     }
 
     @Test
