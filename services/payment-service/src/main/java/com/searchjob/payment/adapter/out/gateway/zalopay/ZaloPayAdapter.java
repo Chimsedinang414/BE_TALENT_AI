@@ -101,20 +101,22 @@ public class ZaloPayAdapter implements PaymentGatewayPort {
         String description = command.description() == null
                 ? ""
                 : command.description().substring(0, Math.min(command.description().length(), 100));
-        String signatureData = appId + "|" + appTransId + "|" + properties.getAppUser()
+        String appUser = properties.getAppUser().trim();
+        String key1 = properties.getKey1().trim();
+        String signatureData = appId + "|" + appTransId + "|" + appUser
                 + "|" + amount + "|" + appTime + "|" + embedData + "|" + item;
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("app_id", Integer.parseInt(appId));
         body.put("app_trans_id", appTransId);
-        body.put("app_user", properties.getAppUser());
+        body.put("app_user", appUser);
         body.put("app_time", appTime);
         body.put("amount", amount);
         body.put("item", item);
         body.put("embed_data", embedData);
         body.put("description", description);
         body.put("bank_code", "");
-        body.put("mac", PaymentSignatureUtils.hmacSha256(signatureData, properties.getKey1()));
+        body.put("mac", PaymentSignatureUtils.hmacSha256(signatureData, key1));
         if (properties.getCallbackUrl() != null && !properties.getCallbackUrl().isBlank()) {
             body.put("callback_url", properties.getCallbackUrl().trim());
         }
@@ -149,7 +151,7 @@ public class ZaloPayAdapter implements PaymentGatewayPort {
         try {
             JsonNode root = objectMapper.readTree(rawPayload);
             String data = root.path("data").asText(null);
-            String expected = PaymentSignatureUtils.hmacSha256(data, properties.getKey2());
+            String expected = PaymentSignatureUtils.hmacSha256(data, properties.getKey2().trim());
             if (!PaymentSignatureUtils.matches(expected, root.path("mac").asText(null))) {
                 throw new InvalidSignatureException("ZaloPay webhook signature is invalid");
             }
@@ -191,11 +193,12 @@ public class ZaloPayAdapter implements PaymentGatewayPort {
     public PaymentLinkResult getPaymentLinkInfo(Long orderCode, String appTransId) {
         requireCredentials();
         String appId = getAppId();
-        String signatureData = appId + "|" + appTransId + "|" + properties.getKey1();
+        String key1 = properties.getKey1().trim();
+        String signatureData = appId + "|" + appTransId + "|" + key1;
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("app_id", Integer.parseInt(appId));
         body.put("app_trans_id", appTransId);
-        body.put("mac", PaymentSignatureUtils.hmacSha256(signatureData, properties.getKey1()));
+        body.put("mac", PaymentSignatureUtils.hmacSha256(signatureData, key1));
         try {
             String raw = resilienceExecutor.execute("ZALOPAY", "queryPayment", () -> restClient.post()
                     .uri("/v2/query")
@@ -248,7 +251,7 @@ public class ZaloPayAdapter implements PaymentGatewayPort {
         body.put("amount", amount);
         body.put("timestamp", timestamp);
         body.put("description", description);
-        body.put("mac", PaymentSignatureUtils.hmacSha256(hmacInput, properties.getKey1()));
+        body.put("mac", PaymentSignatureUtils.hmacSha256(hmacInput, properties.getKey1().trim()));
 
         try {
             String raw = resilienceExecutor.execute("ZALOPAY", "refundPayment", () -> restClient.post()

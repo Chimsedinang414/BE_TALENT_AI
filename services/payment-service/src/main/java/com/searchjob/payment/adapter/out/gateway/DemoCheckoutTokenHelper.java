@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
@@ -35,15 +36,30 @@ public class DemoCheckoutTokenHelper {
     }
 
     public String buildCheckoutUrl(Long orderCode, BigDecimal amount) {
+        return buildCheckoutUrl(orderCode, amount, null, null);
+    }
+
+    public String buildCheckoutUrl(Long orderCode, BigDecimal amount, String returnUrl, String cancelUrl) {
         String baseUrl = demoProperties.getPublicBaseUrl();
         String normalizedBase = (baseUrl == null || baseUrl.isBlank())
                 ? DEFAULT_PUBLIC_BASE_URL
                 : baseUrl.trim().replaceAll("/+$", "");
         String normalizedAmount = normalizeAmount(amount);
-        String signature = sign(orderCode, amount);
-        return normalizedBase + "/api/v1/webhooks/demo-checkout?orderCode=" + orderCode
-                + "&amount=" + normalizedAmount
-                + "&sig=" + signature;
+        String safeReturnUrl = sanitizeRedirectUrl(returnUrl);
+        String safeCancelUrl = sanitizeRedirectUrl(cancelUrl);
+        String signature = sign(orderCode, amount, safeReturnUrl, safeCancelUrl);
+
+        StringBuilder url = new StringBuilder(normalizedBase)
+                .append("/api/v1/webhooks/demo-checkout?orderCode=").append(orderCode)
+                .append("&amount=").append(normalizedAmount);
+        if (!safeReturnUrl.isEmpty()) {
+            url.append("&returnUrl=").append(URLEncoder.encode(safeReturnUrl, StandardCharsets.UTF_8));
+        }
+        if (!safeCancelUrl.isEmpty()) {
+            url.append("&cancelUrl=").append(URLEncoder.encode(safeCancelUrl, StandardCharsets.UTF_8));
+        }
+        url.append("&sig=").append(signature);
+        return url.toString();
     }
 
     public String buildQrImageUrl(String checkoutUrl) {
@@ -53,19 +69,75 @@ public class DemoCheckoutTokenHelper {
     }
 
     public String sign(Long orderCode, BigDecimal amount) {
+        return sign(orderCode, amount, null, null);
+    }
+
+    public String sign(Long orderCode, BigDecimal amount, String returnUrl, String cancelUrl) {
         if (orderCode == null || amount == null) {
             throw new IllegalArgumentException("orderCode and amount are required for demo checkout signature");
         }
-        String data = "orderCode=" + orderCode + "&amount=" + normalizeAmount(amount);
-        return PaymentSignatureUtils.hmacSha256(data, resolveSigningSecret());
+        String safeReturnUrl = sanitizeRedirectUrl(returnUrl);
+        String safeCancelUrl = sanitizeRedirectUrl(cancelUrl);
+        StringBuilder data = new StringBuilder("orderCode=")
+                .append(orderCode)
+                .append("&amount=")
+                .append(normalizeAmount(amount));
+        if (!safeReturnUrl.isEmpty() || !safeCancelUrl.isEmpty()) {
+            data.append("&returnUrl=").append(safeReturnUrl)
+                    .append("&cancelUrl=").append(safeCancelUrl);
+        }
+        return PaymentSignatureUtils.hmacSha256(data.toString(), resolveSigningSecret());
     }
 
     public boolean verify(Long orderCode, BigDecimal amount, String signature) {
+        return verify(orderCode, amount, null, null, signature);
+    }
+
+    public boolean verify(Long orderCode, BigDecimal amount, String returnUrl, String cancelUrl, String signature) {
         if (orderCode == null || amount == null || signature == null || signature.isBlank()) {
             return false;
         }
-        String expected = sign(orderCode, amount);
+        if (hasInvalidRedirectValue(returnUrl) || hasInvalidRedirectValue(cancelUrl)) {
+            return false;
+        }
+        String expected = sign(orderCode, amount, returnUrl, cancelUrl);
         return PaymentSignatureUtils.matches(expected, signature.trim());
+    }
+
+    public String buildCallbackRedirectUrl(String baseRedirectUrl, Long orderCode, String provider, String status) {
+        String safeBase = sanitizeRedirectUrl(baseRedirectUrl);
+        if (safeBase.isEmpty()) {
+            return "";
+        }
+        String separator = safeBase.contains("?") ? "&" : "?";
+        return safeBase + separator
+                + "orderCode=" + orderCode
+                + "&provider=" + URLEncoder.encode(provider != null ? provider : "", StandardCharsets.UTF_8)
+                + "&status=" + URLEncoder.encode(status != null ? status : "", StandardCharsets.UTF_8);
+    }
+
+    public static String sanitizeRedirectUrl(String candidate) {
+        if (candidate == null || candidate.isBlank()) {
+            return "";
+        }
+        String trimmed = candidate.trim();
+        try {
+            URI uri = URI.create(trimmed);
+            String scheme = uri.getScheme();
+            if (scheme == null || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
+                return "";
+            }
+            if (uri.getHost() == null || uri.getHost().isBlank()) {
+                return "";
+            }
+            return trimmed;
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
+    }
+
+    private static boolean hasInvalidRedirectValue(String raw) {
+        return raw != null && !raw.isBlank() && sanitizeRedirectUrl(raw).isEmpty();
     }
 
     public static String normalizeAmount(BigDecimal amount) {

@@ -2,6 +2,7 @@ package com.searchjob.payment.adapter.out.gateway.momo;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.payment.adapter.out.gateway.DemoCheckoutTokenHelper;
 import com.searchjob.payment.adapter.out.gateway.GatewayResilienceExecutor;
 import com.searchjob.payment.adapter.out.gateway.PaymentSignatureUtils;
 import com.searchjob.payment.application.port.out.PaymentGatewayPort;
@@ -13,12 +14,15 @@ import com.searchjob.payment.domain.model.PaymentLinkResult;
 import com.searchjob.payment.domain.model.PaymentWebhookNotification;
 import com.searchjob.payment.domain.model.RefundCommand;
 import com.searchjob.payment.domain.model.RefundResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -30,25 +34,36 @@ import java.util.Map;
 @Component
 public class MomoAdapter implements PaymentGatewayPort {
 
+    private static final Logger log = LoggerFactory.getLogger(MomoAdapter.class);
+
     private final MomoProperties properties;
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
     private final GatewayResilienceExecutor resilienceExecutor;
+    private final DemoCheckoutTokenHelper demoCheckoutTokenHelper;
 
     public MomoAdapter(MomoProperties properties, ObjectMapper objectMapper) {
-        this(properties, objectMapper, buildDefaultRestClient(properties), new GatewayResilienceExecutor());
+        this(properties, objectMapper, buildDefaultRestClient(properties), new GatewayResilienceExecutor(), null);
     }
 
     public MomoAdapter(MomoProperties properties, ObjectMapper objectMapper, RestClient restClient) {
-        this(properties, objectMapper, restClient, new GatewayResilienceExecutor());
+        this(properties, objectMapper, restClient, new GatewayResilienceExecutor(), null);
+    }
+
+    public MomoAdapter(
+            MomoProperties properties,
+            ObjectMapper objectMapper,
+            DemoCheckoutTokenHelper demoCheckoutTokenHelper) {
+        this(properties, objectMapper, buildDefaultRestClient(properties), new GatewayResilienceExecutor(), demoCheckoutTokenHelper);
     }
 
     @Autowired
     public MomoAdapter(
             MomoProperties properties,
             ObjectMapper objectMapper,
-            @Autowired(required = false) GatewayResilienceExecutor resilienceExecutor) {
-        this(properties, objectMapper, buildDefaultRestClient(properties), resilienceExecutor);
+            @Autowired(required = false) GatewayResilienceExecutor resilienceExecutor,
+            @Autowired(required = false) DemoCheckoutTokenHelper demoCheckoutTokenHelper) {
+        this(properties, objectMapper, buildDefaultRestClient(properties), resilienceExecutor, demoCheckoutTokenHelper);
     }
 
     public MomoAdapter(
@@ -56,10 +71,20 @@ public class MomoAdapter implements PaymentGatewayPort {
             ObjectMapper objectMapper,
             RestClient restClient,
             GatewayResilienceExecutor resilienceExecutor) {
+        this(properties, objectMapper, restClient, resilienceExecutor, null);
+    }
+
+    public MomoAdapter(
+            MomoProperties properties,
+            ObjectMapper objectMapper,
+            RestClient restClient,
+            GatewayResilienceExecutor resilienceExecutor,
+            DemoCheckoutTokenHelper demoCheckoutTokenHelper) {
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.restClient = restClient;
         this.resilienceExecutor = resilienceExecutor != null ? resilienceExecutor : new GatewayResilienceExecutor();
+        this.demoCheckoutTokenHelper = demoCheckoutTokenHelper;
     }
 
     private static RestClient buildDefaultRestClient(MomoProperties properties) {
@@ -80,40 +105,61 @@ public class MomoAdapter implements PaymentGatewayPort {
 
     @Override
     public PaymentLinkResult createPaymentLink(PaymentLinkCommand command) {
+        if (demoCheckoutTokenHelper != null && demoCheckoutTokenHelper.isEnabled()) {
+            String demoCheckoutUrl = demoCheckoutTokenHelper.buildCheckoutUrl(
+                    command.orderCode(), command.amount(), command.returnUrl(), command.cancelUrl());
+            String demoQrImageUrl = demoCheckoutTokenHelper.buildQrImageUrl(demoCheckoutUrl);
+
+            log.info("Generated demo MoMo checkout link for orderCode: {}, checkoutUrl: {}",
+                    command.orderCode(), demoCheckoutUrl);
+
+            return new PaymentLinkResult(
+                    command.orderCode(),
+                    demoCheckoutUrl,
+                    demoQrImageUrl,
+                    "momo-demo-" + command.orderCode(),
+                    "PENDING"
+            );
+        }
+
         requireCredentials();
-        if (properties.getIpnUrl().isBlank()) {
+        String ipnUrl = properties.getIpnUrl().trim();
+        if (ipnUrl.isBlank()) {
             throw new PaymentGatewayException("MoMo IPN URL must be configured before creating payments");
         }
 
+        String partnerCode = properties.getPartnerCode().trim();
+        String accessKey = properties.getAccessKey().trim();
+        String secretKey = properties.getSecretKey().trim();
         long amount = command.amount().longValueExact();
         String orderId = command.orderCode().toString();
         String requestId = orderId;
         String requestType = "captureWallet";
         String extraData = "";
         String description = command.description() == null ? "" : command.description();
-        String signatureData = "accessKey=" + properties.getAccessKey()
+        String signatureData = "accessKey=" + accessKey
                 + "&amount=" + amount
                 + "&extraData=" + extraData
-                + "&ipnUrl=" + properties.getIpnUrl()
+                + "&ipnUrl=" + ipnUrl
                 + "&orderId=" + orderId
                 + "&orderInfo=" + description
-                + "&partnerCode=" + properties.getPartnerCode()
+                + "&partnerCode=" + partnerCode
                 + "&redirectUrl=" + command.returnUrl()
                 + "&requestId=" + requestId
                 + "&requestType=" + requestType;
 
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("partnerCode", properties.getPartnerCode());
+        body.put("partnerCode", partnerCode);
         body.put("requestId", requestId);
         body.put("amount", amount);
         body.put("orderId", orderId);
         body.put("orderInfo", description);
         body.put("redirectUrl", command.returnUrl());
-        body.put("ipnUrl", properties.getIpnUrl());
+        body.put("ipnUrl", ipnUrl);
         body.put("requestType", requestType);
         body.put("extraData", extraData);
         body.put("lang", "vi");
-        body.put("signature", PaymentSignatureUtils.hmacSha256(signatureData, properties.getSecretKey()));
+        body.put("signature", PaymentSignatureUtils.hmacSha256(signatureData, secretKey));
 
         try {
             String raw = resilienceExecutor.execute("MOMO", "createPaymentLink", () -> restClient.post()
@@ -135,6 +181,8 @@ public class MomoAdapter implements PaymentGatewayPort {
             );
         } catch (PaymentGatewayException e) {
             throw e;
+        } catch (RestClientResponseException e) {
+            throw new PaymentGatewayException("Failed to create MoMo payment: " + extractGatewayErrorMessage(e), e);
         } catch (Exception e) {
             throw new PaymentGatewayException("Failed to create MoMo payment: " + e.getMessage(), e);
         }
@@ -174,6 +222,10 @@ public class MomoAdapter implements PaymentGatewayPort {
 
     @Override
     public PaymentLinkResult getPaymentLinkInfo(Long orderCode) {
+        if (demoCheckoutTokenHelper != null && demoCheckoutTokenHelper.isEnabled()) {
+            String demoCheckoutUrl = demoCheckoutTokenHelper.buildCheckoutUrl(orderCode, BigDecimal.ZERO);
+            return new PaymentLinkResult(orderCode, demoCheckoutUrl, "", "momo-demo-" + orderCode, "PENDING");
+        }
         requireCredentials();
         String orderId = orderCode.toString();
         String requestId = "query-" + orderId;
@@ -213,7 +265,28 @@ public class MomoAdapter implements PaymentGatewayPort {
 
     @Override
     public boolean cancelPaymentLink(Long orderCode, String cancellationReason) {
+        if (demoCheckoutTokenHelper != null && demoCheckoutTokenHelper.isEnabled()) {
+            log.info("Cancelled demo MoMo payment link for orderCode: {}, reason: {}", orderCode, cancellationReason);
+            return true;
+        }
         return false;
+    }
+
+    private String extractGatewayErrorMessage(RestClientResponseException ex) {
+        String responseBody = ex.getResponseBodyAsString();
+        if (!responseBody.isBlank()) {
+            try {
+                JsonNode root = objectMapper.readTree(responseBody);
+                String message = root.path("message").asText("");
+                if (!message.isBlank()) {
+                    int resultCode = root.path("resultCode").asInt(-1);
+                    return ex.getStatusCode().value() + " (resultCode=" + resultCode + ": " + message + ")";
+                }
+            } catch (Exception ignored) {
+                // Fall back to standard RestClient error message when body is HTML (e.g. WAF 403).
+            }
+        }
+        return ex.getMessage();
     }
 
     @Override

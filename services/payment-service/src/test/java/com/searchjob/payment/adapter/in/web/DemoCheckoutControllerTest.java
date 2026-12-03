@@ -71,8 +71,17 @@ class DemoCheckoutControllerTest {
         orderUseCases = new StubOrderUseCases(pendingOrder);
         webhookUseCase = new RecordingWebhookUseCase();
 
-        DemoCheckoutController controller = new DemoCheckoutController(orderUseCases, webhookUseCase, tokenHelper);
+        DemoCheckoutController controller = new DemoCheckoutController(
+                orderUseCases, webhookUseCase, tokenHelper, createVietQrProperties());
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+    }
+
+    private VietQrProperties createVietQrProperties() {
+        VietQrProperties props = new VietQrProperties();
+        props.setBankId("970422");
+        props.setAccountNo("0798922674");
+        props.setAccountName("NGUYENANHQUAN");
+        return props;
     }
 
     @Test
@@ -155,6 +164,83 @@ class DemoCheckoutControllerTest {
                 .andExpect(status().isForbidden());
 
         assertThat(webhookUseCase.lastNotification).isNull();
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/webhooks/demo-checkout renders MoMo-branded portal and signed redirect inputs")
+    void should_render_momo_checkout_page_with_redirect_inputs() throws Exception {
+        pendingOrder.setPaymentProvider("MOMO");
+        String returnUrl = "https://talentai.me/recruiter/billing/success";
+        String cancelUrl = "https://talentai.me/recruiter/billing/cancel";
+        String sig = tokenHelper.sign(pendingOrder.getOrderCode(), new BigDecimal("499000"), returnUrl, cancelUrl);
+
+        mockMvc.perform(get("/api/v1/webhooks/demo-checkout")
+                        .param("orderCode", String.valueOf(pendingOrder.getOrderCode()))
+                        .param("amount", "499000")
+                        .param("returnUrl", returnUrl)
+                        .param("cancelUrl", cancelUrl)
+                        .param("sig", sig))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ví MoMo")))
+                .andExpect(content().string(containsString("#a50064")))
+                .andExpect(content().string(containsString("name=\"returnUrl\"")))
+                .andExpect(content().string(not(containsString("<script"))));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/webhooks/demo-checkout renders VietQR bank details when provider is VIETQR")
+    void should_render_vietqr_bank_details() throws Exception {
+        String sig = tokenHelper.sign(pendingOrder.getOrderCode(), new BigDecimal("499000"));
+
+        mockMvc.perform(get("/api/v1/webhooks/demo-checkout")
+                        .param("orderCode", String.valueOf(pendingOrder.getOrderCode()))
+                        .param("amount", "499000")
+                        .param("sig", sig))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("VietQR")))
+                .andExpect(content().string(containsString("0798922674")))
+                .andExpect(content().string(containsString("NGUYENANHQUAN")));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/webhooks/demo-checkout/confirm renders callback redirect for signed MoMo returnUrl")
+    void should_confirm_momo_paid_and_render_callback_redirect() throws Exception {
+        pendingOrder.setPaymentProvider("MOMO");
+        pendingOrder.setProviderOrderId("momo-demo-1729482103948");
+        String returnUrl = "https://talentai.me/recruiter/billing/success";
+        String cancelUrl = "https://talentai.me/recruiter/billing/cancel";
+        String sig = tokenHelper.sign(pendingOrder.getOrderCode(), new BigDecimal("499000"), returnUrl, cancelUrl);
+
+        mockMvc.perform(post("/api/v1/webhooks/demo-checkout/confirm")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("orderCode", String.valueOf(pendingOrder.getOrderCode()))
+                        .param("amount", "499000")
+                        .param("returnUrl", returnUrl)
+                        .param("cancelUrl", cancelUrl)
+                        .param("sig", sig)
+                        .param("action", "PAID"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Thanh toán giả lập thành công")))
+                .andExpect(content().string(containsString("Quay về TalentAI ngay")))
+                .andExpect(content().string(containsString("https://talentai.me/recruiter/billing/success?orderCode=1729482103948&amp;provider=MOMO&amp;status=PAID")));
+
+        assertThat(webhookUseCase.lastProvider).isEqualTo("MOMO");
+        assertThat(webhookUseCase.lastNotification.successful()).isTrue();
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/webhooks/demo-checkout rejects tampered returnUrl with 403")
+    void should_reject_tampered_return_url() throws Exception {
+        String sig = tokenHelper.sign(pendingOrder.getOrderCode(), new BigDecimal("499000"),
+                "https://talentai.me/success", "https://talentai.me/cancel");
+
+        mockMvc.perform(get("/api/v1/webhooks/demo-checkout")
+                        .param("orderCode", String.valueOf(pendingOrder.getOrderCode()))
+                        .param("amount", "499000")
+                        .param("returnUrl", "https://evil.example/phish")
+                        .param("cancelUrl", "https://talentai.me/cancel")
+                        .param("sig", sig))
+                .andExpect(status().isForbidden());
     }
 
     @Test
