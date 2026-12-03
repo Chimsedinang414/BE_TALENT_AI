@@ -3,6 +3,7 @@ package com.searchjob.subscription.application.service;
 import com.searchjob.subscription.domain.model.UsageResult;
 import com.searchjob.subscription.application.port.in.UsageUseCase;
 import com.searchjob.subscription.application.port.out.SubscriptionRepositoryPort;
+import com.searchjob.subscription.application.port.out.TransactionPort;
 import com.searchjob.subscription.application.port.out.UsageCounterRepositoryPort;
 import com.searchjob.subscription.domain.exception.QuotaExceededException;
 import com.searchjob.subscription.domain.exception.SubscriptionNotFoundException;
@@ -14,7 +15,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -27,17 +27,32 @@ public class UsageApplicationService implements UsageUseCase {
 
     private final SubscriptionRepositoryPort subscriptionRepository;
     private final UsageCounterRepositoryPort usageCounterRepository;
+    private final TransactionPort transactionPort;
 
     public UsageApplicationService(SubscriptionRepositoryPort subscriptionRepository,
                                    UsageCounterRepositoryPort usageCounterRepository) {
+        this(subscriptionRepository, usageCounterRepository, TransactionPort.direct());
+    }
+
+    public UsageApplicationService(SubscriptionRepositoryPort subscriptionRepository,
+                                   UsageCounterRepositoryPort usageCounterRepository,
+                                   TransactionPort transactionPort) {
         this.subscriptionRepository = subscriptionRepository;
         this.usageCounterRepository = usageCounterRepository;
+        this.transactionPort = transactionPort != null ? transactionPort : TransactionPort.direct();
     }
 
     @Override
     public UsageResult consumeUsage(UUID userId, String featureKey, int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Quantity must be greater than zero");
+        }
+        return transactionPort.inTransaction(() -> consumeUsageInTransaction(userId, featureKey, quantity));
+    }
+
+    private UsageResult consumeUsageInTransaction(UUID userId, String featureKey, int quantity) {
         Instant now = Instant.now();
-        Subscription subscription = subscriptionRepository.findCurrentActiveByUserId(userId, now)
+        Subscription subscription = subscriptionRepository.findCurrentActiveByUserIdWithLock(userId, now)
                 .orElseThrow(() -> new SubscriptionNotFoundException(
                         "Không tìm thấy subscription đang hoạt động cho user: " + userId));
 
@@ -46,8 +61,8 @@ public class UsageApplicationService implements UsageUseCase {
         if ("UNLIMITED".equalsIgnoreCase(limitVal)) {
             UsageCounter counter = getOrCreateCounter(subscription, featureKey, now);
             counter.increment(quantity);
-            usageCounterRepository.save(counter);
-            return new UsageResult(featureKey, counter.getUsedCount(), Integer.MAX_VALUE, Integer.MAX_VALUE, true);
+            UsageCounter saved = usageCounterRepository.save(counter);
+            return new UsageResult(featureKey, saved.getUsedCount(), Integer.MAX_VALUE, Integer.MAX_VALUE, true);
         }
 
         if ("true".equalsIgnoreCase(limitVal)) {
@@ -70,8 +85,8 @@ public class UsageApplicationService implements UsageUseCase {
             }
 
             counter.increment(quantity);
-            usageCounterRepository.save(counter);
-            int newUsed = counter.getUsedCount();
+            UsageCounter saved = usageCounterRepository.save(counter);
+            int newUsed = saved.getUsedCount();
             int remaining = Math.max(0, effective - newUsed);
             log.info("Consumed {} units of {} for user {}. Remaining: {}", quantity, featureKey, userId, remaining);
             return new UsageResult(featureKey, newUsed, remaining, effective, false);

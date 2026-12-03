@@ -5,8 +5,9 @@ import com.searchjob.subscription.application.port.in.SubscriptionUseCase;
 import com.searchjob.subscription.application.port.out.PlanRepositoryPort;
 import com.searchjob.subscription.application.port.out.ProcessedEventRepositoryPort;
 import com.searchjob.subscription.application.port.out.SubscriptionRepositoryPort;
-import com.searchjob.subscription.application.port.out.UsageCounterRepositoryPort;
 import com.searchjob.subscription.application.port.out.SubscriptionLifecycleOutboxPort;
+import com.searchjob.subscription.application.port.out.TransactionPort;
+import com.searchjob.subscription.application.port.out.UsageCounterRepositoryPort;
 import com.searchjob.subscription.domain.exception.PlanNotFoundException;
 import com.searchjob.subscription.domain.model.Plan;
 import com.searchjob.subscription.domain.model.PlanFeature;
@@ -49,6 +50,7 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
     private final UsageCounterRepositoryPort usageCounterRepository;
     private final ProcessedEventRepositoryPort processedEventRepository;
     private final SubscriptionLifecycleOutboxPort lifecycleOutbox;
+    private final TransactionPort transactionPort;
 
     public SubscriptionApplicationService(
             SubscriptionRepositoryPort subscriptionRepository,
@@ -56,7 +58,7 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
             UsageCounterRepositoryPort usageCounterRepository,
             ProcessedEventRepositoryPort processedEventRepository) {
         this(subscriptionRepository, planRepository, usageCounterRepository,
-                processedEventRepository, null);
+                processedEventRepository, null, TransactionPort.direct());
     }
 
     public SubscriptionApplicationService(
@@ -65,11 +67,23 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
             UsageCounterRepositoryPort usageCounterRepository,
             ProcessedEventRepositoryPort processedEventRepository,
             SubscriptionLifecycleOutboxPort lifecycleOutbox) {
+        this(subscriptionRepository, planRepository, usageCounterRepository,
+                processedEventRepository, lifecycleOutbox, TransactionPort.direct());
+    }
+
+    public SubscriptionApplicationService(
+            SubscriptionRepositoryPort subscriptionRepository,
+            PlanRepositoryPort planRepository,
+            UsageCounterRepositoryPort usageCounterRepository,
+            ProcessedEventRepositoryPort processedEventRepository,
+            SubscriptionLifecycleOutboxPort lifecycleOutbox,
+            TransactionPort transactionPort) {
         this.subscriptionRepository = subscriptionRepository;
         this.planRepository = planRepository;
         this.usageCounterRepository = usageCounterRepository;
         this.processedEventRepository = processedEventRepository;
         this.lifecycleOutbox = lifecycleOutbox;
+        this.transactionPort = transactionPort != null ? transactionPort : TransactionPort.direct();
     }
 
     // ── Public use cases ────────────────────────────────────────────────────
@@ -77,14 +91,21 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
     @Override
     public SubscriptionView getCurrentSubscription(UUID userId) {
         Instant now = Instant.now();
-        Subscription subscription = subscriptionRepository.findCurrentActiveByUserId(userId, now)
-                .orElseGet(() -> provisionDefaultFreeSubscription(userId, now));
-        return toView(subscription);
+        Optional<Subscription> existing = transactionPort.inReadOnlyTransaction(() ->
+                subscriptionRepository.findCurrentActiveByUserId(userId, now));
+        Subscription subscription = existing.orElseGet(() -> provisionDefaultFreeSubscription(userId, now));
+        return transactionPort.inReadOnlyTransaction(() -> toView(subscription));
     }
 
     @Override
     public void activateSubscription(UUID userId, String userEmail, String planIdOrCode,
                                      UUID orderId, Instant paymentTime) {
+        transactionPort.inTransaction(() -> activateSubscriptionInTransaction(
+                userId, userEmail, planIdOrCode, orderId, paymentTime));
+    }
+
+    private void activateSubscriptionInTransaction(UUID userId, String userEmail, String planIdOrCode,
+                                                   UUID orderId, Instant paymentTime) {
         String eventKey = buildOrderEventKey(orderId);
 
         // Idempotency guard: skip if this payment was already processed
@@ -92,18 +113,37 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
             log.info("Event {} already processed (orderId={}). Skipping duplicate activation.", eventKey, orderId);
             return;
         }
+        if (orderId != null) {
+            Optional<Subscription> existingByOrder = subscriptionRepository.findByOrderId(orderId);
+            if (existingByOrder.isPresent()) {
+                log.info("Order {} already linked to a subscription. Skipping duplicate activation.", orderId);
+                recordProcessedEventIfAbsent(eventKey, orderId, existingByOrder.get().getId());
+                return;
+            }
+        }
 
         Plan plan = resolvePlan(planIdOrCode);
-        Instant effectiveStart = paymentTime != null ? paymentTime : Instant.now();
+        Instant now = Instant.now();
+        Instant effectiveStart = paymentTime != null ? paymentTime : now;
         int duration = plan.durationDays() != null ? plan.durationDays() : 30;
 
-        Optional<Subscription> existingOpt = subscriptionRepository.findCurrentActiveByUserId(userId, effectiveStart);
+        // Clear any overdue ACTIVE subscription rows before checking/inserting so uq_subscription_active_per_user holds.
+        subscriptionRepository.expireOverdueByUserId(userId, now);
+
+        // Lock active subscription row (FOR UPDATE) to serialize concurrent activations and quota mutations.
+        Optional<Subscription> existingOpt = subscriptionRepository.findCurrentActiveByUserIdWithLock(userId, now);
+
+        // Re-check idempotency after acquiring row lock in case a duplicate event committed while we waited.
+        if (eventKey != null && processedEventRepository.existsByEventKey(eventKey)) {
+            log.info("Event {} already processed while awaiting lock (orderId={}). Skipping.", eventKey, orderId);
+            return;
+        }
 
         Subscription result;
         if (existingOpt.isPresent()) {
             Subscription existing = existingOpt.get();
             if (existing.getPlan().id().equals(plan.id())) {
-                result = handleRenewal(existing, plan, duration, effectiveStart);
+                result = handleRenewal(existing, plan, duration, effectiveStart, now);
             } else {
                 result = handleUpgrade(existing, plan, duration, effectiveStart, orderId);
             }
@@ -118,6 +158,10 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
 
     @Override
     public int expireOverdueSubscriptions() {
+        return transactionPort.inTransaction(this::expireOverdueSubscriptionsInTransaction);
+    }
+
+    private int expireOverdueSubscriptionsInTransaction() {
         Instant now = Instant.now();
         List<Subscription> expired = subscriptionRepository.findExpired(now);
         if (expired.isEmpty()) {
@@ -153,29 +197,46 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
     // ── Internal helpers ─────────────────────────────────────────────────────
 
     private Subscription provisionDefaultFreeSubscription(UUID userId, Instant now) {
-        Plan freePlan = planRepository.findByCodeWithFeatures(DEFAULT_FREE_PLAN_CODE)
-                .orElseGet(() -> planRepository.findAllActiveWithFeatures().stream()
-                        .filter(p -> p.price().signum() == 0)
-                        .findFirst()
-                        .orElseThrow(() -> new IllegalStateException(
-                                "Không tìm thấy gói mặc định FREE trong hệ thống")));
+        try {
+            return transactionPort.inNewTransaction(() -> {
+                Optional<Subscription> existing = subscriptionRepository.findCurrentActiveByUserId(userId, now);
+                if (existing.isPresent()) {
+                    return existing.get();
+                }
+                subscriptionRepository.expireOverdueByUserId(userId, now);
 
-        int duration = freePlan.durationDays() != null ? freePlan.durationDays() : 30;
-        Subscription freeSub = new Subscription(
-                UUID.randomUUID(), userId, freePlan, null,
-                SubscriptionStatus.ACTIVE, now, now.plus(duration, ChronoUnit.DAYS));
-        // DataIntegrityViolationException (from uq_subscription_active_per_user index) is handled
-        // by the calling adapter which re-reads the existing subscription. See SecurityConfig comments.
-        freeSub = subscriptionRepository.save(freeSub);
-        log.info("Auto-provisioned default FREE subscription for user {}", userId);
-        return freeSub;
+                Plan freePlan = planRepository.findByCodeWithFeatures(DEFAULT_FREE_PLAN_CODE)
+                        .orElseGet(() -> planRepository.findAllActiveWithFeatures().stream()
+                                .filter(p -> p.price().signum() == 0)
+                                .findFirst()
+                                .orElseThrow(() -> new IllegalStateException(
+                                        "Không tìm thấy gói mặc định FREE trong hệ thống")));
+
+                int duration = freePlan.durationDays() != null ? freePlan.durationDays() : 30;
+                Subscription freeSub = new Subscription(
+                        UUID.randomUUID(), userId, freePlan, null,
+                        SubscriptionStatus.ACTIVE, now, now.plus(duration, ChronoUnit.DAYS));
+                Subscription saved = subscriptionRepository.save(freeSub);
+                log.info("Auto-provisioned default FREE subscription for user {}", userId);
+                return saved;
+            });
+        } catch (RuntimeException e) {
+            // [M-01] Concurrent provisioning may hit uq_subscription_active_per_user;
+            // REQUIRES_NEW rolled back cleanly, so re-read the winner's row in a fresh transaction.
+            log.warn("Concurrent free subscription provisioning fallback for user {}: {}", userId, e.getMessage());
+            return transactionPort.inReadOnlyTransaction(() ->
+                    subscriptionRepository.findCurrentActiveByUserId(userId, now))
+                    .orElseThrow(() -> e);
+        }
     }
 
-    private Subscription handleRenewal(Subscription existing, Plan plan, int duration, Instant effectiveStart) {
-        Instant newExpiry = existing.getExpiresAt().plus(duration, ChronoUnit.DAYS);
+    private Subscription handleRenewal(Subscription existing, Plan plan, int duration,
+                                       Instant effectiveStart, Instant now) {
+        Instant baseExpiry = existing.getExpiresAt().isAfter(now) ? existing.getExpiresAt() : now;
+        Instant newExpiry = baseExpiry.plus(duration, ChronoUnit.DAYS);
         existing.setExpiresAt(newExpiry);
 
-        // Roll over unused numeric quotas as bonus
+        // Roll over unused numeric quotas as bonus under row lock
         for (PlanFeature feature : plan.features()) {
             rollOverBonus(existing, feature, effectiveStart, newExpiry);
         }
@@ -185,7 +246,7 @@ public class SubscriptionApplicationService implements SubscriptionUseCase {
     private void rollOverBonus(Subscription sub, PlanFeature feature, Instant newStart, Instant newEnd) {
         try {
             int baseLimit = Integer.parseInt(feature.limitValue());
-            usageCounterRepository.findBySubscriptionIdAndFeatureKey(sub.getId(), feature.featureKey())
+            usageCounterRepository.findBySubscriptionIdAndFeatureKeyWithLock(sub.getId(), feature.featureKey())
                     .ifPresent(counter -> {
                         int remaining = Math.max(0, baseLimit + counter.getBonusLimit() - counter.getUsedCount());
                         counter.resetForRenewal(remaining, newStart, newEnd);

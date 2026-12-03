@@ -38,6 +38,6 @@ public class UsageCounterPersistenceAdapter implements UsageCounterRepositoryPor
     public UsageCounter save(UsageCounter counter) {
         var subscription = subscriptionRepository.getReferenceById(counter.getSubscriptionId());
         return SubscriptionPersistenceMapper.toDomain(
-                usageCounterRepository.save(SubscriptionPersistenceMapper.toEntity(counter, subscription)));
+                usageCounterRepository.saveAndFlush(SubscriptionPersistenceMapper.toEntity(counter, subscription)));
     }
 }

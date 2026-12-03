@@ -15,6 +15,11 @@ public interface SubscriptionRepositoryPort {
 
     Optional<Subscription> findCurrentActiveByUserId(UUID userId, Instant asOf);
 
+    /** Fetches the current active subscription with a database row-level write lock (FOR UPDATE). */
+    default Optional<Subscription> findCurrentActiveByUserIdWithLock(UUID userId, Instant asOf) {
+        return findCurrentActiveByUserId(userId, asOf);
+    }
+
     Optional<Subscription> findByOrderId(UUID orderId);
 
     Optional<Subscription> findById(UUID id);
@@ -24,4 +29,9 @@ public interface SubscriptionRepositoryPort {
     Subscription save(Subscription subscription);
 
     int bulkUpdateStatus(List<UUID> ids, SubscriptionStatus newStatus);
+
+    /** Marks overdue ACTIVE rows for a user as EXPIRED so active-per-user uniqueness is preserved. */
+    default int expireOverdueByUserId(UUID userId, Instant asOf) {
+        return 0;
+    }
 }

@@ -1,17 +1,20 @@
 package com.searchjob.notification.config;
 
 import com.searchjob.notification.security.StompJwtAuthenticationInterceptor;
+import com.searchjob.notification.security.WebSocketConnectionRegistry;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
-import org.springframework.web.socket.WebSocketHandler;
-import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
-import com.searchjob.notification.security.WebSocketConnectionRegistry;
+import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 
 import java.util.Arrays;
 
@@ -20,14 +23,17 @@ import java.util.Arrays;
 public class NotificationWebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final StompJwtAuthenticationInterceptor authenticationInterceptor;
     private final WebSocketConnectionRegistry connections;
+    private final TaskScheduler messageBrokerTaskScheduler;
     private final String[] allowedOrigins;
 
     public NotificationWebSocketConfig(
             StompJwtAuthenticationInterceptor authenticationInterceptor,
             WebSocketConnectionRegistry connections,
+            @Lazy @Qualifier("messageBrokerTaskScheduler") TaskScheduler messageBrokerTaskScheduler,
             @Value("${notification.websocket.allowed-origins}") String allowedOrigins) {
         this.authenticationInterceptor = authenticationInterceptor;
         this.connections = connections;
+        this.messageBrokerTaskScheduler = messageBrokerTaskScheduler;
         this.allowedOrigins = Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim).filter(value -> !value.isBlank()).toArray(String[]::new);
     }
@@ -39,7 +45,9 @@ public class NotificationWebSocketConfig implements WebSocketMessageBrokerConfig
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/queue").setHeartbeatValue(new long[]{10000, 10000});
+        registry.enableSimpleBroker("/queue")
+                .setHeartbeatValue(new long[]{10000, 10000})
+                .setTaskScheduler(messageBrokerTaskScheduler);
         registry.setUserDestinationPrefix("/user");
         registry.setApplicationDestinationPrefixes("/app");
     }
