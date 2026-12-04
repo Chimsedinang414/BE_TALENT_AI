@@ -36,12 +36,16 @@ public final class ElasticsearchJobQueries implements JobQueries {
 
   public PageResponse<JobSummaryResponse> search(JobSearchRequest q, Instant now) {
     var filters = filters(q);
+    if (Boolean.TRUE.equals(q.getHotOnly())) {
+      filters.add(term("isHot",true));
+      filters.add(range("hotUntil","gt",now.toString()));
+    }
     filters.add(term("eligible", true));
     filters.add(term("status", "ACTIVE"));
     filters.add(range("deadline", "gt", now.toString()));
     var result = elastic.page(bool(filters), sort(q), q.getPage(), q.getSize());
     return new PageResponse<>(
-        result.sources().stream().map(this::model).map(JobReadModel::summary).toList(),
+        result.sources().stream().map(this::model).map(m -> m.summary().at(now)).toList(),
         q.getPage(),
         q.getSize(),
         result.total(),

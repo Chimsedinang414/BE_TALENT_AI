@@ -67,7 +67,7 @@ public class SubscriptionOutboxPublisher {
 
     private void processBatch() {
         List<OutboxRow> rows = jdbc.query("""
-                SELECT id, aggregate_id, payload::text, retry_count
+                SELECT id, aggregate_id, payload::text, retry_count, event_type
                 FROM subscription.outbox
                 WHERE published_at IS NULL AND dead_lettered_at IS NULL
                 ORDER BY id
@@ -77,10 +77,10 @@ public class SubscriptionOutboxPublisher {
                 rs.getLong("id"),
                 rs.getString("aggregate_id"),
                 rs.getString("payload"),
-                rs.getInt("retry_count")));
+                rs.getInt("retry_count"),rs.getString("event_type")));
 
         for (OutboxRow row : rows) {
-            if (row.retryCount() >= maxRetries) {
+            if (row.retryCount() >= maxRetries && !row.eventType().startsWith("hot_post.")) {
                 routeToDlq(row, "Exceeded max outbox publish retries (" + maxRetries + ")");
                 continue;
             }
@@ -91,7 +91,7 @@ public class SubscriptionOutboxPublisher {
             } catch (Exception e) {
                 int nextRetry = row.retryCount() + 1;
                 String errMsg = truncateError(e.getMessage());
-                if (nextRetry >= maxRetries) {
+                if (nextRetry >= maxRetries && !row.eventType().startsWith("hot_post.")) {
                     jdbc.update("UPDATE subscription.outbox SET retry_count = ?, last_error = ? WHERE id = ?",
                             nextRetry, errMsg, row.id());
                     routeToDlq(row, errMsg);
@@ -138,5 +138,5 @@ public class SubscriptionOutboxPublisher {
         return message.length() > 1000 ? message.substring(0, 1000) : message;
     }
 
-    private record OutboxRow(long id, String aggregateId, String payload, int retryCount) {}
+    private record OutboxRow(long id, String aggregateId, String payload, int retryCount, String eventType) {}
 }

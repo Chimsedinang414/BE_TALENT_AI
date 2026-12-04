@@ -108,3 +108,13 @@ VietQR is a QR format, not a payment processor; it does not send callbacks itsel
 Casso's integration guidance: [Webhook V2 setup](https://flow.casso.vn/docs/v3/webhook/thiet-lap-webhook-thu-cong/) and [signature verification format](https://github.com/CassoHQ/casso-webhook-v2-verify-signature).
 
 The payment link returned from order creation is for the selected provider. Redirect/return URLs are user navigation only; confirm payment using the order status after the provider's signed callback is processed. Never use sandbox keys in production or commit provider credentials.
+
+
+### Company subscriptions and hot job postings
+
+Subscription checkout now binds the beneficiary company server-side and captures the
+purchased plan terms. BASIC includes 10 and PRO 50 hot-job activations per billing period;
+FREE includes none. Request promotion with `POST /api/v1/recruiter/jobs/{id}/hot` and a UUID
+`Idempotency-Key`, poll the same URL with GET, and filter public jobs with `hotOnly=true`.
+See the [API contract](contracts/company-subscriptions.openapi.yaml) and
+[rollout, policies and PostgreSQL test runner](tests/hot-jobs/README.md).

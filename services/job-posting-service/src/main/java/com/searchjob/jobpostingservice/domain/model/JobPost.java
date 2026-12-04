@@ -21,6 +21,13 @@ public class JobPost {
 
     private UUID companyId;
 
+    private boolean hot;
+    private Instant hotStartedAt;
+    private Instant hotUntil;
+    private UUID hotGrantId;
+    private UUID hotSubscriptionId;
+
+
     private JobCategory category;
 
     private String title;
@@ -94,6 +101,11 @@ public class JobPost {
     private UUID createdBy;
 
     private Long version;
+
+    public boolean effectiveHot(Instant now) {
+        return hot && hotUntil != null && hotUntil.isAfter(now) && !isDeleted
+                && status == PostStatus.ACTIVE && deadline != null && deadline.isAfter(now);
+    }
 
     public void addSkill(Skill skill) {
         JobRequirementSkill requirement = new JobRequirementSkill();

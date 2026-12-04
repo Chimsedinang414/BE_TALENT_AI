@@ -31,7 +31,7 @@ public class JobPostPersistenceAdapter implements com.searchjob.jobpostingservic
         return repository.exists(JobSpecifications.visible(now).and((root, query, cb) -> cb.equal(root.get("jobPostId"), id)));
     }
     public PageResponse<com.searchjob.jobpostingservice.application.result.JobSummaryResponse> search(JobSearchRequest filter, Instant now) {
-        var page = repository.findAll(JobSpecifications.visible(now).and(JobSpecifications.filters(filter)), pageable(filter));
+        var page = repository.findAll(JobSpecifications.visible(now).and(JobSpecifications.hot(filter, now)).and(JobSpecifications.filters(filter)), pageable(filter));
         return PageMapping.from(page.map(entity -> com.searchjob.jobpostingservice.application.result.JobSummaryResponse.from(
                 JobPersistenceMapper.toSummaryDomain(entity))));
     }

@@ -27,6 +27,7 @@ public class JobSearchRequest {
     private JobType jobType;
     private WorkMode workMode;
     private UUID companyId;
+    private Boolean hotOnly;
     private int page = 0;
     private int size = 20;
     private String sort = "publishedAt,desc";

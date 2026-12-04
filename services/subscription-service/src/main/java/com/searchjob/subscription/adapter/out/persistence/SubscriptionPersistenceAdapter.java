@@ -66,6 +66,7 @@ public class SubscriptionPersistenceAdapter implements SubscriptionRepositoryPor
         var entity = existingOpt
                 .map(existing -> {
                     existing.setPlan(plan);
+                    existing.setCompanyId(subscription.getCompanyId());
                     existing.setOrderId(subscription.getOrderId());
                     existing.setStatus(targetStatus);
                     existing.setStartedAt(subscription.getStartedAt());

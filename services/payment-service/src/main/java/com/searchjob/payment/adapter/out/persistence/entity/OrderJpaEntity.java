@@ -31,6 +31,13 @@ public class OrderJpaEntity {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
+    @Column(name = "company_id")
+    private UUID companyId;
+
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "plan_snapshot", columnDefinition = "jsonb")
+    private com.searchjob.payment.domain.model.PurchasedPlan planSnapshot;
+
     @Column(name = "user_email", length = 255)
     private String userEmail;
 
@@ -107,6 +114,11 @@ public class OrderJpaEntity {
     public void setId(UUID id) { this.id = id; }
     public Long getOrderCode() { return orderCode; }
     public void setOrderCode(Long orderCode) { this.orderCode = orderCode; }
+    public UUID getCompanyId() { return companyId; }
+    public void setCompanyId(UUID value) { companyId = value; }
+    public com.searchjob.payment.domain.model.PurchasedPlan getPlanSnapshot() { return planSnapshot; }
+    public void setPlanSnapshot(com.searchjob.payment.domain.model.PurchasedPlan value) { planSnapshot = value; }
+
     public UUID getUserId() { return userId; }
     public void setUserId(UUID userId) { this.userId = userId; }
     public String getUserEmail() { return userEmail; }

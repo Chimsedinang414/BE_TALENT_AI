@@ -35,6 +35,47 @@ public class SubscriptionCatalogRestAdapter implements SubscriptionPlanCatalogPo
         this.restClient = restClient;
     }
 
+    @Override
+    public com.searchjob.payment.domain.model.PurchasedPlan planForPurchase(String itemId) {
+        if (subscriptionServiceUrl.isBlank()) throw new IllegalStateException("Subscription catalog URL is required");
+        String body;
+        try {
+            body = restClient.get().uri(subscriptionServiceUrl.replaceAll("/+$", "") + "/api/v1/plans")
+                    .retrieve().body(String.class);
+        } catch (org.springframework.web.client.RestClientException ex) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"PLAN_CATALOG_UNAVAILABLE",ex);
+        }
+        try {
+            for (JsonNode plan : objectMapper.readTree(body)) {
+                if (!itemId.equalsIgnoreCase(plan.path("id").asText())
+                        && !itemId.equalsIgnoreCase(plan.path("code").asText())) continue;
+                BigDecimal price = new BigDecimal(plan.path("price").asText());
+                if (!plan.path("isActive").asBoolean(plan.path("active").asBoolean(true)) || price.signum() <= 0)
+                    throw new com.searchjob.payment.domain.exception.PaymentException("PLAN_NOT_FOUND","Plan is not purchasable");
+                var features = new java.util.LinkedHashMap<String, String>();
+                if (plan.path("features").isObject()) {
+                    plan.path("features").fields().forEachRemaining(entry ->
+                            features.put(entry.getKey(), entry.getValue().asText()));
+                } else {
+                    for (JsonNode feature : plan.path("features"))
+                        features.put(feature.path("featureKey").asText(), feature.path("limitValue").asText());
+                }
+                int duration = plan.path("durationDays").asInt();
+                if (duration <= 0 || !features.containsKey("HOT_POSTS"))
+                    throw new IllegalStateException("Plan terms are incomplete; deploy subscription migrations first");
+                if (!"VND".equals(plan.path("currency").asText("VND")))
+                    throw new com.searchjob.payment.domain.exception.PaymentException("PLAN_CURRENCY_UNSUPPORTED","Only VND plans are supported");
+                return new com.searchjob.payment.domain.model.PurchasedPlan(
+                        java.util.UUID.fromString(plan.path("id").asText()), plan.path("code").asText(),
+                        plan.path("name").asText(), price, plan.path("currency").asText("VND"), duration, features);
+            }
+            throw new com.searchjob.payment.domain.exception.PaymentException("PLAN_NOT_FOUND","Subscription plan not found: " + itemId);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            throw new IllegalStateException("Invalid subscription catalog response", ex);
+        }
+    }
+
     private static RestClient buildDefaultRestClient() {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(2));

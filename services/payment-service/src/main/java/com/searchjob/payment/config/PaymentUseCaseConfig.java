@@ -46,6 +46,8 @@ public class PaymentUseCaseConfig {
             OrderPersistencePort orderRepository,
             PaymentGatewayResolverPort gatewayResolver,
             PricingUseCase pricingUseCase,
+            com.searchjob.payment.application.port.out.CompanyOwnershipPort companyOwnership,
+            SubscriptionPlanCatalogPort planCatalog,
             ObjectProvider<IdempotencyPersistencePort> idempotencyPortProvider,
             ObjectProvider<TransactionPersistencePort> transactionPortProvider,
             EventPayloadSerializerPort payloadSerializer,
@@ -60,7 +62,7 @@ public class PaymentUseCaseConfig {
                 payloadSerializer,
                 transactionPort,
                 orderExpiryMinutes
-        );
+        ).withCompanyCatalog(companyOwnership, planCatalog);
     }
 
     @Bean

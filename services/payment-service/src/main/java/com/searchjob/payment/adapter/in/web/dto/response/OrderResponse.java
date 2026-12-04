@@ -54,7 +54,8 @@ public record OrderResponse(
         Instant createdAt,
 
         @Schema(description = "Thời gian cập nhật gần nhất", example = "2026-11-01T15:15:00Z")
-        Instant updatedAt
+        Instant updatedAt,
+        UUID companyId
 ) {
     public static OrderResponse from(Order order) {
         return new OrderResponse(
@@ -72,7 +73,8 @@ public record OrderResponse(
                 order.getQrCodeUrl(),
                 order.getExpiresAt(),
                 order.getCreatedAt(),
-                order.getUpdatedAt()
+                order.getUpdatedAt(),
+                order.getCompanyId()
         );
     }
 }

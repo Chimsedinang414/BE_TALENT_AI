@@ -208,6 +208,7 @@ services:
     ports:
       - "127.0.0.1:${COMPANY_SERVICE_PORT:-3003}:3003"
     environment:
+      - APP_INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-}
       - JOBS_SERVICE_URL=http://job-posting-service:3004
       - REPORT_MODERATION_SERVICE_TOKEN=${REPORT_MODERATION_SERVICE_TOKEN:-}
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
@@ -520,6 +521,8 @@ services:
     ports:
       - "127.0.0.1:${PAY_SERVICE_PORT:-3008}:3008"
     environment:
+      - COMPANY_SERVICE_URL=http://company-service:3003
+      - APP_INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-}
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
@@ -595,6 +598,8 @@ services:
     ports:
       - "127.0.0.1:${SUB_SERVICE_PORT:-3009}:3009"
     environment:
+      - COMPANY_SERVICE_URL=http://company-service:3003
+      - APP_INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-}
       - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
       # subscription-service dùng JAVA_OPTS riêng trong Dockerfile — override tại đây
       - JAVA_OPTS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom

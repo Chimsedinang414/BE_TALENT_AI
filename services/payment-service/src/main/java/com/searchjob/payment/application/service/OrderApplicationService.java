@@ -53,6 +53,8 @@ public class OrderApplicationService implements OrderUseCases {
     private final EventPayloadSerializerPort payloadSerializer;
     private final TransactionPort transactionPort;
     private final int orderExpiryMinutes;
+    private com.searchjob.payment.application.port.out.CompanyOwnershipPort companyOwnership;
+    private com.searchjob.payment.application.port.out.SubscriptionPlanCatalogPort planCatalog;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public OrderApplicationService(OrderPersistencePort orderRepository,
@@ -73,15 +75,24 @@ public class OrderApplicationService implements OrderUseCases {
         this.orderExpiryMinutes = orderExpiryMinutes;
     }
 
+    public OrderApplicationService withCompanyCatalog(
+            com.searchjob.payment.application.port.out.CompanyOwnershipPort ownership,
+            com.searchjob.payment.application.port.out.SubscriptionPlanCatalogPort catalog) {
+        this.companyOwnership = java.util.Objects.requireNonNull(ownership);
+        this.planCatalog = java.util.Objects.requireNonNull(catalog);
+        return this;
+    }
+
     @Override
     public Order createOrder(CreateOrderCommand command) {
+        UUID companyId = companyOwnership != null ? companyOwnership.requireOwnedCompany(command.userId()) : null;
         String normalizedKey = normalizeIdempotencyKey(command.idempotencyKey());
         String provider = resolveProvider(command.paymentMethod());
 
         String requestHash = null;
         boolean keyClaimed = false;
         if (normalizedKey != null && idempotencyRepository != null) {
-            requestHash = calculateRequestHash(command, provider);
+            requestHash = calculateRequestHash(command, provider, companyId);
             Optional<Order> existingOrThrow = tryClaimOrResolveIdempotentOrder(normalizedKey, requestHash);
             if (existingOrThrow.isPresent()) {
                 return existingOrThrow.get();
@@ -91,8 +102,13 @@ public class OrderApplicationService implements OrderUseCases {
 
         Order pendingOrder = null;
         try {
-            BigDecimal verifiedAmount = pricingUseCase.resolvePrice(command.itemType(), command.itemId());
-            pricingUseCase.validatePrice(command.itemType(), command.itemId(), command.amount());
+            com.searchjob.payment.domain.model.PurchasedPlan terms =
+                    planCatalog != null && command.itemType() == com.searchjob.payment.domain.model.ItemType.SUBSCRIPTION
+                            ? planCatalog.planForPurchase(command.itemId()) : null;
+            BigDecimal verifiedAmount = terms != null ? terms.price()
+                    : pricingUseCase.resolvePrice(command.itemType(), command.itemId());
+            if (command.amount() != null && command.amount().compareTo(verifiedAmount) != 0)
+                throw new com.searchjob.payment.domain.exception.PaymentException("PRICE_MISMATCH", "Price tampering detected: amount does not match current plan price");
 
             PaymentGatewayPort gateway = gatewayResolver.get(provider);
             long orderCode = generateUniqueOrderCode();
@@ -117,6 +133,8 @@ public class OrderApplicationService implements OrderUseCases {
             );
             draft.setPaymentProvider(provider);
             draft.setUserEmail(command.userEmail());
+            draft.setCompanyId(companyId);
+            draft.setPlanSnapshot(terms);
 
             pendingOrder = transactionPort.inTransaction(() -> orderRepository.saveOrder(draft));
             log.info("Created local pending order: id={}, orderCode={}, amount={}",
@@ -365,9 +383,9 @@ public class OrderApplicationService implements OrderUseCases {
         return code;
     }
 
-    private String calculateRequestHash(CreateOrderCommand command, String provider) {
+    private String calculateRequestHash(CreateOrderCommand command, String provider, UUID companyId) {
         String raw = command.userId() + "|" + command.itemType() + "|" + command.itemId() + "|"
-                + command.amount() + "|" + provider;
+                + command.amount() + "|" + provider + (companyId != null ? "|" + companyId : "");
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(raw.getBytes(StandardCharsets.UTF_8));

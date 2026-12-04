@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://searchjob.platform/events/hot-post-events.schema.json",
+  "title": "Durable company hot-post workflow",
+  "type": "object",
+  "required": ["eventId", "eventType", "timestamp", "payload"],
+  "properties": {
+    "eventId": {"type": "string", "format": "uuid"},
+    "eventType": {"enum": ["hot_post.requested", "hot_post.granted", "hot_post.rejected", "hot_post.revoked", "hot_post.release_requested"]},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "payload": {
+      "type": "object",
+      "properties": {
+        "requestId": {"type": "string", "format": "uuid"},
+        "companyId": {"type": "string", "format": "uuid"},
+        "jobId": {"type": "string", "format": "uuid"},
+        "grantId": {"type": "string", "format": "uuid"},
+        "periodId": {"type": "string", "format": "uuid"},
+        "subscriptionId": {"type": "string", "format": "uuid"},
+        "deadline": {"type": "string", "format": "date-time"},
+        "hotUntil": {"type": "string", "format": "date-time"},
+        "errorCode": {"type": "string"}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"eventType": {"const": "hot_post.requested"}}},
+      "then": {"properties": {"payload": {"required": ["requestId", "companyId", "jobId", "deadline"]}}}
+    },
+    {
+      "if": {"properties": {"eventType": {"const": "hot_post.granted"}}},
+      "then": {"properties": {"payload": {"required": ["requestId", "companyId", "jobId", "grantId", "periodId", "subscriptionId", "hotUntil"]}}}
+    },
+    {
+      "if": {"properties": {"eventType": {"const": "hot_post.rejected"}}},
+      "then": {"properties": {"payload": {"required": ["requestId", "companyId", "jobId", "errorCode"]}}}
+    },
+    {
+      "if": {"properties": {"eventType": {"const": "hot_post.revoked"}}},
+      "then": {"properties": {"payload": {"required": ["companyId", "jobId", "grantId"]}}}
+    },
+    {
+      "if": {"properties": {"eventType": {"const": "hot_post.release_requested"}}},
+      "then": {"properties": {"payload": {"required": ["grantId"]}}}
+    }
+  ]
+}

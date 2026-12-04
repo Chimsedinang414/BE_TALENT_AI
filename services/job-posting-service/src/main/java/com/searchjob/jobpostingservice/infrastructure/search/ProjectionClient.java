@@ -98,9 +98,9 @@ public final class ProjectionClient {
             "salaryMax",
             "version",
             "cdcLsn")) props.put(key, Map.of("type", "long"));
-    for (String key : List.of("createdAt", "updatedAt", "publishedAt", "deadline"))
+    for (String key : List.of("createdAt", "updatedAt", "publishedAt", "deadline", "hotUntil"))
       props.put(key, Map.of("type", "date_nanos"));
-    for (String key : List.of("deleted", "eligible", "negotiable"))
+    for (String key : List.of("deleted", "eligible", "negotiable", "isHot"))
       props.put(key, Map.of("type", "boolean"));
     for (String key : List.of("experienceLevel", "jobType", "workMode", "sortName"))
       props.put(key, Map.of("type", "keyword"));
@@ -125,6 +125,8 @@ public final class ProjectionClient {
         && !(r.status() == 400
             && "resource_already_exists_exception"
                 .equals(r.body().path("error").path("type").asText()))) throw unavailable();
+    var mapping = request("PUT", "/" + index + "/_mapping", Map.of("properties", props));
+    if (mapping.status() < 200 || mapping.status() >= 300) throw unavailable();
     initialized = true;
   }
 

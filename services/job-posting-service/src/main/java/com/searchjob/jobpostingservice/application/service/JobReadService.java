@@ -38,7 +38,7 @@ public final class JobReadService implements JobReadUseCase {
     return queries
         .findById(id)
         .filter(m -> m.visible(clock.instant()))
-        .map(JobReadModel::publicData)
+        .map(m -> m.publicData().at(clock.instant()))
         .orElseThrow(JobPostService::notFound);
   }
 }

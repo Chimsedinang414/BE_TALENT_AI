@@ -31,6 +31,9 @@ public class Subscription {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
+    @Column(name = "company_id")
+    private UUID companyId;
+
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "plan_id", nullable = false)
     private Plan plan;
@@ -101,6 +104,9 @@ public class Subscription {
     public void setId(UUID id) {
         this.id = id;
     }
+
+    public UUID getCompanyId() { return companyId; }
+    public void setCompanyId(UUID companyId) { this.companyId = companyId; }
 
     public UUID getUserId() {
         return userId;

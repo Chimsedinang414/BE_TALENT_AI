@@ -28,6 +28,7 @@ public class JobSearchRequest {
     private JobType jobType;
     private WorkMode workMode;
     private UUID companyId;
+    private Boolean hotOnly;
     @Min(0) @Max(10000) private int page = 0;
     @Min(1) @Max(100) private int size = 20;
     @NotNull @Pattern(regexp = "(createdAt|publishedAt|salaryMin|salaryMax|deadline),(asc|desc)")
@@ -59,6 +60,7 @@ public class JobSearchRequest {
         result.setJobType(getJobType());
         result.setWorkMode(getWorkMode());
         result.setCompanyId(getCompanyId());
+        result.setHotOnly(getHotOnly());
         result.setPage(getPage());
         result.setSize(getSize());
         result.setSort(getSort());

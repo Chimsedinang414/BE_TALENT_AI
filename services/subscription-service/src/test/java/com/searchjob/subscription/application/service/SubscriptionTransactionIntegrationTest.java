@@ -46,11 +46,17 @@ import static org.mockito.Mockito.reset;
 @ActiveProfiles("test")
 class SubscriptionTransactionIntegrationTest {
 
-    @Autowired
     private SubscriptionUseCase subscriptionUseCase;
 
-    @Autowired
     private UsageUseCase usageUseCase;
+
+    // Retain transactional regression coverage for the legacy user-based use cases.
+    // The production company/period flow is covered by CompanySubscriptionPostgresTest.
+    @Autowired private com.searchjob.subscription.application.port.out.SubscriptionRepositoryPort subscriptionPort;
+    @Autowired private com.searchjob.subscription.application.port.out.PlanRepositoryPort planPort;
+    @Autowired private com.searchjob.subscription.application.port.out.UsageCounterRepositoryPort usagePort;
+    @Autowired private com.searchjob.subscription.application.port.out.ProcessedEventRepositoryPort processedPort;
+    @Autowired private com.searchjob.subscription.application.port.out.TransactionPort transactionPort;
 
     @Autowired
     private PlanRepository planRepository;
@@ -75,6 +81,8 @@ class SubscriptionTransactionIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        subscriptionUseCase=new SubscriptionApplicationService(subscriptionPort,planPort,usagePort,processedPort,lifecycleOutbox,transactionPort);
+        usageUseCase=new UsageApplicationService(subscriptionPort,usagePort,transactionPort);
         reset(lifecycleOutbox);
         jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS subscription.outbox (

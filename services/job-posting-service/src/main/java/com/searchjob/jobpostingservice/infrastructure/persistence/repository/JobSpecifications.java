@@ -44,6 +44,11 @@ public final class JobSpecifications {
             return cb.equal(root.get("status"), status);
         };
     }
+    public static Specification<JobPost> hot(JobSearchRequest filter, Instant now) {
+        return (root, query, cb) -> Boolean.TRUE.equals(filter.getHotOnly())
+                ? cb.and(cb.isTrue(root.get("hot")),cb.greaterThan(root.get("hotUntil"),now))
+                : cb.conjunction();
+    }
     public static Specification<JobPost> filters(JobSearchRequest filter) {
         return (root, query, cb) -> {
             var predicates = new java.util.ArrayList<Predicate>();
