@@ -64,7 +64,7 @@ function setup(preview) {
         async findPreviewByInput(candidate, job, cv, jobVersion, hash, modelVersion) {
             assert.deepEqual(
                 [candidate, job, cv, jobVersion, hash, modelVersion],
-                [applicantId, jobId, cvId, 3, cvHash, "v1"],
+                [applicantId, jobId, cvId, 3, cvHash, "v1:required-skills-v1"],
             );
             return preview;
         },
@@ -79,7 +79,7 @@ function setup(preview) {
 test("application reuses a scored preview without calling AI", async () => {
     const preview = MatchResult.createPreview({
         id: "123e4567-e89b-42d3-a456-426614174006",
-        candidateId: applicantId, cvId, jobId, jobVersion: 3, cvHash, modelVersion: "v1",
+        candidateId: applicantId, cvId, jobId, jobVersion: 3, cvHash, modelVersion: "v1:required-skills-v1",
     });
     preview.markScored(details);
     const context = setup(preview);
@@ -97,7 +97,7 @@ test("application reuses a scored preview without calling AI", async () => {
 test("application calls AI when no scored preview is available", async () => {
     for (const preview of [null, MatchResult.createPreview({
         id: "123e4567-e89b-42d3-a456-426614174007",
-        candidateId: applicantId, cvId, jobId, jobVersion: 3, cvHash, modelVersion: "v1",
+        candidateId: applicantId, cvId, jobId, jobVersion: 3, cvHash, modelVersion: "v1:required-skills-v1",
     })]) {
         const context = setup(preview);
         assert.equal(await context.service.process(event), "processed");

@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { getMatchingModelVersion } from "../../config/matching-model-version.js";
 import { scoreAndFinalize } from "./matching-scoring.service.js";
 import { MatchResult } from "../domain/match-result.js";
 import type { CandidateResumeProvider } from "../ports/candidate-resume.provider.js";
@@ -12,7 +13,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 @Injectable()
 export class CandidatePreviewService {
-    private readonly modelVersion = process.env.MATCHING_MODEL_VERSION ?? "v1";
+    private readonly modelVersion = getMatchingModelVersion();
 
     constructor(
         @Inject(MATCH_RESULT_REPOSITORY) private readonly results: MatchResultRepository,

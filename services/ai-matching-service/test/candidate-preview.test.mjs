@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { MatchResult } from "../dist/core/domain/match-result.js";
 import { CandidatePreviewService } from "../dist/core/application/candidate-preview.service.js";
 import { AiServerScorer } from "../dist/adapters/out/ai/ai-server.scorer.js";
 import { CandidateResumeClient } from "../dist/adapters/out/profile/candidate-resume.client.js";
@@ -51,6 +52,14 @@ test("preview reuses a score only while CV, job and model inputs match", async (
     const scorer = {
         async score() { scoreCalls++; return details; },
     };
+    // A score from before explicit required skills must be recomputed.
+    const legacy = MatchResult.createPreview({
+        id: "123e4567-e89b-42d3-a456-426614174099",
+        candidateId, cvId: resumeVersionId, jobId, jobVersion, cvHash,
+        modelVersion: process.env.MATCHING_MODEL_VERSION ?? "v1",
+    });
+    legacy.markScored({ ...details, score: 100 });
+    saved.push(legacy);
     const service = new CandidatePreviewService(repository, resumes, jobs, scorer);
 
     const first = await service.create(cvId, jobId, "Bearer candidate-token");

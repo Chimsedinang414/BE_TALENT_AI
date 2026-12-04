@@ -18,7 +18,11 @@ router.use('/api/v1/recruiter/jobs/:id/applications', createProxy(services.app))
  * Mỗi prefix được forward tới upstream service tương ứng.
  */
 for (const { prefix, target } of routes) {
-  router.use(prefix, createProxy(target));
+  const options = prefix === '/api/v1/matching' ? {
+    proxyTimeoutMs: Number(process.env.GATEWAY_MATCHING_PROXY_TIMEOUT_MS || 270000),
+    requestTimeoutMs: Number(process.env.GATEWAY_MATCHING_REQUEST_TIMEOUT_MS || 275000),
+  } : {};
+  router.use(prefix, createProxy(target, options));
 }
 
 /**

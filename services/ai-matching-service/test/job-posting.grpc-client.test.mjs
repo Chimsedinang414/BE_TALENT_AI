@@ -47,7 +47,7 @@ test("gets the current job and its version over gRPC", async () => {
         assert.equal(job.version, 7);
         assert.match(job.jobDescription, /Xây dựng giao diện web/);
         assert.match(job.jobDescription, /Biết React/);
-        assert.match(job.jobDescription, /React, TypeScript/);
+        assert.match(job.jobDescription, /^Kỹ năng bắt buộc: React, TypeScript$/m);
         currentVersion = 0;
         const initialJob = await client.getCurrentJob(jobId);
         assert.equal(initialJob.version, 0);
