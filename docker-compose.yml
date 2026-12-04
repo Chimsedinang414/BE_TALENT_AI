@@ -32,6 +32,8 @@ services:
       - JOBS_SERVICE_URL=http://job-posting-service:3004
       - APP_SERVICE_URL=http://application-service:3005
       - AI_SERVICE_URL=http://ai-matching-service:3006
+      - GATEWAY_MATCHING_PROXY_TIMEOUT_MS=${GATEWAY_MATCHING_PROXY_TIMEOUT_MS:-270000}
+      - GATEWAY_MATCHING_REQUEST_TIMEOUT_MS=${GATEWAY_MATCHING_REQUEST_TIMEOUT_MS:-275000}
       - NTF_SERVICE_URL=http://notification-service:3007
       - PAY_SERVICE_URL=http://payment-service:3008
       - SUB_SERVICE_URL=http://subscription-service:3009
@@ -427,6 +429,7 @@ services:
       - SUBSCRIPTION_SERVICE_URL=http://subscription-service:3009
       - AI_SERVER_URL=${AI_SERVER_URL:?Set AI_SERVER_URL in .env}
       - AI_SERVER_TOKEN=${AI_SERVER_TOKEN:?Set AI_SERVER_TOKEN in .env}
+      - AI_TIMEOUT_MS=${AI_TIMEOUT_MS:-60000}
       - MATCHING_MODEL_VERSION=${MATCHING_MODEL_VERSION:-v1}
       - VECTOR_DB_HOST=${VECTOR_DB_HOST:-localhost}
       - VECTOR_DB_PORT=${VECTOR_DB_PORT:-19530}

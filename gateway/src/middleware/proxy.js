@@ -2,8 +2,8 @@
 
 const { createProxyMiddleware } = require('http-proxy-middleware');
 
-const DEFAULT_PROXY_TIMEOUT_MS = parseInt(process.env.GATEWAY_PROXY_TIMEOUT_MS || '30000', 10);
-const DEFAULT_REQUEST_TIMEOUT_MS = parseInt(process.env.GATEWAY_REQUEST_TIMEOUT_MS || '35000', 10);
+const DEFAULT_PROXY_TIMEOUT_MS = parseInt(process.env.GATEWAY_PROXY_TIMEOUT_MS || '80000', 10);
+const DEFAULT_REQUEST_TIMEOUT_MS = parseInt(process.env.GATEWAY_REQUEST_TIMEOUT_MS || '85000', 10);
 const CB_FAILURE_THRESHOLD = parseInt(process.env.GATEWAY_CB_FAILURE_THRESHOLD || '5', 10);
 const CB_RESET_TIMEOUT_MS = parseInt(process.env.GATEWAY_CB_RESET_TIMEOUT_MS || '30000', 10);
 
@@ -73,14 +73,14 @@ function isTimeoutError(err) {
  * @param {string} target - URL của upstream service (vd: http://auth-service:3001)
  * @returns {import('express').RequestHandler}
  */
-function createProxy(target) {
+function createProxy(target, options = {}) {
   getOrCreateBreaker(target);
 
   const proxyMiddleware = createProxyMiddleware({
     target,
     changeOrigin: true,
-    proxyTimeout: DEFAULT_PROXY_TIMEOUT_MS,
-    timeout: DEFAULT_REQUEST_TIMEOUT_MS,
+    proxyTimeout: options.proxyTimeoutMs ?? DEFAULT_PROXY_TIMEOUT_MS,
+    timeout: options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
     pathRewrite: (_path, req) => req.originalUrl,
     on: {
       proxyReq: (proxyReq, req) => {
