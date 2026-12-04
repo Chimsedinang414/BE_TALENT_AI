@@ -7,6 +7,8 @@ public class Subscription {
 
     private final UUID id;
     private final UUID userId;
+
+    private UUID companyId;
     private final Plan plan;
     private final UUID orderId;
     private SubscriptionStatus status;
@@ -25,6 +27,9 @@ public class Subscription {
     }
 
     public UUID getId() { return id; }
+    public UUID getCompanyId() { return companyId; }
+    public void setCompanyId(UUID companyId) { this.companyId = companyId; }
+
     public UUID getUserId() { return userId; }
     public Plan getPlan() { return plan; }
     public UUID getOrderId() { return orderId; }

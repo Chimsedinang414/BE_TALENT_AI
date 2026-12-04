@@ -16,6 +16,11 @@ public final class JobPersistenceMapper {
         var result = new JobPost();
         result.setJobPostId(source.getJobPostId());
         result.setCompanyId(source.getCompanyId());
+        result.setHot(source.isHot());
+        result.setHotStartedAt(source.getHotStartedAt());
+        result.setHotUntil(source.getHotUntil());
+        result.setHotGrantId(source.getHotGrantId());
+        result.setHotSubscriptionId(source.getHotSubscriptionId());
         result.setTitle(source.getTitle());
         result.setDescription(source.getDescription());
         result.setRequirements(source.getRequirements());

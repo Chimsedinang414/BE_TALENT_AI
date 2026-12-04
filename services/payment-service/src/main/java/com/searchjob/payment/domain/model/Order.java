@@ -14,6 +14,10 @@ public class Order {
     private UUID id;
     private Long orderCode;
     private UUID userId;
+
+    private UUID companyId;
+
+    private com.searchjob.payment.domain.model.PurchasedPlan planSnapshot;
     private String userEmail;
     private ItemType itemType;
     private String itemId;
@@ -117,6 +121,11 @@ public class Order {
     public void setId(UUID id) { this.id = id; }
     public Long getOrderCode() { return orderCode; }
     public void setOrderCode(Long orderCode) { this.orderCode = orderCode; }
+    public UUID getCompanyId() { return companyId; }
+    public void setCompanyId(UUID value) { companyId = value; }
+    public com.searchjob.payment.domain.model.PurchasedPlan getPlanSnapshot() { return planSnapshot; }
+    public void setPlanSnapshot(com.searchjob.payment.domain.model.PurchasedPlan value) { planSnapshot = value; }
+
     public UUID getUserId() { return userId; }
     public void setUserId(UUID userId) { this.userId = userId; }
     public String getUserEmail() { return userEmail; }

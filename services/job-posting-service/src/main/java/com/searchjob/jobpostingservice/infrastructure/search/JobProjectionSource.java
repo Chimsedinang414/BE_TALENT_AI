@@ -46,14 +46,16 @@ public class JobProjectionSource {
     var model =
         new JobReadModel(
             data,
-            job.getCategory() == null ? null : PublicJobResponse.from(job),
-            job.getCategory() == null ? null : JobSummaryResponse.from(job),
+            job.getCategory() == null ? null : PublicJobResponse.from(job, Instant.MIN),
+            job.getCategory() == null ? null : JobSummaryResponse.from(job, Instant.MIN),
             job.isDeleted(),
             eligible,
             job.getSkills().stream().map(s -> s.getSkill().getSkillName()).sorted().toList());
     var d = new LinkedHashMap<String, Object>();
     d.put("id", id);
     d.put("companyId", job.getCompanyId());
+    d.put("isHot",job.isHot());
+    d.put("hotUntil",job.getHotUntil());
     d.put("categoryId", data.categoryId());
     d.put("title", lower(data.title()));
     d.put("description", lower(data.description()));

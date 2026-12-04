@@ -2,8 +2,20 @@
 "info":
   "title": "Job Posting REST API"
   "version": "0.3.0"
-  "description": "REST contract for recruiter CRUD, lifecycle, public search, saved jobs and catalogs. Payment/quota is deferred. Admin job categories support optional company industry parents and industry-deletion events. All time values are ISO-8601 UTC. An Authorization header, if supplied on public routes, must still contain a valid access token."
+  "description": "REST contract for recruiter CRUD, lifecycle, public search, saved jobs and catalogs. Company subscription allowances support durable hot-post activation. Admin job categories support optional company industry parents and industry-deletion events. All time values are ISO-8601 UTC. An Authorization header, if supplied on public routes, must still contain a valid access token."
 "paths":
+  /api/v1/recruiter/jobs/{id}/hot:
+    $ref: './company-subscriptions.openapi.yaml#/paths/~1api~1v1~1recruiter~1jobs~1{id}~1hot'
+  /api/v1/subscriptions/me:
+    $ref: './company-subscriptions.openapi.yaml#/paths/~1api~1v1~1subscriptions~1me'
+  /api/v1/plans:
+    $ref: './company-subscriptions.openapi.yaml#/paths/~1api~1v1~1plans'
+  /api/v1/plans/{code}:
+    $ref: './company-subscriptions.openapi.yaml#/paths/~1api~1v1~1plans~1{code}'
+  /api/v1/orders:
+    $ref: './company-subscriptions.openapi.yaml#/paths/~1api~1v1~1orders'
+  /api/v1/orders/{id}:
+    $ref: './company-subscriptions.openapi.yaml#/paths/~1api~1v1~1orders~1{id}'
   /api/v1/reports/jobs:
     $ref: './report-moderation.openapi.yaml#/paths/~1api~1v1~1reports~1jobs'
   /api/v1/reports/my:
@@ -518,6 +530,11 @@
           "$ref": "#/components/responses/401"
       "description": "Only ACTIVE, future deadline, not deleted, and last known company eligibility is true. Company verification has no time limit; name or tax-code changes require verification again. Background synchronization preserves the last known state during Company outages. No REST call or write occurs in GET. Keyword matches literal case-insensitive substring of title or description; location is literal substring. Location ID filters match the same address without duplicate jobs. Legacy jobs need mapped IDs to match these filters. Numeric salary filters use inclusive range overlap, require salaryCurrency and exclude negotiable jobs. No currency conversion. Pagination uses zero-based offset and stable ID tie-breaker; concurrent mutations may shift pages."
       "parameters":
+        -
+          name: hotOnly
+          in: query
+          description: Return only currently effective hot jobs
+          schema: {type: boolean}
         -
           "$ref": "#/components/parameters/Page"
         -
@@ -1324,6 +1341,13 @@
         - "createdAt"
         - "updatedAt"
       "properties":
+        isHot:
+          type: boolean
+          description: Effective hot status at query time, including deadline and visibility
+        hotUntil:
+          type: string
+          format: date-time
+          nullable: true
         "title":
           "type": "string"
           "nullable": true
@@ -1469,6 +1493,13 @@
         - "deadline"
         - "publishedAt"
       "properties":
+        isHot:
+          type: boolean
+          description: Effective hot status at query time, including deadline and visibility
+        hotUntil:
+          type: string
+          format: date-time
+          nullable: true
         "jobPostId":
           "type": "string"
           "format": "uuid"
@@ -1551,6 +1582,13 @@
         - "skills"
         - "headCount"
       "properties":
+        isHot:
+          type: boolean
+          description: Effective hot status at query time, including deadline and visibility
+        hotUntil:
+          type: string
+          format: date-time
+          nullable: true
         "jobPostId":
           "type": "string"
           "format": "uuid"

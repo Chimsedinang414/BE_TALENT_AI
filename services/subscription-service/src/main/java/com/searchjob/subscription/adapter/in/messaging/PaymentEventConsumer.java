@@ -27,10 +27,17 @@ public class PaymentEventConsumer {
 
     private final SubscriptionUseCase subscriptionUseCase;
     private final ObjectMapper objectMapper;
+    private com.searchjob.subscription.application.port.in.CompanyHotPostUseCase companyHotPosts;
 
     public PaymentEventConsumer(SubscriptionUseCase subscriptionUseCase, ObjectMapper objectMapper) {
         this.subscriptionUseCase = subscriptionUseCase;
         this.objectMapper = objectMapper;
+    }
+
+    public PaymentEventConsumer(SubscriptionUseCase useCase, ObjectMapper mapper,
+            com.searchjob.subscription.application.port.in.CompanyHotPostUseCase hotPosts) {
+        this(useCase, mapper);
+        this.companyHotPosts=hotPosts;
     }
 
     @KafkaListener(
@@ -43,6 +50,11 @@ public class PaymentEventConsumer {
             String eventType = root.hasNonNull("eventType") ? root.get("eventType").asText()
                     : (root.hasNonNull("event_type") ? root.get("event_type").asText() : null);
 
+            if ("payment.refunded".equalsIgnoreCase(eventType)) {
+                if (companyHotPosts!=null && root.hasNonNull("orderId"))
+                    companyHotPosts.refundOrder(java.util.UUID.fromString(root.get("orderId").asText()));
+                return;
+            }
             if (eventType != null && !eventType.isBlank()
                     && !PAYMENT_COMPLETED_EVENT.equalsIgnoreCase(eventType)) {
                 log.debug("Ignoring payment event type: {}", eventType);
@@ -62,8 +74,24 @@ public class PaymentEventConsumer {
 
             log.info("Activating subscription for user={}, planItemId={}, orderId={}",
                     event.userId(), event.itemId(), event.orderId());
-            subscriptionUseCase.activateSubscription(
-                    event.userId(), event.userEmail(), event.itemId(), event.orderId(), event.timestamp());
+            if (root.hasNonNull("companyId")) {
+                var snapshot=root.path("planSnapshot");
+                com.searchjob.subscription.domain.model.Plan plan=null;
+                if (snapshot.isObject()) {
+                    var features=new java.util.ArrayList<com.searchjob.subscription.domain.model.PlanFeature>();
+                    snapshot.path("features").fields().forEachRemaining(entry->features.add(
+                            new com.searchjob.subscription.domain.model.PlanFeature(entry.getKey(),entry.getValue().asText())));
+                    plan=new com.searchjob.subscription.domain.model.Plan(
+                            java.util.UUID.fromString(snapshot.path("id").asText()),snapshot.path("code").asText(),
+                            snapshot.path("name").asText(),null,new java.math.BigDecimal(snapshot.path("price").asText()),
+                            snapshot.path("currency").asText(),snapshot.path("durationDays").asInt(),true,features);
+                }
+                subscriptionUseCase.activateCompanySubscription(java.util.UUID.fromString(root.get("companyId").asText()),
+                        event.userId(),event.userEmail(),event.itemId(),event.orderId(),event.timestamp(),plan);
+            } else {
+                subscriptionUseCase.activateSubscription(
+                        event.userId(), event.userEmail(), event.itemId(), event.orderId(), event.timestamp());
+            }
             log.info("Subscription activated for order={}", event.orderCode());
 
         } catch (JsonProcessingException e) {

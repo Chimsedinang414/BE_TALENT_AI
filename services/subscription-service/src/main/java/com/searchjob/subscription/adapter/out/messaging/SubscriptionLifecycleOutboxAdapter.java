@@ -32,6 +32,7 @@ public class SubscriptionLifecycleOutboxAdapter implements SubscriptionLifecycle
             payload.put("correlation_id", event.eventId());
             Map<String, Object> eventPayload = new HashMap<>();
             eventPayload.put("subscription_id", event.subscriptionId());
+            eventPayload.put("company_id",event.companyId());
             eventPayload.put("order_id", event.orderId());
             eventPayload.put("user_id", event.userId());
             eventPayload.put("user_email", event.userEmail());
@@ -66,6 +67,7 @@ public class SubscriptionLifecycleOutboxAdapter implements SubscriptionLifecycle
             eventPayload.put("user_id", event.userId());
             eventPayload.put("plan_name", event.planName());
             eventPayload.put("expires_at", event.expiresAt());
+            eventPayload.put("company_id",event.companyId());
             payload.put("payload", eventPayload);
             String json = objectMapper.writeValueAsString(payload);
             jdbcTemplate.update(

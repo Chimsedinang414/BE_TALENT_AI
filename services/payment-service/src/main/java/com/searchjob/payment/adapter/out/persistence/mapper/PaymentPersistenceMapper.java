@@ -44,6 +44,8 @@ public class PaymentPersistenceMapper {
         order.setPaymentProvider(entity.getPaymentProvider());
         order.setProviderOrderId(entity.getProviderOrderId());
         order.setUserEmail(entity.getUserEmail());
+        order.setCompanyId(entity.getCompanyId());
+        order.setPlanSnapshot(entity.getPlanSnapshot());
         order.setCreatedAt(entity.getCreatedAt());
         order.setUpdatedAt(entity.getUpdatedAt());
         return order;
@@ -58,6 +60,8 @@ public class PaymentPersistenceMapper {
         entity.setOrderCode(domain.getOrderCode());
         entity.setUserId(domain.getUserId());
         entity.setUserEmail(domain.getUserEmail());
+        entity.setCompanyId(domain.getCompanyId());
+        entity.setPlanSnapshot(domain.getPlanSnapshot());
         entity.setItemType(domain.getItemType());
         entity.setItemId(domain.getItemId());
         entity.setPaymentProvider(domain.getPaymentProvider());

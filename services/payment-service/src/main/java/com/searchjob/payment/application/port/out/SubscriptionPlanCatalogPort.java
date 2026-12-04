@@ -10,4 +10,8 @@ public interface SubscriptionPlanCatalogPort {
     }
 
     List<PlanPriceEntry> fetchPurchasablePlans();
+
+    default com.searchjob.payment.domain.model.PurchasedPlan planForPurchase(String itemId) {
+        throw new IllegalStateException("Purchasable plan terms are unavailable");
+    }
 }

@@ -5,11 +5,8 @@ import com.searchjob.payment.adapter.out.persistence.mapper.PaymentPersistenceMa
 import com.searchjob.payment.adapter.out.persistence.repository.IdempotencyKeyJpaRepository;
 import com.searchjob.payment.application.port.out.IdempotencyPersistencePort;
 import com.searchjob.payment.domain.model.IdempotencyRecord;
-import jakarta.persistence.EntityExistsException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import jakarta.persistence.PersistenceException;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -54,20 +51,18 @@ public class IdempotencyPersistenceAdapter implements IdempotencyPersistencePort
     @Override
     public boolean tryClaimKey(IdempotencyRecord placeholder) {
         jpaRepository.deleteIfExpired(placeholder.getKey(), Instant.now());
-        try {
-            IdempotencyKeyJpaEntity entity = mapper.toEntity(placeholder);
-            if (entityManager != null) {
-                entityManager.persist(entity);
-                entityManager.flush();
-            } else {
-                jpaRepository.saveAndFlush(entity);
-            }
-            return true;
-        } catch (EntityExistsException | DataIntegrityViolationException ex) {
-            return false;
-        } catch (PersistenceException ex) {
-            return false;
-        }
+        // A duplicate INSERT exception aborts a PostgreSQL transaction, so catching it
+        // and then querying the cached response is unsafe. Claim without raising a constraint error.
+        return entityManager.createNativeQuery("""
+                INSERT INTO payment.idempotency_keys(key,request_hash,response_status,response_body,expires_at)
+                VALUES (:key,:hash,:status,:body,:expiry) ON CONFLICT DO NOTHING
+                """)
+                .setParameter("key",placeholder.getKey())
+                .setParameter("hash",placeholder.getRequestHash())
+                .setParameter("status",placeholder.getResponseStatus())
+                .setParameter("body",placeholder.getResponseBody())
+                .setParameter("expiry",placeholder.getExpiresAt())
+                .executeUpdate()==1;
     }
 
     @Override

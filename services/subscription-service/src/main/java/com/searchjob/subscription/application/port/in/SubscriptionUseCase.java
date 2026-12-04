@@ -33,4 +33,10 @@ public interface SubscriptionUseCase {
      * Returns how many subscriptions were updated.
      */
     int expireOverdueSubscriptions();
+
+    default void activateCompanySubscription(UUID companyId, UUID userId, String userEmail, String planIdOrCode,
+                                              UUID orderId, Instant paymentTime,
+                                              com.searchjob.subscription.domain.model.Plan purchasedPlan) {
+        activateSubscription(userId, userEmail, planIdOrCode, orderId, paymentTime);
+    }
 }

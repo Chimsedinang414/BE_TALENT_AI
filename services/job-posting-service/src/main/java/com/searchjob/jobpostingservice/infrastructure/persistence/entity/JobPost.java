@@ -31,6 +31,14 @@ public class JobPost {
     @Column(nullable = false)
     private UUID companyId;
 
+    @Column(name = "is_hot", nullable = false)
+    private boolean hot;
+    private Instant hotStartedAt;
+    private Instant hotUntil;
+    private UUID hotGrantId;
+    private UUID hotSubscriptionId;
+
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private JobCategory category;
