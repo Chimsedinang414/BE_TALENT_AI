@@ -5,6 +5,12 @@ spring:
     name: job-posting-service
   kafka:
     bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
     consumer:
       group-id: ${JOBS_INDUSTRY_CONSUMER_GROUP:job-posting-industry-events}
       auto-offset-reset: earliest

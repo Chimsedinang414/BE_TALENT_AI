@@ -65,6 +65,12 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of("FORBIDDEN", "Bạn không có quyền thực hiện hành động này"));
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleUpstream(org.springframework.web.server.ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(ErrorResponse.of(
+                ex.getReason() != null ? ex.getReason() : "UPSTREAM_UNAVAILABLE", "Unable to resolve company access"));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
         log.error("Unhandled exception occurred in subscription-service: {}", ex.getMessage(), ex);

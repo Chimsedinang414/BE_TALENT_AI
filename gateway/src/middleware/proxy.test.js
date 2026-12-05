@@ -102,3 +102,35 @@ test('trips circuit breaker to OPEN after repeated 503 responses', async () => {
     await new Promise(resolve => upstream.close(resolve));
   }
 });
+
+test('allows a matching request to outlive a shorter default proxy timeout', async () => {
+  const oldTimeout = process.env.GATEWAY_PROXY_TIMEOUT_MS;
+  process.env.GATEWAY_PROXY_TIMEOUT_MS = '20';
+  let customProxy;
+  jest.isolateModules(() => { customProxy = require('./proxy'); });
+  if (oldTimeout === undefined) delete process.env.GATEWAY_PROXY_TIMEOUT_MS;
+  else process.env.GATEWAY_PROXY_TIMEOUT_MS = oldTimeout;
+  const upstream = http.createServer((_req, res) => {
+    setTimeout(() => res.end('scored'), 120);
+  });
+  let gateway;
+  try {
+    await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+    const app = express();
+    app.use('/api/v1/matching', customProxy(`http://127.0.0.1:${upstream.address().port}`, {
+      proxyTimeoutMs: 2000, requestTimeoutMs: 2500,
+    }));
+    gateway = app.listen(0, '127.0.0.1');
+    await new Promise(resolve => gateway.once('listening', resolve));
+    const response = await fetch(`http://127.0.0.1:${gateway.address().port}/api/v1/matching/previews`);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('scored');
+  } finally {
+    if (gateway) {
+      gateway.closeAllConnections();
+      await new Promise(resolve => gateway.close(resolve));
+    }
+    upstream.closeAllConnections();
+    await new Promise(resolve => upstream.close(resolve));
+  }
+});

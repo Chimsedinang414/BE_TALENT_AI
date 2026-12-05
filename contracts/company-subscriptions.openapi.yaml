@@ -1,0 +1,221 @@
+openapi: 3.0.3
+info:
+  title: Company subscriptions and hot job postings
+  version: 1.0.0
+  description: >-
+    Company owns the entitlement; JWT user is the purchaser/actor. BASIC grants 10
+    and PRO 50 hot activations per purchased period; FREE grants zero. A successful
+    hot activation is not refunded on close/delete. Same-plan renewal is queued
+    after the current period, without rollover. Changing plan starts a new period
+    immediately and revokes old hot grants, without proration. Existing JOB_BOOST
+    purchases do not activate this subscription allowance.
+paths:
+  /api/v1/recruiter/jobs/{id}/hot:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: requestHotJob
+      security: [{bearerAuth: []}]
+      description: >-
+        Requires RECRUITER and job_post:update or job_post:*. Company is resolved
+        server-side and must be active/verified. Job must be active and unexpired.
+        Submitting requests, polling, and transport retries never spend multiple
+        units for one granted job in the same period. Supply a new key after a
+        rejected request if a later purchase changes entitlement.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '202':
+          description: Durable request accepted, or a previous result returned
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HotPostOperation'}
+        '400': {description: Missing or malformed UUID header}
+        '401': {description: Authentication required}
+        '403': {description: Missing role/permission, locked user or ineligible company}
+        '404': {description: Job not owned by the caller's company}
+        '409': {description: Idempotency key was used for another job}
+        '412': {description: Job is not active or has expired}
+        '503': {description: Company service unavailable}
+    get:
+      operationId: getHotJobRequest
+      security: [{bearerAuth: []}]
+      description: >-
+        Requires RECRUITER and job_post:read or job_post:*. Poll latest request.
+        Terminal quota denial is REJECTED/HOT_POST_QUOTA_EXCEEDED in this response.
+        GRANTED records consumption history; actual hot display also requires
+        hotUntil in the future and current job visibility. Read job.isHot for display.
+      responses:
+        '200':
+          description: Latest operation or NONE
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HotPostOperation'}
+        '401': {description: Authentication required}
+        '403': {description: Missing role or permission}
+        '404': {description: Job not owned by the caller's company}
+  /api/v1/subscriptions/me:
+    get:
+      operationId: getCompanySubscription
+      security: [{bearerAuth: []}]
+      description: >-
+        RECRUITER/ADMIN. Resolves the authenticated user's company, provisions FREE
+        when needed, and returns the current billing period. Future renewal quota
+        cannot be spent early. HOT_POSTS cannot be consumed through the generic
+        internal usage endpoint; only the job-specific workflow can consume it.
+      responses:
+        '200':
+          description: Company subscription and current-period quotas
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Subscription'}
+        '401': {description: Authentication required}
+        '403': {description: Recruiter/admin role required}
+        '409': {description: COMPANY_REQUIRED - no owned company}
+        '503': {description: COMPANY_SERVICE_UNAVAILABLE}
+  /api/v1/plans:
+    get:
+      operationId: getSubscriptionPlans
+      responses:
+        '200':
+          description: Active plans with HOT_POSTS and other feature limits
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Plan'}}
+  /api/v1/plans/{code}:
+    get:
+      operationId: getSubscriptionPlan
+      parameters:
+        - {name: code, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Plan and current catalog terms
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Plan'}
+        '404': {description: Plan not found}
+  /api/v1/orders:
+    post:
+      operationId: createCompanyOrder
+      security: [{bearerAuth: []}]
+      description: >-
+        RECRUITER/ADMIN. Backend resolves company from JWT user; no companyId/userId
+        is accepted from the client. Captures catalog price, duration and features
+        before payment. Redirect is navigation only; signed provider webhook marks
+        order PAID, then subscription is activated asynchronously.
+      parameters:
+        - {name: Idempotency-Key, in: header, schema: {type: string, maxLength: 255}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itemType, itemId, returnUrl, cancelUrl]
+              properties:
+                itemType: {type: string, enum: [SUBSCRIPTION, CV_VIEW_CREDITS, JOB_BOOST]}
+                itemId: {type: string, example: BASIC}
+                amount: {type: number, description: Optional; must equal server catalog price}
+                description: {type: string, maxLength: 255}
+                paymentMethod: {type: string, default: VIETQR, enum: [VIETQR, CASSO, BANK, BANK_QR, MOMO, ZALOPAY, PAYOS]}
+                returnUrl: {type: string, format: uri}
+                cancelUrl: {type: string, format: uri}
+      responses:
+        '201':
+          description: Order and selected provider checkout link/QR
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '400': {description: Invalid request or PRICE_MISMATCH}
+        '401': {description: Authentication required}
+        '403': {description: Recruiter/admin role required}
+        '409': {description: Company required or concurrent/idempotency conflict}
+        '503': {description: Company ownership service unavailable}
+  /api/v1/orders/{id}:
+    get:
+      operationId: getCompanyOrder
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Purchaser-owned order; admin can inspect any order
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '403': {description: Access denied}
+        '404': {description: Order not found}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    HotPostOperation:
+      type: object
+      required: [jobId, status]
+      properties:
+        requestId: {type: string, format: uuid, nullable: true}
+        jobId: {type: string, format: uuid}
+        status: {type: string, enum: [NONE, PENDING, GRANTED, REJECTED]}
+        errorCode: {type: string, nullable: true, example: HOT_POST_QUOTA_EXCEEDED}
+        grantId: {type: string, format: uuid, nullable: true}
+        hotUntil: {type: string, format: date-time, nullable: true}
+    Plan:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string, example: BASIC}
+        name: {type: string}
+        description: {type: string, nullable: true}
+        price: {type: number, example: 499000}
+        currency: {type: string, example: VND}
+        durationDays: {type: integer, example: 30}
+        features:
+          type: object
+          additionalProperties: {oneOf: [{type: integer}, {type: boolean}, {type: string}]}
+          example: {HOT_POSTS: 10, MAX_POSTS: UNLIMITED, AI_MATCHING: true}
+    Subscription:
+      type: object
+      properties:
+        subscriptionId: {type: string, format: uuid}
+        companyId: {type: string, format: uuid}
+        periodId: {type: string, format: uuid, nullable: true}
+        plan:
+          type: object
+          properties: {code: {type: string}, name: {type: string}}
+        status: {type: string, example: ACTIVE}
+        startedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time, description: Current period end, not queued renewal end}
+        daysRemaining: {type: integer}
+        quotas:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              limit: {oneOf: [{type: integer}, {type: boolean}, {type: string}]}
+              used: {type: integer}
+              remaining: {oneOf: [{type: integer}, {type: boolean}, {type: string}]}
+    Order:
+      type: object
+      properties:
+        orderId: {type: string, format: uuid}
+        orderCode: {type: integer, format: int64}
+        userId: {type: string, format: uuid, description: Purchaser}
+        companyId: {type: string, format: uuid, nullable: true, description: Beneficiary; unresolved historical orders can be null}
+        itemType: {type: string}
+        itemId: {type: string}
+        paymentProvider: {type: string}
+        amount: {type: number}
+        currency: {type: string}
+        description: {type: string}
+        status: {type: string}
+        paymentUrl: {type: string, nullable: true}
+        qrCodeUrl: {type: string, nullable: true}
+        expiresAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}

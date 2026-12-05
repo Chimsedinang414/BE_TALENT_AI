@@ -23,19 +23,23 @@ final class SubscriptionPersistenceMapper {
     }
 
     static Subscription toDomain(com.searchjob.subscription.adapter.out.persistence.entity.Subscription entity) {
-        return new Subscription(entity.getId(), entity.getUserId(), toDomain(entity.getPlan()),
+        Subscription result = new Subscription(entity.getId(), entity.getUserId(), toDomain(entity.getPlan()),
                 entity.getOrderId(), SubscriptionStatus.valueOf(entity.getStatus().name()),
                 entity.getStartedAt(), entity.getExpiresAt());
+        result.setCompanyId(entity.getCompanyId());
+        return result;
     }
 
     static com.searchjob.subscription.adapter.out.persistence.entity.Subscription toEntity(
             Subscription subscription,
             com.searchjob.subscription.adapter.out.persistence.entity.Plan plan) {
-        return new com.searchjob.subscription.adapter.out.persistence.entity.Subscription(
+        var result = new com.searchjob.subscription.adapter.out.persistence.entity.Subscription(
                 subscription.getId(), subscription.getUserId(), plan, subscription.getOrderId(),
                 com.searchjob.subscription.adapter.out.persistence.entity.SubscriptionStatus
                         .valueOf(subscription.getStatus().name()),
                 subscription.getStartedAt(), subscription.getExpiresAt());
+        result.setCompanyId(subscription.getCompanyId());
+        return result;
     }
 
     static UsageCounter toDomain(com.searchjob.subscription.adapter.out.persistence.entity.UsageCounter entity) {

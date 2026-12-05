@@ -90,7 +90,7 @@ export class JobPostingGrpcClient implements CurrentJobProvider, OnModuleDestroy
             `Vị trí: ${response.title}`,
             `Mô tả công việc: ${response.description}`,
             `Yêu cầu: ${response.requirements}`,
-            response.required_skills?.length ? `Kỹ năng: ${response.required_skills.join(", ")}` : "",
+            response.required_skills?.length ? `Kỹ năng bắt buộc: ${response.required_skills.join(", ")}` : "",
             response.location ? `Địa điểm: ${response.location}` : "",
             response.employment_type ? `Hình thức: ${response.employment_type}` : "",
             response.experience_level ? `Cấp độ: ${response.experience_level}` : "",

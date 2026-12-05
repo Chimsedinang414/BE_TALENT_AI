@@ -105,26 +105,18 @@ public class SubscriptionUseCaseConfig {
     }
 
     @Bean
-    public SubscriptionUseCase subscriptionUseCase(
-            SubscriptionRepositoryPort subscriptionRepositoryPort,
-            PlanRepositoryPort planRepositoryPort,
-            UsageCounterRepositoryPort usageCounterRepositoryPort,
-            ProcessedEventRepositoryPort processedEventRepositoryPort,
-            SubscriptionLifecycleOutboxPort subscriptionLifecycleOutboxPort,
-            TransactionPort transactionPort) {
-        return new SubscriptionApplicationService(
-                subscriptionRepositoryPort, planRepositoryPort,
-                usageCounterRepositoryPort, processedEventRepositoryPort,
-                subscriptionLifecycleOutboxPort, transactionPort);
+    public com.searchjob.subscription.application.service.CompanySubscriptionApplicationService subscriptionUseCase(
+            SubscriptionRepositoryPort subscriptions, PlanRepositoryPort plans,
+            com.searchjob.subscription.application.port.out.CompanyOwnershipPort ownership,
+            com.searchjob.subscription.application.port.out.CompanyEntitlementPort entitlements,
+            SubscriptionLifecycleOutboxPort lifecycle, TransactionPort transactions, UsageCounterRepositoryPort legacyUsage,
+            java.time.Clock subscriptionClock) {
+        return new com.searchjob.subscription.application.service.CompanySubscriptionApplicationService(
+                subscriptions, plans, ownership, entitlements, lifecycle, transactions, subscriptionClock,legacyUsage);
     }
 
     @Bean
-    public UsageUseCase usageUseCase(
-            SubscriptionRepositoryPort subscriptionRepositoryPort,
-            UsageCounterRepositoryPort usageCounterRepositoryPort,
-            TransactionPort transactionPort) {
-        return new UsageApplicationService(subscriptionRepositoryPort, usageCounterRepositoryPort, transactionPort);
-    }
+    public java.time.Clock subscriptionClock() { return java.time.Clock.systemUTC(); }
 
     @Bean
     public SubscriptionCompensationUseCase subscriptionCompensationUseCase(
@@ -162,8 +154,9 @@ public class SubscriptionUseCaseConfig {
 
     @Bean
     public PaymentEventConsumer paymentEventConsumer(SubscriptionUseCase subscriptionUseCase,
-                                                      ObjectMapper objectMapper) {
-        return new PaymentEventConsumer(subscriptionUseCase, objectMapper);
+                                                      ObjectMapper objectMapper,
+                                                      com.searchjob.subscription.application.port.in.CompanyHotPostUseCase hotPosts) {
+        return new PaymentEventConsumer(subscriptionUseCase, objectMapper, hotPosts);
     }
 
     // ── Security: Internal API secret filter [Fix C-04-sub] ─────────────────

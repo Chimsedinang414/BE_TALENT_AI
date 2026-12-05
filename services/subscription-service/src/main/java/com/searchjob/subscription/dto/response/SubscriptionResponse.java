@@ -27,7 +27,9 @@ public record SubscriptionResponse(
         long daysRemaining,
 
         @Schema(description = "Bảng hạn mức chi tiết cho từng tính năng")
-        Map<String, QuotaInfo> quotas
+        Map<String, QuotaInfo> quotas,
+        UUID companyId,
+        UUID periodId
 ) {
     public record PlanSummary(
             @Schema(description = "Mã gói", example = "BASIC")

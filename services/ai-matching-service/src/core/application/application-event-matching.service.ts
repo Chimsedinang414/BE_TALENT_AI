@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
+import { getMatchingModelVersion } from "../../config/matching-model-version.js";
 import { ApplicationMatchInputProvider } from "../../adapters/out/application/application-match-input.provider.js";
 import { PrismaClientProvider } from "../../adapters/out/persistence/prisma-client.provider.js";
 import { PrismaMatchResultRepository } from "../../adapters/out/persistence/prisma-match-result.repository.js";
@@ -33,7 +34,7 @@ export class ApplicationEventMatchingService {
         const prepared = await this.inputs.getApplicationInput(applicationId, jobId);
         if (prepared.applicantId !== applicantId) throw new Error("Application applicant ID differs from event");
         const cvHash = createHash("sha256").update(prepared.input.cvDocument).digest("hex");
-        const modelVersion = process.env.MATCHING_MODEL_VERSION ?? "v1";
+        const modelVersion = getMatchingModelVersion();
         const preview = await this.results.findPreviewByInput(
             applicantId, jobId, prepared.cvId, prepared.input.jobVersion, cvHash, modelVersion,
         );

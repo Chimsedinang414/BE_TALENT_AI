@@ -1,37 +1,192 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://searchjob.platform/events/payment-events.schema.json",
-  "title": "Payment Events",
-  "description": "Event schemas for Payment Service domain events",
+  "title": "Payment integration events",
+  "description": "Flat camelCase envelopes emitted by payment-service. Completed subscription orders snapshot company and commercial terms.",
   "definitions": {
     "payment.completed": {
-      "allOf": [
-        { "$ref": "base-event.schema.json" },
-        {
-          "properties": {
-            "event_type": { "const": "payment.completed" },
-            "payload": {
+      "type": "object",
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "orderId",
+        "userId",
+        "companyId",
+        "itemType",
+        "itemId",
+        "transactionId"
+      ],
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "payment.completed"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "orderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "orderCode": {
+          "type": "integer"
+        },
+        "userId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "userEmail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "companyId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "itemType": {
+          "type": "string"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "transactionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "providerTxnId": {
+          "type": "string"
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "planSnapshot": {
+          "anyOf": [
+            {
               "type": "object",
-              "required": ["transaction_id", "subscription_id", "company_id", "plan_type", "amount"],
+              "required": [
+                "id",
+                "code",
+                "name",
+                "price",
+                "currency",
+                "durationDays",
+                "features"
+              ],
               "properties": {
-                "transaction_id": { "type": "string", "format": "uuid" },
-                "subscription_id": { "type": "string", "format": "uuid" },
-                "company_id": { "type": "string", "format": "uuid" },
-                "plan_type": {
+                "id": {
                   "type": "string",
-                  "enum": ["basic", "professional", "enterprise"]
+                  "format": "uuid"
                 },
-                "amount": { "type": "number", "minimum": 0 },
-                "currency": { "type": "string", "default": "VND" },
-                "valid_from": { "type": "string", "format": "date-time" },
-                "valid_until": { "type": "string", "format": "date-time" },
+                "code": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "durationDays": {
+                  "type": "integer",
+                  "minimum": 1
+                },
                 "features": {
                   "type": "object",
-                  "properties": {
-                    "max_featured_posts": { "type": "integer" },
-                    "max_active_posts": { "type": "integer" },
-                    "ai_matching_enabled": { "type": "boolean" },
-                    "priority_support": { "type": "boolean" }
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "companyId"
+            ],
+            "properties": {
+              "itemType": {
+                "const": "SUBSCRIPTION"
+              },
+              "companyId": {
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "planSnapshot"
+            ],
+            "properties": {
+              "planSnapshot": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "code",
+                  "name",
+                  "price",
+                  "currency",
+                  "durationDays",
+                  "features"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "price": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "durationDays": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "features": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
                   }
                 }
               }
@@ -41,25 +196,232 @@
       ]
     },
     "payment.failed": {
-      "allOf": [
-        { "$ref": "base-event.schema.json" },
-        {
-          "properties": {
-            "event_type": { "const": "payment.failed" },
-            "payload": {
-              "type": "object",
-              "required": ["transaction_id", "company_id", "error_code"],
-              "properties": {
-                "transaction_id": { "type": "string", "format": "uuid" },
-                "company_id": { "type": "string", "format": "uuid" },
-                "error_code": { "type": "string" },
-                "error_message": { "type": "string" },
-                "retry_count": { "type": "integer" }
-              }
-            }
-          }
+      "type": "object",
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "orderId",
+        "userId",
+        "errorCode"
+      ],
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "payment.failed"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "orderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "orderCode": {
+          "type": "integer"
+        },
+        "userId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "userEmail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "errorCode": {
+          "type": "string"
+        },
+        "errorMessage": {
+          "type": "string"
         }
-      ]
+      }
+    },
+    "payment.refunded": {
+      "type": "object",
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "orderId",
+        "userId",
+        "refundId",
+        "itemType"
+      ],
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "payment.refunded"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "orderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "orderCode": {
+          "type": "integer"
+        },
+        "userId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "userEmail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "companyId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "refundId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "itemType": {
+          "type": "string"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "providerRefundId": {
+          "type": "string"
+        },
+        "refundedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    },
+    "payment.refund_requested": {
+      "type": "object",
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "orderId",
+        "userId",
+        "refundId"
+      ],
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "payment.refund_requested"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "orderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "orderCode": {
+          "type": "integer"
+        },
+        "userId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "userEmail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "refundId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "itemType": {
+          "type": "string"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
     }
-  }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/definitions/payment.completed"
+    },
+    {
+      "$ref": "#/definitions/payment.failed"
+    },
+    {
+      "$ref": "#/definitions/payment.refunded"
+    },
+    {
+      "$ref": "#/definitions/payment.refund_requested"
+    }
+  ]
 }

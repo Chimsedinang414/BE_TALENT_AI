@@ -77,7 +77,9 @@ public class SubscriptionWebAdapter {
                 view.startedAt(),
                 view.expiresAt(),
                 daysRemaining,
-                quotaInfoMap
+                quotaInfoMap,
+                view.companyId(),
+                view.periodId()
         );
     }
 }

@@ -18,6 +18,26 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PaymentEventConsumerTest {
 
+    @Test
+    void readsCompanyPurchaseSnapshotAndDispatchesRefunds() {
+        var useCase=org.mockito.Mockito.mock(SubscriptionUseCase.class);
+        var hotPosts=org.mockito.Mockito.mock(com.searchjob.subscription.application.port.in.CompanyHotPostUseCase.class);
+        var listener=new PaymentEventConsumer(useCase,new ObjectMapper().findAndRegisterModules(),hotPosts);
+        UUID company=UUID.randomUUID(),user=UUID.randomUUID(),order=UUID.randomUUID();
+        listener.onPaymentCompleted("""
+                {"eventType":"payment.completed","companyId":"%s","userId":"%s","orderId":"%s",
+                 "itemType":"SUBSCRIPTION","itemId":"BASIC","planSnapshot":{
+                   "id":"4a7f01c8-8924-42b7-a38f-9a489d81d290","code":"BASIC","name":"Basic",
+                   "price":499000,"currency":"VND","durationDays":30,"features":{"HOT_POSTS":"10"}}}
+                """.formatted(company,user,order));
+        var captured=org.mockito.ArgumentCaptor.forClass(com.searchjob.subscription.domain.model.Plan.class);
+        org.mockito.Mockito.verify(useCase).activateCompanySubscription(org.mockito.ArgumentMatchers.eq(company),org.mockito.ArgumentMatchers.eq(user),
+                org.mockito.ArgumentMatchers.isNull(),org.mockito.ArgumentMatchers.eq("BASIC"),org.mockito.ArgumentMatchers.eq(order),org.mockito.ArgumentMatchers.isNull(),captured.capture());
+        assertThat(captured.getValue().features()).contains(new com.searchjob.subscription.domain.model.PlanFeature("HOT_POSTS","10"));
+        listener.onPaymentCompleted("{\"eventType\":\"payment.refunded\",\"orderId\":\""+order+"\"}");
+        org.mockito.Mockito.verify(hotPosts).refundOrder(order);
+    }
+
     private StubSubscriptionUseCase subscriptionUseCase;
     private PaymentEventConsumer consumer;
     private ObjectMapper objectMapper;

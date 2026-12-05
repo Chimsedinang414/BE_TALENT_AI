@@ -25,8 +25,14 @@ public record SubscriptionView(
         SubscriptionStatus status,
         Instant startedAt,
         Instant expiresAt,
-        Map<String, QuotaDetail> quotas
+        Map<String, QuotaDetail> quotas,
+        UUID companyId,
+        UUID periodId
 ) {
+    public SubscriptionView(UUID id, UUID userId, String planCode, String planName, SubscriptionStatus status,
+                            Instant startedAt, Instant expiresAt, Map<String, QuotaDetail> quotas) {
+        this(id, userId, planCode, planName, status, startedAt, expiresAt, quotas, null, null);
+    }
     /**
      * Per-feature quota breakdown.
      *

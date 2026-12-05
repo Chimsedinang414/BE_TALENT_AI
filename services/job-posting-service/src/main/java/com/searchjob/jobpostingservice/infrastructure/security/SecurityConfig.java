@@ -40,6 +40,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/recruiter/jobs", "/api/v1/recruiter/jobs/*")
                         .access(recruiter("read"))
                         .requestMatchers(HttpMethod.PUT, "/api/v1/recruiter/jobs/*").access(recruiter("update"))
+                        .requestMatchers(HttpMethod.POST, "/api/v1/recruiter/jobs/*/hot").access(recruiter("update"))
+                        .requestMatchers(HttpMethod.GET, "/api/v1/recruiter/jobs/*/hot").access(recruiter("read"))
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/recruiter/jobs/*").access(recruiter("delete"))
                         .requestMatchers(HttpMethod.POST, "/api/v1/recruiter/jobs/*/publish", "/api/v1/recruiter/jobs/*/pause",
                                 "/api/v1/recruiter/jobs/*/resume", "/api/v1/recruiter/jobs/*/close").access(recruiter("update"))

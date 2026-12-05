@@ -6,10 +6,14 @@
   "definitions": {
     "subscription.activated": {
       "allOf": [
-        { "$ref": "base-event.schema.json" },
+        {
+          "$ref": "base-event.schema.json"
+        },
         {
           "properties": {
-            "event_type": { "const": "subscription.activated" },
+            "event_type": {
+              "const": "subscription.activated"
+            },
             "payload": {
               "type": "object",
               "required": [
@@ -24,16 +28,51 @@
                 "valid_until"
               ],
               "properties": {
-                "subscription_id": { "type": "string", "format": "uuid" },
-                "order_id": { "type": "string", "format": "uuid" },
-                "user_id": { "type": "string", "format": "uuid" },
-                "user_email": { "type": "string", "format": "email" },
-                "plan_code": { "type": "string" },
-                "plan_name": { "type": "string" },
-                "amount": { "type": "number", "minimum": 0 },
-                "currency": { "type": "string", "default": "VND" },
-                "valid_from": { "type": "string", "format": "date-time" },
-                "valid_until": { "type": "string", "format": "date-time" }
+                "subscription_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "order_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "user_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "user_email": {
+                  "type": "string",
+                  "format": "email"
+                },
+                "plan_code": {
+                  "type": "string"
+                },
+                "plan_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "currency": {
+                  "type": "string",
+                  "default": "VND"
+                },
+                "valid_from": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "company_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                }
               }
             }
           }

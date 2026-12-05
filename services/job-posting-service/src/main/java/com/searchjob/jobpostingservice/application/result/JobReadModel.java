@@ -24,7 +24,7 @@ public record JobReadModel(
     var d = data;
     if ((d.status() != PostStatus.ACTIVE && d.status() != PostStatus.PAUSED)
         || d.deadline() == null
-        || d.deadline().isAfter(now)) return d;
+        || d.deadline().isAfter(now)) return d.at(now);
     return new JobPostResponse(
         d.jobPostId(),
         d.companyId(),
@@ -51,6 +51,6 @@ public record JobReadModel(
         d.version(),
         d.publishedAt(),
         d.closedAt(),
-        d.closeReason());
+        d.closeReason(), false, d.hotUntil());
   }
 }

@@ -45,7 +45,10 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
                 transaction.getProviderTxnId(),
                 Instant.now()
         );
-        return writeJson(event, "payment.completed");
+        var payload = objectMapper.<com.fasterxml.jackson.databind.node.ObjectNode>valueToTree(event);
+        payload.set("companyId", objectMapper.valueToTree(order.getCompanyId()));
+        payload.set("planSnapshot", objectMapper.valueToTree(order.getPlanSnapshot()));
+        return writeJson(payload, "payment.completed");
     }
 
     @Override
@@ -81,7 +84,9 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
                 refund.getSource().name(),
                 Instant.now()
         );
-        return writeJson(event, "payment.refunded");
+        var payload = objectMapper.<com.fasterxml.jackson.databind.node.ObjectNode>valueToTree(event);
+        payload.set("companyId", objectMapper.valueToTree(order.getCompanyId()));
+        return writeJson(payload, "payment.refunded");
     }
 
     @Override
@@ -123,7 +128,9 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
                 order.getAppToAppToken(),
                 order.getExpiresAt(),
                 order.getCreatedAt(),
-                order.getUpdatedAt()
+                order.getUpdatedAt(),
+                order.getCompanyId(),
+                order.getPlanSnapshot()
         );
         return writeJson(payload, "order.snapshot");
     }
@@ -153,6 +160,8 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
             order.setProviderOrderId(payload.providerOrderId());
             order.setAppToAppToken(payload.appToAppToken());
             order.setUserEmail(payload.userEmail());
+            order.setCompanyId(payload.companyId());
+            order.setPlanSnapshot(payload.planSnapshot());
             order.setCreatedAt(payload.createdAt());
             order.setUpdatedAt(payload.updatedAt());
             return Optional.of(order);
@@ -187,7 +196,9 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
             String appToAppToken,
             Instant expiresAt,
             Instant createdAt,
-            Instant updatedAt
+            Instant updatedAt,
+            UUID companyId,
+            com.searchjob.payment.domain.model.PurchasedPlan planSnapshot
     ) {
     }
 }
