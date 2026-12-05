@@ -31,15 +31,18 @@ public class SecurityConfig {
 
     private final JwtAuthenticationEntryPoint unauthorizedHandler;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final AuthorizationAuditFilter authorizationAuditFilter;
     private final String corsOrigins;
 
     public SecurityConfig(
         JwtAuthenticationEntryPoint unauthorizedHandler,
         JwtAuthenticationFilter jwtAuthenticationFilter,
+        AuthorizationAuditFilter authorizationAuditFilter,
         @Value("${app.cors.allowed-origins:http://localhost:3000,https://talentai.me,https://www.talentai.me}") String corsOrigins
     ) {
         this.unauthorizedHandler = unauthorizedHandler;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.authorizationAuditFilter = authorizationAuditFilter;
         this.corsOrigins = corsOrigins;
     }
 
@@ -84,11 +87,25 @@ public class SecurityConfig {
                 ).access((authentication, context) ->
                         new org.springframework.security.authorization.AuthorizationDecision(exposeApiDocs))
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers(HttpMethod.POST,
+                        "/api/v1/auth/change-password",
+                        "/api/v1/auth/check-permission",
+                        "/api/v1/auth/create-job-test").authenticated()
+                .requestMatchers(HttpMethod.GET,
+                        "/api/v1/auth/me",
+                        "/api/v1/auth/candidate-dashboard",
+                        "/api/v1/auth/recruiter-dashboard",
+                        "/api/v1/auth/admin-dashboard",
+                        "/api/v1/me").authenticated()
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/auth/me", "/api/v1/me").authenticated()
+                .requestMatchers(HttpMethod.PUT, "/api/v1/me/avatar").authenticated()
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/me/avatar").authenticated()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                .anyRequest().authenticated()
+                .anyRequest().denyAll()
             );
 
         http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+        http.addFilterAfter(authorizationAuditFilter, JwtAuthenticationFilter.class);
 
         return http.build();
     }

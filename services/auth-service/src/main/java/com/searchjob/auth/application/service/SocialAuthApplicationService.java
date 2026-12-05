@@ -17,6 +17,7 @@ import com.searchjob.auth.domain.model.Role;
 import com.searchjob.auth.domain.model.SocialAccount;
 import com.searchjob.auth.domain.model.SocialUserProfile;
 import com.searchjob.auth.domain.model.User;
+import com.searchjob.auth.domain.service.EmailNormalizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -65,7 +66,7 @@ public class SocialAuthApplicationService implements SocialAuthUseCase {
 
             SocialUserProfile profile = verifier.verify(command.token());
             log.info("[SocialAuth] Verified {} token for email: {}, providerUserId: {}",
-                    command.provider(), profile.email(), profile.providerUserId());
+                    command.provider(), EmailNormalizer.mask(profile.email()), profile.providerUserId());
 
             User user = resolveOrProvisionSocialUser(command, profile);
             return new AuthResult(user, sessionIssuer.issueAndStoreTokens(user));

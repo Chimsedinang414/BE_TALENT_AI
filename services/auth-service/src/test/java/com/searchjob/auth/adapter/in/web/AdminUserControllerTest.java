@@ -185,6 +185,32 @@ class AdminUserControllerTest {
     }
 
     @Test
+    @DisplayName("Should deny candidate access to a specific user's admin resource")
+    void should_return403_when_candidateRequestsAnotherUserDetail() throws Exception {
+        UUID candidateId = UUID.randomUUID();
+        User candidate = new User(candidateId, "cand@example.com", "secret-hash", "Candidate", null, null, null,
+                UserStatus.ACTIVE, true, Set.of(new Role(1L, RoleName.CANDIDATE, "Candidate", Set.of())),
+                Instant.now(), Instant.now());
+
+        mockMvc.perform(get("/api/v1/admin/users/{id}", UUID.randomUUID())
+                        .header("Authorization", bearerFor(candidate)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Should deny unmatched routes by default")
+    void should_return403_when_routeHasNoAuthorizationRule() throws Exception {
+        UUID candidateId = UUID.randomUUID();
+        User candidate = new User(candidateId, "cand@example.com", "secret-hash", "Candidate", null, null, null,
+                UserStatus.ACTIVE, true, Set.of(new Role(1L, RoleName.CANDIDATE, "Candidate", Set.of())),
+                Instant.now(), Instant.now());
+
+        mockMvc.perform(get("/unclassified")
+                        .header("Authorization", bearerFor(candidate)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("Should list users for ADMIN and omit passwordHash")
     void should_listUsers_when_adminAuthenticated() throws Exception {
         UUID adminId = UUID.randomUUID();

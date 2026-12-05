@@ -16,11 +16,20 @@ public record CreateOrderCommand(
         String paymentMethod,
         String returnUrl,
         String cancelUrl,
-        String idempotencyKey
+        String idempotencyKey,
+        boolean mobileClient
 ) {
+    public CreateOrderCommand(UUID userId, String userEmail, ItemType itemType, String itemId, BigDecimal amount,
+                              String description, String paymentMethod, String returnUrl,
+                              String cancelUrl, String idempotencyKey) {
+        this(userId, userEmail, itemType, itemId, amount, description, paymentMethod,
+                returnUrl, cancelUrl, idempotencyKey, false);
+    }
+
     public CreateOrderCommand(UUID userId, ItemType itemType, String itemId, BigDecimal amount,
                               String description, String paymentMethod, String returnUrl,
                               String cancelUrl, String idempotencyKey) {
-        this(userId, null, itemType, itemId, amount, description, paymentMethod, returnUrl, cancelUrl, idempotencyKey);
+        this(userId, null, itemType, itemId, amount, description, paymentMethod,
+                returnUrl, cancelUrl, idempotencyKey, false);
     }
 }

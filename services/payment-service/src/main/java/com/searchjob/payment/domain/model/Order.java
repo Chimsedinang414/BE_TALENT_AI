@@ -29,6 +29,7 @@ public class Order {
     private OrderStatus status;
     private String paymentUrl;
     private String qrCodeUrl;
+    private String appToAppToken;
     private Instant expiresAt;
     private Instant createdAt;
     private Instant updatedAt;
@@ -60,9 +61,15 @@ public class Order {
     }
 
     public void attachPaymentLink(String paymentUrl, String qrCodeUrl, String providerOrderId) {
+        attachPaymentLink(paymentUrl, qrCodeUrl, providerOrderId, null);
+    }
+
+    public void attachPaymentLink(String paymentUrl, String qrCodeUrl, String providerOrderId,
+                                  String appToAppToken) {
         this.paymentUrl = paymentUrl;
         this.qrCodeUrl = qrCodeUrl;
         this.providerOrderId = providerOrderId;
+        this.appToAppToken = appToAppToken;
     }
 
     public void cancel() {
@@ -71,18 +78,22 @@ public class Order {
                     "Chỉ có thể hủy đơn hàng ở trạng thái PENDING. Trạng thái hiện tại: " + this.status);
         }
         this.status = OrderStatus.CANCELLED;
+        this.appToAppToken = null;
     }
 
     public void markPaid() {
         this.status = OrderStatus.PAID;
+        this.appToAppToken = null;
     }
 
     public void markFailed() {
         this.status = OrderStatus.FAILED;
+        this.appToAppToken = null;
     }
 
     public void markExpired() {
         this.status = OrderStatus.EXPIRED;
+        this.appToAppToken = null;
     }
 
     public void markRefundPending() {
@@ -150,6 +161,8 @@ public class Order {
     public void setPaymentUrl(String paymentUrl) { this.paymentUrl = paymentUrl; }
     public String getQrCodeUrl() { return qrCodeUrl; }
     public void setQrCodeUrl(String qrCodeUrl) { this.qrCodeUrl = qrCodeUrl; }
+    public String getAppToAppToken() { return appToAppToken; }
+    public void setAppToAppToken(String appToAppToken) { this.appToAppToken = appToAppToken; }
     public Instant getExpiresAt() { return expiresAt; }
     public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
     public Instant getCreatedAt() { return createdAt; }

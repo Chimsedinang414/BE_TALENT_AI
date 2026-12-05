@@ -10,14 +10,27 @@ public record PaymentLinkResult(
         String paymentLinkId,
         String status,
         String providerTransactionId,
-        BigDecimal paidAmount
+        BigDecimal paidAmount,
+        String appToAppToken
 ) {
     public PaymentLinkResult(
             Long orderCode,
             String checkoutUrl,
             String qrCode,
             String paymentLinkId,
+            String status,
+            String providerTransactionId,
+            BigDecimal paidAmount) {
+        this(orderCode, checkoutUrl, qrCode, paymentLinkId, status,
+                providerTransactionId, paidAmount, null);
+    }
+
+    public PaymentLinkResult(
+            Long orderCode,
+            String checkoutUrl,
+            String qrCode,
+            String paymentLinkId,
             String status) {
-        this(orderCode, checkoutUrl, qrCode, paymentLinkId, status, null, null);
+        this(orderCode, checkoutUrl, qrCode, paymentLinkId, status, null, null, null);
     }
 }

@@ -1,6 +1,7 @@
 package com.searchjob.auth.domain.model;
 
 import com.searchjob.auth.domain.exception.AccountDisabledException;
+import com.searchjob.auth.domain.service.EmailNormalizer;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -53,7 +54,7 @@ public class User {
     public static User registerLocal(String rawEmail, String passwordHash, String displayName, Role initialRole) {
         return new User(
                 null,
-                rawEmail.trim().toLowerCase(),
+                EmailNormalizer.canonicalize(rawEmail),
                 passwordHash,
                 displayName.trim(),
                 null,
@@ -68,9 +69,10 @@ public class User {
     }
 
     public static User registerSocial(String email, String displayName, String avatarUrl, Role initialRole) {
+        String canonicalEmail = EmailNormalizer.canonicalize(email);
         return new User(
                 null,
-                email,
+                canonicalEmail != null ? canonicalEmail : email,
                 null,
                 displayName != null ? displayName : "Social User",
                 avatarUrl,
@@ -153,9 +155,6 @@ public class User {
     }
 
     public boolean hasPermission(String resource, String action) {
-        if (roles.stream().anyMatch(Role::isAdmin)) {
-            return true;
-        }
         return roles.stream()
                 .flatMap(role -> role.getPermissions().stream())
                 .anyMatch(permission -> permission.matches(resource, action));

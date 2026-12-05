@@ -73,6 +73,9 @@ public class OrderJpaEntity {
     @Column(name = "qr_code_url", columnDefinition = "TEXT")
     private String qrCodeUrl;
 
+    @Column(name = "provider_app_token", columnDefinition = "TEXT")
+    private String providerAppToken;
+
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
@@ -143,6 +146,8 @@ public class OrderJpaEntity {
     public void setPaymentUrl(String paymentUrl) { this.paymentUrl = paymentUrl; }
     public String getQrCodeUrl() { return qrCodeUrl; }
     public void setQrCodeUrl(String qrCodeUrl) { this.qrCodeUrl = qrCodeUrl; }
+    public String getProviderAppToken() { return providerAppToken; }
+    public void setProviderAppToken(String providerAppToken) { this.providerAppToken = providerAppToken; }
     public Instant getExpiresAt() { return expiresAt; }
     public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
     public Instant getCreatedAt() { return createdAt; }

@@ -4,6 +4,7 @@ import com.searchjob.auth.application.port.out.SocialTokenVerifierPort;
 import com.searchjob.auth.domain.exception.SocialAuthException;
 import com.searchjob.auth.domain.model.AuthProvider;
 import com.searchjob.auth.domain.model.SocialUserProfile;
+import com.searchjob.auth.domain.service.EmailNormalizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,7 +94,7 @@ public class GoogleTokenVerifierAdapter implements SocialTokenVerifierPort {
             return new SocialUserProfile(
                     AuthProvider.GOOGLE,
                     providerUserId,
-                    email.toLowerCase().trim(),
+                    EmailNormalizer.canonicalize(email),
                     name,
                     picture,
                     emailVerified

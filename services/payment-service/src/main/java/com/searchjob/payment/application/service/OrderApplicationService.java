@@ -148,7 +148,11 @@ public class OrderApplicationService implements OrderUseCases {
             final String keyForCache = normalizedKey;
             final String hashForCache = requestHash;
             return transactionPort.inTransaction(() -> {
-                createdOrder.attachPaymentLink(result.checkoutUrl(), result.qrCode(), result.paymentLinkId());
+                createdOrder.attachPaymentLink(
+                        result.checkoutUrl(),
+                        result.qrCode(),
+                        result.paymentLinkId(),
+                        command.mobileClient() ? result.appToAppToken() : null);
                 Order saved = orderRepository.saveOrder(createdOrder);
                 log.info("Payment link attached to order: orderCode={}, providerOrderId={}, checkoutUrl={}",
                         saved.getOrderCode(), saved.getProviderOrderId(), result.checkoutUrl());
@@ -385,7 +389,9 @@ public class OrderApplicationService implements OrderUseCases {
 
     private String calculateRequestHash(CreateOrderCommand command, String provider, UUID companyId) {
         String raw = command.userId() + "|" + command.itemType() + "|" + command.itemId() + "|"
-                + command.amount() + "|" + provider + (companyId != null ? "|" + companyId : "");
+                + command.amount() + "|" + provider
+                + (companyId != null ? "|" + companyId : "")
+                + (command.mobileClient() ? "|MOBILE_APP" : "");
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(raw.getBytes(StandardCharsets.UTF_8));

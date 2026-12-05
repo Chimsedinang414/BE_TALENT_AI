@@ -50,7 +50,7 @@ public class AuthUseCaseConfig {
             TokenProviderPort tokenProviderPort,
             TokenRevocationPort tokenRevocationPort,
             TransactionPort transactionPort,
-            ObjectProvider<LoginAttemptPort> loginAttemptProvider) {
+            LoginAttemptPort loginAttemptPort) {
         return new AuthApplicationService(
                 userPort,
                 rolePort,
@@ -59,7 +59,7 @@ public class AuthUseCaseConfig {
                 tokenProviderPort,
                 tokenRevocationPort,
                 transactionPort,
-                loginAttemptProvider.getIfAvailable()
+                loginAttemptPort
         );
     }
 

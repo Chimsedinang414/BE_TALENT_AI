@@ -14,6 +14,7 @@ import com.searchjob.auth.domain.exception.PasswordResetTokenInvalidException;
 import com.searchjob.auth.domain.exception.ResourceNotFoundException;
 import com.searchjob.auth.domain.model.PasswordResetToken;
 import com.searchjob.auth.domain.model.User;
+import com.searchjob.auth.domain.service.EmailNormalizer;
 import com.searchjob.auth.domain.service.TokenHashUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -92,7 +93,11 @@ public class PasswordApplicationService implements PasswordUseCases {
     @Override
     public void requestPasswordReset(String rawEmail) {
         TransactionSupport.runInTransaction(transactionPort, () -> {
-            String email = rawEmail.trim().toLowerCase();
+            String email = EmailNormalizer.canonicalize(rawEmail);
+            if (email == null) {
+                log.info("[PasswordService] Password reset requested for a blank email");
+                return;
+            }
             Optional<User> userOptional = userPort.findByEmail(email);
 
             if (userOptional.isEmpty()) {
@@ -173,7 +178,8 @@ public class PasswordApplicationService implements PasswordUseCases {
         try {
             emailNotificationPort.sendPasswordResetEmail(user.getEmail(), recipientName, rawToken);
         } catch (Exception ex) {
-            log.error("[PasswordService] Error requesting email dispatch for {}: {}", user.getEmail(), ex.getMessage());
+            log.error("[PasswordService] Error requesting email dispatch for {}: {}",
+                    EmailNormalizer.mask(user.getEmail()), ex.getMessage());
         }
     }
 

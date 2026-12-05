@@ -125,6 +125,7 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
                 order.getStatus(),
                 order.getPaymentUrl(),
                 order.getQrCodeUrl(),
+                order.getAppToAppToken(),
                 order.getExpiresAt(),
                 order.getCreatedAt(),
                 order.getUpdatedAt(),
@@ -157,6 +158,7 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
             );
             order.setPaymentProvider(payload.paymentProvider());
             order.setProviderOrderId(payload.providerOrderId());
+            order.setAppToAppToken(payload.appToAppToken());
             order.setUserEmail(payload.userEmail());
             order.setCompanyId(payload.companyId());
             order.setPlanSnapshot(payload.planSnapshot());
@@ -191,6 +193,7 @@ public class JacksonEventPayloadSerializerAdapter implements EventPayloadSeriali
             OrderStatus status,
             String paymentUrl,
             String qrCodeUrl,
+            String appToAppToken,
             Instant expiresAt,
             Instant createdAt,
             Instant updatedAt,
