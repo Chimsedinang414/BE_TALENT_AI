@@ -34,7 +34,11 @@ public class AuthWebMapper {
     }
 
     public LoginCommand toCommand(LoginRequest request) {
-        return new LoginCommand(request.getEmail(), request.getPassword());
+        return toCommand(request, null);
+    }
+
+    public LoginCommand toCommand(LoginRequest request, String clientIp) {
+        return new LoginCommand(request.getEmail(), request.getPassword(), clientIp);
     }
 
     public SocialLoginCommand toCommand(SocialLoginRequest request) {

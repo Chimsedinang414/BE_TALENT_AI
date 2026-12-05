@@ -1,6 +1,7 @@
 package com.searchjob.auth.adapter.out.cache;
 
 import com.searchjob.auth.application.port.out.TokenRevocationPort;
+import com.searchjob.auth.domain.exception.AuthSecurityStateUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -37,8 +38,7 @@ public class RedisTokenRevocationAdapter implements TokenRevocationPort {
         }
         StringRedisTemplate redisTemplate = redisTemplateProvider.getIfAvailable();
         if (redisTemplate == null) {
-            log.warn("[TokenBlacklist] StringRedisTemplate is not available; skipping blacklist for jti={}", jti);
-            return;
+            throw unavailable("blacklist access token", null);
         }
 
         long effectiveTtl = Math.max(ttlSeconds, 1);
@@ -46,8 +46,7 @@ public class RedisTokenRevocationAdapter implements TokenRevocationPort {
             redisTemplate.opsForValue().set(TOKEN_PREFIX + jti, "revoked", Duration.ofSeconds(effectiveTtl));
             log.info("[TokenBlacklist] Token blacklisted: jti={}, ttl={}s", jti, effectiveTtl);
         } catch (Exception e) {
-            // Log but do not throw — blacklist failure should not break logout flow.
-            log.error("[TokenBlacklist] Failed to blacklist token jti={}: {}", jti, e.getMessage());
+            throw unavailable("blacklist access token", e);
         }
     }
 
@@ -59,8 +58,7 @@ public class RedisTokenRevocationAdapter implements TokenRevocationPort {
         }
         StringRedisTemplate redisTemplate = redisTemplateProvider.getIfAvailable();
         if (redisTemplate == null) {
-            log.warn("[TokenBlacklist] StringRedisTemplate is not available; skipping blacklist for userId={}", userId);
-            return;
+            throw unavailable("blacklist user tokens", null);
         }
 
         long effectiveTtl = Math.max(ttlSeconds, 1);
@@ -68,7 +66,7 @@ public class RedisTokenRevocationAdapter implements TokenRevocationPort {
             redisTemplate.opsForValue().set(USER_PREFIX + userId, "locked", Duration.ofSeconds(effectiveTtl));
             log.info("[TokenBlacklist] User blacklisted: userId={}, ttl={}s", userId, effectiveTtl);
         } catch (Exception e) {
-            log.error("[TokenBlacklist] Failed to blacklist userId={}: {}", userId, e.getMessage());
+            throw unavailable("blacklist user tokens", e);
         }
     }
 
@@ -79,8 +77,7 @@ public class RedisTokenRevocationAdapter implements TokenRevocationPort {
         }
         StringRedisTemplate redisTemplate = redisTemplateProvider.getIfAvailable();
         if (redisTemplate == null) {
-            log.warn("[TokenRevocation] StringRedisTemplate is not available; skipping revocation for userId={}", userId);
-            return;
+            throw unavailable("revoke user tokens", null);
         }
 
         long effectiveTtl = Math.max(ttlSeconds, 1);
@@ -89,7 +86,16 @@ public class RedisTokenRevocationAdapter implements TokenRevocationPort {
             redisTemplate.opsForValue().set(REVOKED_USER_PREFIX + userId, epochSec, Duration.ofSeconds(effectiveTtl));
             log.info("[TokenRevocation] User tokens revoked up to epoch={} for userId={}, ttl={}s", epochSec, userId, effectiveTtl);
         } catch (Exception e) {
-            log.error("[TokenRevocation] Failed to write revoked:user:{} to Redis: {}", userId, e.getMessage());
+            throw unavailable("revoke user tokens", e);
         }
+    }
+
+    private AuthSecurityStateUnavailableException unavailable(String operation, Exception cause) {
+        if (cause == null) {
+            log.error("[TokenRevocation] Redis client unavailable while attempting to {}", operation);
+        } else {
+            log.error("[TokenRevocation] Redis failure while attempting to {}: {}", operation, cause.getMessage());
+        }
+        return new AuthSecurityStateUnavailableException(operation, cause);
     }
 }

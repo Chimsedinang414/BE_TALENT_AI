@@ -26,6 +26,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -109,12 +110,30 @@ public class AuthController {
         @ApiResponse(responseCode = "403", description = "Tài khoản bị khóa (ACCOUNT_LOCKED)")
     })
     @PostMapping("/login")
-    public ResponseEntity<Map<String, Object>> login(@Valid @RequestBody LoginRequest request) {
-        AuthResponse response = webMapper.toAuthResponse(authUseCases.login(webMapper.toCommand(request)));
+    public ResponseEntity<Map<String, Object>> login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
+        String clientIp = extractClientIp(httpRequest);
+        AuthResponse response = webMapper.toAuthResponse(authUseCases.login(webMapper.toCommand(request, clientIp)));
         return ResponseEntity.ok(Map.of(
             "success", true,
             "data", response
         ));
+    }
+
+    private static String extractClientIp(HttpServletRequest request) {
+        if (request == null) {
+            return null;
+        }
+        String forwardedFor = request.getHeader("X-Forwarded-For");
+        if (forwardedFor != null && !forwardedFor.isBlank()) {
+            int commaIndex = forwardedFor.indexOf(',');
+            String firstHop = commaIndex >= 0 ? forwardedFor.substring(0, commaIndex) : forwardedFor;
+            if (!firstHop.isBlank()) {
+                return firstHop.trim();
+            }
+        }
+        return request.getRemoteAddr();
     }
 
     @Tag(name = "Authentication")
@@ -162,7 +181,7 @@ public class AuthController {
     @Tag(name = "Token Management")
     @Operation(
         summary = "Đăng xuất",
-        description = "Thu hồi refresh token hiện tại. Access token vẫn có hiệu lực cho đến khi hết hạn."
+        description = "Thu hồi refresh token hiện tại và blacklist access token nếu được gửi kèm."
     )
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Đăng xuất thành công")

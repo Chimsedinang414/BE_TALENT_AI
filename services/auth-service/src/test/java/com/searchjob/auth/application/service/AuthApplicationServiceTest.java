@@ -4,6 +4,7 @@ import com.searchjob.auth.application.port.in.LoginCommand;
 import com.searchjob.auth.application.port.in.RegisterCommand;
 import com.searchjob.auth.application.port.in.UpdateMeCommand;
 import com.searchjob.auth.application.port.out.PasswordHasherPort;
+import com.searchjob.auth.application.port.out.LoginAttemptPort;
 import com.searchjob.auth.application.port.out.RefreshTokenPersistencePort;
 import com.searchjob.auth.application.port.out.RolePersistencePort;
 import com.searchjob.auth.application.port.out.TokenProviderPort;
@@ -11,6 +12,7 @@ import com.searchjob.auth.application.port.out.TokenRevocationPort;
 import com.searchjob.auth.application.port.out.TransactionPort;
 import com.searchjob.auth.application.port.out.UserPersistencePort;
 import com.searchjob.auth.domain.exception.AccountDisabledException;
+import com.searchjob.auth.domain.exception.AuthSecurityStateUnavailableException;
 import com.searchjob.auth.domain.exception.EmailAlreadyExistsException;
 import com.searchjob.auth.domain.exception.InvalidCredentialsException;
 import com.searchjob.auth.domain.exception.RefreshTokenInvalidException;
@@ -49,6 +51,7 @@ class AuthApplicationServiceTest {
     private StubPasswordHasher passwordHasherPort;
     private StubTokenProvider tokenProviderPort;
     private RecordingTokenRevocation tokenRevocationPort;
+    private InMemoryLoginAttemptPort loginAttemptPort;
     private AuthApplicationService authService;
 
     @BeforeEach
@@ -59,6 +62,7 @@ class AuthApplicationServiceTest {
         passwordHasherPort = new StubPasswordHasher();
         tokenProviderPort = new StubTokenProvider();
         tokenRevocationPort = new RecordingTokenRevocation();
+        loginAttemptPort = new InMemoryLoginAttemptPort();
 
         authService = new AuthApplicationService(
                 userPort,
@@ -67,7 +71,8 @@ class AuthApplicationServiceTest {
                 passwordHasherPort,
                 tokenProviderPort,
                 tokenRevocationPort,
-                new DirectTransactionPort()
+                new DirectTransactionPort(),
+                loginAttemptPort
         );
     }
 
@@ -134,6 +139,72 @@ class AuthApplicationServiceTest {
 
         assertThatThrownBy(() -> authService.login(new LoginCommand("bob@example.com", "Wrong@123")))
                 .isInstanceOf(InvalidCredentialsException.class);
+    }
+
+    @Test
+    @DisplayName("Should fail login when shared lock state is unavailable")
+    void should_failClosed_when_loginLockStateIsUnavailable() {
+        LoginAttemptPort unavailableLoginAttempts = new LoginAttemptPort() {
+            @Override
+            public boolean isLocked(String email, String clientIp) {
+                throw new AuthSecurityStateUnavailableException("check login lock");
+            }
+
+            @Override
+            public void recordFailedAttempt(String email, String clientIp) {}
+
+            @Override
+            public void clearFailedAttempts(String email, String clientIp) {}
+        };
+        AuthApplicationService service = new AuthApplicationService(
+                userPort,
+                rolePort,
+                refreshTokenPort,
+                passwordHasherPort,
+                tokenProviderPort,
+                tokenRevocationPort,
+                new DirectTransactionPort(),
+                unavailableLoginAttempts
+        );
+
+        assertThatThrownBy(() -> service.login(new LoginCommand("user@example.com", "Secret@123")))
+                .isInstanceOf(AuthSecurityStateUnavailableException.class);
+    }
+
+    @Test
+    @DisplayName("Should reject AuthApplicationService construction when LoginAttemptPort is null")
+    void should_requireNonNullLoginAttemptPort() {
+        assertThatThrownBy(() -> new AuthApplicationService(
+                userPort,
+                rolePort,
+                refreshTokenPort,
+                passwordHasherPort,
+                tokenProviderPort,
+                tokenRevocationPort,
+                new DirectTransactionPort(),
+                null
+        )).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    @DisplayName("Should lock attacker IP+email pair after 5 failures without blocking clean IP (anti-DoS)")
+    void should_lockOnlyAttackerIpPair_when_failedAttemptsExceedThreshold() {
+        authService.register(new RegisterCommand("victim@example.com", "Secret@123", "Victim", RoleName.CANDIDATE));
+
+        for (int i = 0; i < 4; i++) {
+            assertThatThrownBy(() -> authService.login(
+                    new LoginCommand("victim@example.com", "Wrong@123", "198.51.100.10")))
+                    .isInstanceOf(InvalidCredentialsException.class);
+        }
+
+        assertThatThrownBy(() -> authService.login(
+                new LoginCommand("victim@example.com", "Wrong@123", "198.51.100.10")))
+                .isInstanceOf(AccountDisabledException.class);
+
+        // Victim logging in from a clean IP is still allowed
+        AuthResult cleanLogin = authService.login(
+                new LoginCommand("victim@example.com", "Secret@123", "203.0.113.99"));
+        assertThat(cleanLogin.tokens().accessToken()).isNotBlank();
     }
 
     @Test
@@ -241,6 +312,22 @@ class AuthApplicationServiceTest {
         RefreshToken revoked = refreshTokenPort
                 .findByTokenHash(TokenHashUtils.sha256Hex(registered.tokens().refreshToken())).orElseThrow();
         assertThat(revoked.isRevoked()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Should revoke refresh token and report failure when access-token revocation is unavailable")
+    void should_revokeRefreshAndFailLogout_when_accessTokenRevocationIsUnavailable() {
+        AuthResult registered = authService.register(
+                new RegisterCommand("out3@example.com", "Secret@123", "Out3", RoleName.CANDIDATE));
+        tokenRevocationPort.failOnBlacklist = true;
+
+        assertThatThrownBy(() ->
+                authService.logout(registered.tokens().refreshToken(), registered.tokens().accessToken()))
+                .isInstanceOf(AuthSecurityStateUnavailableException.class);
+
+        RefreshToken unchanged = refreshTokenPort
+                .findByTokenHash(TokenHashUtils.sha256Hex(registered.tokens().refreshToken())).orElseThrow();
+        assertThat(unchanged.isRevoked()).isTrue();
     }
 
     @Test
@@ -411,9 +498,13 @@ class AuthApplicationServiceTest {
 
     private static final class RecordingTokenRevocation implements TokenRevocationPort {
         private final List<String> blacklistedJtis = new ArrayList<>();
+        private boolean failOnBlacklist;
 
         @Override
         public void blacklistToken(String jti, long ttlSeconds) {
+            if (failOnBlacklist) {
+                throw new AuthSecurityStateUnavailableException("blacklist access token");
+            }
             blacklistedJtis.add(jti);
         }
 
@@ -432,6 +523,38 @@ class AuthApplicationServiceTest {
         @Override
         public <T> T inReadOnlyTransaction(Supplier<T> action) {
             return action.get();
+        }
+    }
+
+    private static final class InMemoryLoginAttemptPort implements LoginAttemptPort {
+        private final Map<String, Integer> attempts = new HashMap<>();
+        private final Map<String, Boolean> locked = new HashMap<>();
+
+        private static String key(String email, String clientIp) {
+            return (email == null ? "" : email) + "|" + (clientIp == null ? "" : clientIp);
+        }
+
+        @Override
+        public boolean isLocked(String email, String clientIp) {
+            return Boolean.TRUE.equals(locked.get(key(email, clientIp)));
+        }
+
+        @Override
+        public void recordFailedAttempt(String email, String clientIp) {
+            String k = key(email, clientIp);
+            int next = attempts.getOrDefault(k, 0) + 1;
+            attempts.put(k, next);
+            if (next >= 5) {
+                locked.put(k, true);
+                attempts.remove(k);
+            }
+        }
+
+        @Override
+        public void clearFailedAttempts(String email, String clientIp) {
+            String k = key(email, clientIp);
+            attempts.remove(k);
+            locked.remove(k);
         }
     }
 }

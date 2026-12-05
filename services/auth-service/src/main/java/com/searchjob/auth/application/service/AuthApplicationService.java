@@ -22,11 +22,13 @@ import com.searchjob.auth.domain.model.RefreshToken;
 import com.searchjob.auth.domain.model.Role;
 import com.searchjob.auth.domain.model.TokenPair;
 import com.searchjob.auth.domain.model.User;
+import com.searchjob.auth.domain.service.EmailNormalizer;
 import com.searchjob.auth.domain.service.TokenHashUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Pure Java application service implementing registration, login, token refresh, logout, and profile updates. */
@@ -50,36 +52,24 @@ public class AuthApplicationService implements AuthUseCases {
             PasswordHasherPort passwordHasherPort,
             TokenProviderPort tokenProviderPort,
             TokenRevocationPort tokenRevocationPort,
-            TransactionPort transactionPort) {
-        this(userPort, rolePort, refreshTokenPort, passwordHasherPort, tokenProviderPort,
-                tokenRevocationPort, transactionPort, null);
-    }
-
-    public AuthApplicationService(
-            UserPersistencePort userPort,
-            RolePersistencePort rolePort,
-            RefreshTokenPersistencePort refreshTokenPort,
-            PasswordHasherPort passwordHasherPort,
-            TokenProviderPort tokenProviderPort,
-            TokenRevocationPort tokenRevocationPort,
             TransactionPort transactionPort,
             LoginAttemptPort loginAttemptPort) {
-        this.userPort = userPort;
-        this.refreshTokenPort = refreshTokenPort;
-        this.passwordHasherPort = passwordHasherPort;
-        this.tokenProviderPort = tokenProviderPort;
-        this.tokenRevocationPort = tokenRevocationPort;
+        this.userPort = Objects.requireNonNull(userPort, "userPort must not be null");
+        this.refreshTokenPort = Objects.requireNonNull(refreshTokenPort, "refreshTokenPort must not be null");
+        this.passwordHasherPort = Objects.requireNonNull(passwordHasherPort, "passwordHasherPort must not be null");
+        this.tokenProviderPort = Objects.requireNonNull(tokenProviderPort, "tokenProviderPort must not be null");
+        this.tokenRevocationPort = Objects.requireNonNull(tokenRevocationPort, "tokenRevocationPort must not be null");
         this.transactionPort = transactionPort;
-        this.loginAttemptPort = loginAttemptPort;
+        this.loginAttemptPort = Objects.requireNonNull(loginAttemptPort, "loginAttemptPort must not be null");
         this.sessionIssuer = new TokenSessionIssuer(tokenProviderPort, refreshTokenPort, rolePort);
     }
 
     @Override
     public AuthResult register(RegisterCommand command) {
         return TransactionSupport.inTransaction(transactionPort, () -> {
-            String normalizedEmail = command.email().trim().toLowerCase();
+            String normalizedEmail = EmailNormalizer.canonicalize(command.email());
             if (userPort.existsByEmail(normalizedEmail)) {
-                throw new EmailAlreadyExistsException("An account with email " + command.email() + " already exists");
+                throw new EmailAlreadyExistsException("An account with email " + normalizedEmail + " already exists");
             }
 
             Role role = sessionIssuer.resolveOrCreateRegistrationRole(command.role());
@@ -87,7 +77,7 @@ public class AuthApplicationService implements AuthUseCases {
             User savedUser = userPort.save(User.registerLocal(normalizedEmail, passwordHash, command.displayName(), role));
 
             log.info("[Registration] New user registered successfully: id={}, email={}",
-                    savedUser.getId(), savedUser.getEmail());
+                    savedUser.getId(), EmailNormalizer.mask(savedUser.getEmail()));
 
             return new AuthResult(savedUser, sessionIssuer.issueAndStoreTokens(savedUser));
         });
@@ -95,48 +85,53 @@ public class AuthApplicationService implements AuthUseCases {
 
     @Override
     public AuthResult login(LoginCommand command) {
-        return TransactionSupport.inTransaction(transactionPort, () -> {
-            String email = command.email().trim().toLowerCase();
-            if (loginAttemptPort != null && loginAttemptPort.isLocked(email)) {
-                throw new AccountDisabledException(
-                        "Account temporarily locked due to too many failed login attempts. Please try again later.");
-            }
+        String email = EmailNormalizer.canonicalize(command.email());
+        String clientIp = normalizeIp(command.clientIp());
+        if (loginAttemptPort.isLocked(email, clientIp)) {
+            throw new AccountDisabledException(
+                    "Account temporarily locked due to too many failed login attempts. Please try again later.");
+        }
 
-            User user = userPort.findByEmail(email).orElse(null);
+        return TransactionSupport.inTransaction(transactionPort, () -> {
+            User user = email != null ? userPort.findByEmail(email).orElse(null) : null;
             if (user == null) {
-                recordFailedAttemptAndThrowIfLocked(email);
+                recordFailedAttemptAndThrowIfLocked(email, clientIp);
                 throw new InvalidCredentialsException("Invalid email or password");
             }
 
             if (user.getPasswordHash() == null) {
+                recordFailedAttemptAndThrowIfLocked(email, clientIp);
                 throw new InvalidCredentialsException(
                         "Account was registered using a social provider. Please sign in with Google or Facebook, or reset your password.");
             }
             if (!passwordHasherPort.matches(command.password(), user.getPasswordHash())) {
-                recordFailedAttemptAndThrowIfLocked(email);
+                recordFailedAttemptAndThrowIfLocked(email, clientIp);
                 throw new InvalidCredentialsException("Invalid email or password");
             }
 
             // Check lock/disabled status only after password verification to avoid leaking account status.
             user.assertActive("Your account has been disabled");
 
-            if (loginAttemptPort != null) {
-                loginAttemptPort.clearFailedAttempts(email);
-            }
-            log.info("[Login] User authenticated successfully: id={}, email={}", user.getId(), user.getEmail());
+            loginAttemptPort.clearFailedAttempts(email, clientIp);
+            log.info("[Login] User authenticated successfully: id={}, email={}",
+                    user.getId(), EmailNormalizer.mask(user.getEmail()));
             return new AuthResult(user, sessionIssuer.issueAndStoreTokens(user));
         });
     }
 
-    private void recordFailedAttemptAndThrowIfLocked(String email) {
-        if (loginAttemptPort == null) {
-            return;
-        }
-        loginAttemptPort.recordFailedAttempt(email);
-        if (loginAttemptPort.isLocked(email)) {
+    private void recordFailedAttemptAndThrowIfLocked(String email, String clientIp) {
+        loginAttemptPort.recordFailedAttempt(email, clientIp);
+        if (loginAttemptPort.isLocked(email, clientIp)) {
             throw new AccountDisabledException(
                     "Account temporarily locked due to too many failed login attempts. Please try again later.");
         }
+    }
+
+    private static String normalizeIp(String clientIp) {
+        if (clientIp == null || clientIp.isBlank()) {
+            return null;
+        }
+        return clientIp.trim();
     }
 
     @Override
@@ -171,18 +166,16 @@ public class AuthApplicationService implements AuthUseCases {
 
     @Override
     public void logout(String rawRefreshToken, String rawAccessToken) {
-        TransactionSupport.runInTransaction(transactionPort, () -> {
-            if (rawAccessToken != null && !rawAccessToken.isBlank()) {
-                try {
-                    String jti = tokenProviderPort.getJtiFromToken(rawAccessToken);
-                    long ttlSeconds = tokenProviderPort.getAccessTokenExpirationSeconds();
-                    tokenRevocationPort.blacklistToken(jti, ttlSeconds);
-                } catch (Exception e) {
-                    // Token may be invalid or expired; still revoke the refresh token below.
-                    log.warn("[Logout] Could not blacklist access token: {}", e.getMessage());
-                }
+        String accessTokenJti = null;
+        if (rawAccessToken != null && !rawAccessToken.isBlank()) {
+            try {
+                accessTokenJti = tokenProviderPort.getJtiFromToken(rawAccessToken);
+            } catch (RuntimeException e) {
+                log.warn("[Logout] Access token could not be parsed; continuing with refresh-token revocation");
             }
+        }
 
+        TransactionSupport.runInTransaction(transactionPort, () -> {
             if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
                 String tokenHash = TokenHashUtils.sha256Hex(rawRefreshToken);
                 refreshTokenPort.findByTokenHash(tokenHash).ifPresent(token -> {
@@ -192,6 +185,13 @@ public class AuthApplicationService implements AuthUseCases {
                 });
             }
         });
+
+        if (accessTokenJti != null && !accessTokenJti.isBlank()) {
+            tokenRevocationPort.blacklistToken(
+                    accessTokenJti,
+                    tokenProviderPort.getAccessTokenExpirationSeconds()
+            );
+        }
     }
 
     @Override

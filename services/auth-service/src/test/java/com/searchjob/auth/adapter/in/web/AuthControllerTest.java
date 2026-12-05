@@ -94,16 +94,19 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/v1/auth/login returns 200 OK with camelCase AuthResponse")
+    @DisplayName("POST /api/v1/auth/login returns 200 OK with camelCase AuthResponse and forwards client IP")
     void loginReturns200() throws Exception {
         LoginRequest req = new LoginRequest("cand@example.com", "Password@123");
 
         mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Forwarded-For", "198.51.100.42, 10.0.0.1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.tokens.tokenType").value("Bearer"));
+
+        assertEquals("198.51.100.42", authUseCases.lastLoginCommand.clientIp());
     }
 
     @Test
@@ -144,6 +147,7 @@ class AuthControllerTest {
 
     private static class StubAuthUseCases implements AuthUseCases {
         boolean failDuplicateEmail;
+        LoginCommand lastLoginCommand;
 
         AuthResult sampleResult() {
             Role role = new Role(1L, RoleName.CANDIDATE, "Candidate", Set.of());
@@ -164,6 +168,7 @@ class AuthControllerTest {
 
         @Override
         public AuthResult login(LoginCommand command) {
+            this.lastLoginCommand = command;
             return sampleResult();
         }
 

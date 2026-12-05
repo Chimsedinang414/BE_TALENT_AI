@@ -2,6 +2,7 @@ package com.searchjob.payment.adapter.in.web;
 
 import com.searchjob.payment.adapter.in.web.dto.request.CreateOrderRequest;
 import com.searchjob.payment.adapter.in.web.dto.response.ErrorResponse;
+import com.searchjob.payment.adapter.in.web.dto.response.MobileOrderResponse;
 import com.searchjob.payment.adapter.in.web.dto.response.OrderResponse;
 import com.searchjob.payment.adapter.in.web.dto.response.OrderStatusResponse;
 import com.searchjob.payment.adapter.in.web.dto.response.TransactionResponse;
@@ -10,6 +11,7 @@ import com.searchjob.payment.application.port.in.OrderUseCases;
 import com.searchjob.payment.domain.model.Order;
 import com.searchjob.payment.domain.model.OrderStatus;
 import com.searchjob.payment.domain.model.PagedResult;
+import com.searchjob.payment.domain.exception.InvalidOrderStateException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -79,6 +81,47 @@ public class OrderController {
         String userEmail = authentication.getDetails() instanceof String s ? s : null;
         Order order = orderService.createOrder(webMapper.toCommand(userId, userEmail, request, idempotencyKey));
         return ResponseEntity.status(HttpStatus.CREATED).body(webMapper.toOrderResponse(order));
+    }
+
+    @PostMapping("/mobile")
+    @Operation(summary = "Tạo order với dữ liệu khởi chạy thanh toán mobile",
+            description = "Dành cho mobile client. ZaloPay trả zp_trans_token cho ZPDK; paymentUrl là fallback. "
+                    + "Luồng POST /api/v1/orders hiện có cho web không thay đổi.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Order và hướng thanh toán mobile được tạo",
+                    content = @Content(schema = @Schema(implementation = MobileOrderResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Dữ liệu đầu vào hoặc Idempotency-Key không hợp lệ",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Chưa đăng nhập hoặc token không hợp lệ",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Yêu cầu quyền ROLE_RECRUITER hoặc ROLE_ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<MobileOrderResponse> createMobileOrder(
+            @Parameter(required = true,
+                    description = "UUID duy nhất cho lần mua này; dùng lại nếu retry cùng request")
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateOrderRequest request,
+            Authentication authentication) {
+        UUID userId = (UUID) authentication.getPrincipal();
+        String userEmail = authentication.getDetails() instanceof String s ? s : null;
+        String validatedIdempotencyKey = validateMobileIdempotencyKey(idempotencyKey);
+        Order order = orderService.createOrder(
+                webMapper.toMobileCommand(userId, userEmail, request, validatedIdempotencyKey));
+        return ResponseEntity.status(HttpStatus.CREATED).body(MobileOrderResponse.from(order));
+    }
+
+    private String validateMobileIdempotencyKey(String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new InvalidOrderStateException("Idempotency-Key is required for mobile checkout");
+        }
+        String normalizedKey = idempotencyKey.trim();
+        try {
+            UUID.fromString(normalizedKey);
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidOrderStateException("Idempotency-Key must be a UUID");
+        }
+        return normalizedKey;
     }
 
     @GetMapping("/{id}")

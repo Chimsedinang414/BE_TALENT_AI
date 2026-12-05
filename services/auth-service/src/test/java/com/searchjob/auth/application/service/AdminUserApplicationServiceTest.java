@@ -13,6 +13,7 @@ import com.searchjob.auth.application.port.out.UserActionLogPersistencePort;
 import com.searchjob.auth.application.port.out.UserPersistencePort;
 import com.searchjob.auth.domain.exception.AuthDomainStatus;
 import com.searchjob.auth.domain.exception.AuthException;
+import com.searchjob.auth.domain.exception.AuthSecurityStateUnavailableException;
 import com.searchjob.auth.domain.model.PagedResult;
 import com.searchjob.auth.domain.model.RefreshToken;
 import com.searchjob.auth.domain.model.Role;
@@ -277,6 +278,16 @@ class AdminUserApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("Should fail closed when access-token revocation cannot be published")
+    void should_failRoleUpdate_whenTokenRevocationIsUnavailable() {
+        tokenRevocationPort.failRevocation = true;
+
+        assertThatThrownBy(() ->
+                service.updateUserRoles(adminId, targetId, Set.of(RoleName.CANDIDATE, RoleName.ADMIN), "Promote to admin"))
+                .isInstanceOf(AuthSecurityStateUnavailableException.class);
+    }
+
+    @Test
     @DisplayName("Should forbid admin from removing ADMIN role from their own account")
     void should_throwSelfDemoteForbidden_when_demotingSelf() {
         assertThatThrownBy(() -> service.updateUserRoles(adminId, adminId, Set.of(RoleName.CANDIDATE), "Self demote"))
@@ -433,6 +444,7 @@ class AdminUserApplicationServiceTest {
 
     static class RecordingTokenRevocationPort implements TokenRevocationPort {
         final Map<UUID, Long> revokedUserEpoch = new HashMap<>();
+        boolean failRevocation;
 
         @Override
         public void blacklistToken(String jti, long ttlSeconds) {}
@@ -442,6 +454,9 @@ class AdminUserApplicationServiceTest {
 
         @Override
         public void revokeUserTokensAfter(UUID userId, Instant validAfter, long ttlSeconds) {
+            if (failRevocation) {
+                throw new AuthSecurityStateUnavailableException("revoke user tokens");
+            }
             revokedUserEpoch.put(userId, validAfter.getEpochSecond());
         }
     }

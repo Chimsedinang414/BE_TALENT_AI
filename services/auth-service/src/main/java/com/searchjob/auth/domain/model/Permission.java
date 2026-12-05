@@ -23,11 +23,12 @@ public class Permission {
     }
 
     public boolean matches(String targetResource, String targetAction) {
-        String code = getPermissionString();
-        return code.equalsIgnoreCase(targetResource + ":" + targetAction)
-                || code.equalsIgnoreCase(targetResource + ":*")
-                || "*:*".equals(code)
-                || "user:manage".equals(code);
+        return resource != null
+                && action != null
+                && targetResource != null
+                && targetAction != null
+                && resource.equalsIgnoreCase(targetResource)
+                && action.equalsIgnoreCase(targetAction);
     }
 
     public Long getId() { return id; }

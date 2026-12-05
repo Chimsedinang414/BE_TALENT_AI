@@ -50,6 +50,23 @@ public class PaymentWebMapper {
         );
     }
 
+    public CreateOrderCommand toMobileCommand(
+            UUID userId, String userEmail, CreateOrderRequest request, String idempotencyKey) {
+        return new CreateOrderCommand(
+                userId,
+                userEmail,
+                request.itemType(),
+                request.itemId(),
+                request.amount(),
+                request.description(),
+                request.paymentMethod(),
+                request.returnUrl(),
+                request.cancelUrl(),
+                idempotencyKey,
+                true
+        );
+    }
+
     public RefundOrderCommand toCommand(UUID orderId, UUID adminId, RefundRequest request) {
         return new RefundOrderCommand(orderId, adminId, request.amount(), request.reason());
     }

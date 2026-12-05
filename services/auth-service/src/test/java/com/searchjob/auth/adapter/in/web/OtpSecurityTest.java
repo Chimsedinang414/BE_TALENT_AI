@@ -15,8 +15,11 @@ import com.searchjob.auth.application.port.in.UpdateMeCommand;
 import com.searchjob.auth.application.port.out.UserPersistencePort;
 import com.searchjob.auth.domain.exception.PasswordResetTokenInvalidException;
 import com.searchjob.auth.domain.model.AuthResult;
+import com.searchjob.auth.domain.model.Role;
+import com.searchjob.auth.domain.model.RoleName;
 import com.searchjob.auth.domain.model.TokenPair;
 import com.searchjob.auth.domain.model.User;
+import com.searchjob.auth.domain.model.UserStatus;
 import com.searchjob.auth.security.SecurityConfig;
 import com.searchjob.auth.security.jwt.JwtAuthenticationEntryPoint;
 import com.searchjob.auth.security.jwt.JwtAuthenticationFilter;
@@ -36,7 +39,11 @@ import org.springframework.test.context.support.DependencyInjectionTestExecution
 import org.springframework.test.context.web.ServletTestExecutionListener;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,7 +52,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(AuthController.class)
+@WebMvcTest(controllers = {AuthController.class, MeController.class})
 @Import({
         SecurityConfig.class,
         JwtAuthenticationFilter.class,
@@ -66,6 +73,12 @@ class OtpSecurityTest {
 
     @Autowired
     private StubPasswordUseCases passwordUseCases;
+
+    @Autowired
+    private StubUserPersistencePort userPersistencePort;
+
+    @Autowired
+    private JwtTokenProvider tokenProvider;
 
     @BeforeEach
     void resetStub() {
@@ -111,6 +124,30 @@ class OtpSecurityTest {
     void profileStillRequiresAuthentication() throws Exception {
         mvc.perform(get("/api/v1/auth/me"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void canonicalMeProfileStillRequiresAuthentication() throws Exception {
+        mvc.perform(get("/api/v1/me"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void candidateCannotCheckPermissionForAnotherUserThroughApi() throws Exception {
+        UUID actorId = UUID.randomUUID();
+        UUID otherUserId = UUID.randomUUID();
+        User actor = new User(actorId, "candidate@example.com", "hash", "Candidate", null, null, null,
+                UserStatus.ACTIVE, true, Set.of(new Role(1L, RoleName.CANDIDATE, "Candidate", Set.of())),
+                Instant.now(), Instant.now());
+        userPersistencePort.save(actor);
+        String token = tokenProvider.generateAccessToken(
+                actorId, actor.getEmail(), actor.getDisplayName(), actor.extractRoleNames(), Set.of());
+
+        mvc.perform(post("/api/v1/auth/check-permission")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":\"" + otherUserId + "\",\"resource\":\"profile\",\"action\":\"read\"}"))
+                .andExpect(status().isForbidden());
     }
 
     static class StubPasswordUseCases implements PasswordUseCases {
@@ -166,18 +203,34 @@ class OtpSecurityTest {
         }
 
         @Bean
-        UserPersistencePort userPersistencePort() {
-            return new UserPersistencePort() {
-                @Override public Optional<User> findByEmail(String email) { return Optional.empty(); }
-                @Override public boolean existsByEmail(String email) { return false; }
-                @Override public Optional<User> findById(UUID id) { return Optional.empty(); }
-                @Override public User save(User user) { return user; }
-            };
+        StubUserPersistencePort userPersistencePort() {
+            return new StubUserPersistencePort();
         }
 
         @Bean
         UserDetailsServiceImpl userDetailsService(UserPersistencePort userPersistencePort) {
             return new UserDetailsServiceImpl(userPersistencePort);
+        }
+    }
+
+    static class StubUserPersistencePort implements UserPersistencePort {
+        private final Map<UUID, User> users = new HashMap<>();
+
+        @Override public Optional<User> findByEmail(String email) {
+            return users.values().stream().filter(user -> user.getEmail().equals(email)).findFirst();
+        }
+
+        @Override public boolean existsByEmail(String email) {
+            return findByEmail(email).isPresent();
+        }
+
+        @Override public Optional<User> findById(UUID id) {
+            return Optional.ofNullable(users.get(id));
+        }
+
+        @Override public User save(User user) {
+            users.put(user.getId(), user);
+            return user;
         }
     }
 }

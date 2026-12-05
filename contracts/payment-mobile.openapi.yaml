@@ -1,0 +1,150 @@
+openapi: 3.0.3
+info:
+  title: Payment Mobile Checkout API
+  version: 1.0.0
+  description: Mobile-specific order creation response for app-to-app payment. The existing web order endpoint is unchanged.
+paths:
+  /api/v1/orders/mobile:
+    post:
+      operationId: createMobilePaymentOrder
+      summary: Create a payment order with mobile launch instructions
+      description: Requires RECRUITER or ADMIN. Reuse the same Idempotency-Key when retrying the same purchase. For ZaloPay, pass appToAppToken to the native ZPDK payOrder method; use fallbackPaymentUrl if app-to-app launch is unavailable. Payment success must still be confirmed by querying order status.
+      tags:
+        - Mobile Payment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: UUID unique to this purchase attempt. Reuse it only for retries of the same request.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMobilePaymentOrderRequest'
+      responses:
+        '201':
+          description: Order created with app-to-app token and checkout fallback when supported
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MobilePaymentOrder'
+        '400':
+          description: Invalid request or missing required header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentError'
+        '401':
+          description: Missing or invalid access token
+        '403':
+          description: Requires RECRUITER or ADMIN role
+        '502':
+          description: Payment provider could not create the order
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CreateMobilePaymentOrderRequest:
+      type: object
+      required:
+        - itemType
+        - itemId
+        - returnUrl
+        - cancelUrl
+      properties:
+        itemType:
+          type: string
+          enum: [SUBSCRIPTION, JOB_BOOST, CV_VIEW_CREDITS]
+        itemId:
+          type: string
+          maxLength: 100
+          description: Plan or product identifier
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Optional VND amount; server pricing remains authoritative.
+        description:
+          type: string
+          maxLength: 255
+        paymentMethod:
+          type: string
+          enum: [VIETQR, CASSO, BANK, BANK_QR, MOMO, ZALOPAY, PAYOS]
+          default: VIETQR
+        returnUrl:
+          type: string
+          format: uri
+          pattern: '^https?://'
+          description: HTTPS universal/app link used by the provider checkout flow to return to the merchant app.
+        cancelUrl:
+          type: string
+          format: uri
+          pattern: '^https?://'
+    MobilePaymentOrder:
+      type: object
+      required:
+        - orderId
+        - paymentProvider
+        - status
+        - paymentAction
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        paymentProvider:
+          type: string
+          example: ZALOPAY
+        status:
+          type: string
+          example: PENDING
+        paymentAction:
+          type: string
+          enum: [APP_TO_APP, OPEN_URL]
+        appToAppToken:
+          type: string
+          nullable: true
+          description: ZaloPay zp_trans_token for the native ZPDK payOrder call.
+        fallbackPaymentUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Provider checkout URL to open if native app launch is unavailable.
+        qrCodeUrl:
+          type: string
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+    PaymentError:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            timestamp:
+              type: string
+              format: date-time
+            fieldErrors:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                  code:
+                    type: string
+                  message:
+                    type: string

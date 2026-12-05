@@ -136,7 +136,10 @@ public class ZaloPayAdapter implements PaymentGatewayPort {
                     root.path("order_url").asText(),
                     root.path("qr_code").asText(),
                     appTransId,
-                    "PENDING"
+                    "PENDING",
+                    null,
+                    null,
+                    root.path("zp_trans_token").asText(null)
             );
         } catch (PaymentGatewayException e) {
             throw e;

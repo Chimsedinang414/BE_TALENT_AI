@@ -51,6 +51,7 @@ public class AdminUserApplicationService implements AdminUserUseCases {
     private final UserActionLogPersistencePort actionLogPort;
     private final AuthOutboxPersistencePort outboxPort;
     private final CompanyOwnershipPort companyOwnershipPort;
+    private final RoleChangeContextPolicy roleChangeContextPolicy;
     private final TransactionPort transactionPort;
     private final Clock clock;
 
@@ -73,6 +74,7 @@ public class AdminUserApplicationService implements AdminUserUseCases {
         this.actionLogPort = actionLogPort;
         this.outboxPort = outboxPort;
         this.companyOwnershipPort = companyOwnershipPort;
+        this.roleChangeContextPolicy = new RoleChangeContextPolicy(companyOwnershipPort);
         this.transactionPort = transactionPort;
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
@@ -129,6 +131,7 @@ public class AdminUserApplicationService implements AdminUserUseCases {
             target.lock(adminId, normalizedReason, now);
             User saved = userPort.save(target);
             refreshTokenPort.revokeAllByUserId(targetUserId);
+            publishRevocation(targetUserId, now);
 
             actionLogPort.save(UserActionLog.create(
                     targetUserId,
@@ -154,7 +157,6 @@ public class AdminUserApplicationService implements AdminUserUseCases {
             return saved;
         });
 
-        publishRevocationBestEffort(targetUserId, now);
         List<UUID> ownedCompanyIds = fetchOwnedCompaniesBestEffort(targetUserId);
         return new LockUserResult(lockedUser, ownedCompanyIds);
     }
@@ -234,15 +236,7 @@ public class AdminUserApplicationService implements AdminUserUseCases {
                 }
             }
             if (currentRoleNames.contains(RoleName.RECRUITER) && !requestedRoles.contains(RoleName.RECRUITER)) {
-                List<UUID> ownedCompanies = companyOwnershipPort.getOwnedCompanyIds(targetUserId);
-                if (!ownedCompanies.isEmpty()) {
-                    throw new AuthException(
-                            "USER_OWNS_COMPANY",
-                            "User still owns active companies; transfer ownership before removing RECRUITER role",
-                            AuthDomainStatus.CONFLICT,
-                            Map.of("companyIds", ownedCompanies)
-                    );
-                }
+                roleChangeContextPolicy.assertRecruiterRoleCanBeRemoved(targetUserId);
             }
 
             Set<Role> resolvedRoles = resolveRoles(requestedRoles);
@@ -252,6 +246,7 @@ public class AdminUserApplicationService implements AdminUserUseCases {
             target.updateRoles(resolvedRoles, now);
             User saved = userPort.save(target);
             refreshTokenPort.revokeAllByUserId(targetUserId);
+            publishRevocation(targetUserId, now);
 
             actionLogPort.save(UserActionLog.create(
                     targetUserId,
@@ -279,7 +274,6 @@ public class AdminUserApplicationService implements AdminUserUseCases {
             return saved;
         });
 
-        publishRevocationBestEffort(targetUserId, now);
         return updatedUser;
     }
 
@@ -313,13 +307,9 @@ public class AdminUserApplicationService implements AdminUserUseCases {
         return resolved;
     }
 
-    private void publishRevocationBestEffort(UUID userId, Instant validAfter) {
-        try {
-            long ttl = tokenProviderPort.getAccessTokenExpirationSeconds() + REVOCATION_TTL_BUFFER_SECONDS;
-            tokenRevocationPort.revokeUserTokensAfter(userId, validAfter, ttl);
-        } catch (Exception ex) {
-            log.warn("[AdminUser] Failed to publish Redis session revocation for userId={}: {}", userId, ex.getMessage());
-        }
+    private void publishRevocation(UUID userId, Instant validAfter) {
+        long ttl = tokenProviderPort.getAccessTokenExpirationSeconds() + REVOCATION_TTL_BUFFER_SECONDS;
+        tokenRevocationPort.revokeUserTokensAfter(userId, validAfter, ttl);
     }
 
     private List<UUID> fetchOwnedCompaniesBestEffort(UUID userId) {
