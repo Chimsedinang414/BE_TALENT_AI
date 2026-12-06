@@ -10,7 +10,9 @@ import com.searchjob.company.domain.exception.CompanyException;
 import com.searchjob.company.domain.exception.FailureType;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,24 +29,29 @@ public class CassoTaxLookupService implements TaxLookup {
 
     // MST doanh nghiệp: 10 chữ số; MST chi nhánh: 13 chữ số (có hoặc không có gạch nối -)
     private static final Pattern TAX_CODE_PATTERN = Pattern.compile("^[0-9]{10}(-[0-9]{3}|[0-9]{3})?$");
-    private static final Pattern HOUSEHOLD_PATTERN = Pattern.compile("^[0-9]{10,13}$");
+    private static final Pattern HOUSEHOLD_PATTERN = Pattern.compile("^[0-9]{12}$");
 
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
     private final String cassoApiUrl;
-    private final String cassoApiKey;
+    private final String cassoAppId;
+    private final String cassoAppSecret;
+    private volatile String cachedAccessToken;
+    private volatile long cachedAccessTokenExpiresAtMillis;
 
     public CassoTaxLookupService(
             @org.springframework.beans.factory.annotation.Autowired(required = false) ObjectMapper objectMapper,
             @Value("${casso.api.url:https://openapi.casso.vn/idkit/v1}") String cassoApiUrl,
-            @Value("${casso.api.key:}") String cassoApiKey) {
+            @Value("${casso.app.id:${CASSO_APP_ID:}}") String cassoAppId,
+            @Value("${casso.app.secret:${CASSO_APP_SECRET:}}") String cassoAppSecret) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(4000);
         factory.setReadTimeout(4000);
         this.restTemplate = new RestTemplate(factory);
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper().findAndRegisterModules();
         this.cassoApiUrl = cassoApiUrl.endsWith("/") ? cassoApiUrl.substring(0, cassoApiUrl.length() - 1) : cassoApiUrl;
-        this.cassoApiKey = cassoApiKey;
+        this.cassoAppId = cassoAppId;
+        this.cassoAppSecret = cassoAppSecret;
     }
 
     public BusinessTaxInfoResponse lookupBusiness(String rawTaxCode) {
@@ -63,42 +70,87 @@ public class CassoTaxLookupService implements TaxLookup {
 
         boolean isBranch = normalized.length() > 10;
 
-        // When API key is not provided (e.g. dev, testing, sandbox without network access),
-        // return simulated verified business info immediately without blocking on external DNS/network.
-        if (cassoApiKey == null || cassoApiKey.isBlank()) {
+        if (!hasCredentials()) {
             return generateFallbackBusinessInfo(normalized, isBranch);
         }
 
         String requestUrl = cassoApiUrl + "/business/" + normalized;
 
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
-            if (cassoApiKey != null && !cassoApiKey.isBlank()) {
-                headers.set("Authorization", "Apikey " + cassoApiKey);
-            }
-
-            HttpEntity<Void> entity = new HttpEntity<>(headers);
+            HttpEntity<Void> entity = new HttpEntity<>(bearerHeaders());
             ResponseEntity<String> response = restTemplate.exchange(requestUrl, HttpMethod.GET, entity, String.class);
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 JsonNode root = objectMapper.readTree(response.getBody());
-                JsonNode data = root.has("data") ? root.get("data") : root;
+                JsonNode data = root.has("data")
+                        ? root.get("data")
+                        : root.has("business")
+                                ? root.get("business")
+                                : root;
 
                 return parseBusinessData(normalized, isBranch, data);
             }
         } catch (Exception e) {
-            log.warn("Casso IDKit lookup failed for taxCode {} ({}: {}). Using deterministic fallback.",
+            log.warn("Casso IDKit lookup failed for taxCode {} ({}: {})",
                     normalized, e.getClass().getSimpleName(), e.getMessage());
         }
 
-        // Fallback resilient mode khi API ngoài không phản hồi hoặc môi trường dev offline
-        return generateFallbackBusinessInfo(normalized, isBranch);
+        throw new CompanyException(
+                FailureType.BAD_GATEWAY,
+                "CASSO_LOOKUP_FAILED",
+                "Không thể tra cứu mã số thuế từ Casso IDKit lúc này"
+        );
     }
 
     public List<TaxIndustryInfo> lookupBusinessIndustries(String rawTaxCode) {
-        BusinessTaxInfoResponse business = lookupBusiness(rawTaxCode);
-        return business.industries() != null ? business.industries() : List.of();
+        if (rawTaxCode == null || rawTaxCode.isBlank()) {
+            throw new CompanyException(FailureType.BAD_REQUEST, "INVALID_TAX_CODE", "Mã số thuế không được để trống");
+        }
+        String normalized = rawTaxCode.trim().replaceAll("\\s+", "");
+        if (!TAX_CODE_PATTERN.matcher(normalized).matches()) {
+            throw new CompanyException(FailureType.BAD_REQUEST, "INVALID_TAX_CODE_FORMAT", "Mã số thuế không hợp lệ");
+        }
+        if (!hasCredentials()) {
+            BusinessTaxInfoResponse business = generateFallbackBusinessInfo(normalized, normalized.length() > 10);
+            return business.industries();
+        }
+
+        try {
+            String requestUrl = cassoApiUrl + "/business/" + normalized + "/industries";
+            ResponseEntity<String> response = restTemplate.exchange(
+                    requestUrl, HttpMethod.GET, new HttpEntity<>(bearerHeaders()), String.class);
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                JsonNode root = objectMapper.readTree(response.getBody());
+                JsonNode data = root.has("data") ? root.get("data") : root;
+                List<TaxIndustryInfo> industries = new ArrayList<>();
+                if (data.isArray()) {
+                    for (JsonNode item : data) {
+                        industries.add(new TaxIndustryInfo(
+                                item.path("code").asText(),
+                                item.path("name").asText(),
+                                item.path("isMain").asBoolean(false)
+                        ));
+                    }
+                } else if (data.has("industries") && data.get("industries").isArray()) {
+                    for (JsonNode item : data.get("industries")) {
+                        industries.add(new TaxIndustryInfo(
+                                item.path("code").asText(),
+                                item.path("name").asText(),
+                                item.path("isMain").asBoolean(false)
+                        ));
+                    }
+                }
+                return industries;
+            }
+        } catch (Exception e) {
+            log.warn("Casso industry lookup failed for taxCode {} ({}: {})",
+                    normalized, e.getClass().getSimpleName(), e.getMessage());
+        }
+        throw new CompanyException(
+                FailureType.BAD_GATEWAY,
+                "CASSO_INDUSTRY_LOOKUP_FAILED",
+                "Không thể tra cứu ngành nghề từ Casso IDKit lúc này"
+        );
     }
 
     public HouseholdBusinessResponse lookupHouseholdBusiness(String rawCode) {
@@ -111,11 +163,11 @@ public class CassoTaxLookupService implements TaxLookup {
             throw new CompanyException(
                     FailureType.BAD_REQUEST,
                     "INVALID_HOUSEHOLD_CODE_FORMAT",
-                    "Mã số hộ kinh doanh không hợp lệ. Phải gồm từ 10 đến 13 chữ số"
+                    "Mã số hộ kinh doanh không hợp lệ. Phải gồm đúng 12 chữ số"
             );
         }
 
-        if (cassoApiKey == null || cassoApiKey.isBlank()) {
+        if (!hasCredentials()) {
             return new HouseholdBusinessResponse(
                     normalized,
                     "HỘ KINH DOANH " + normalized,
@@ -127,16 +179,10 @@ public class CassoTaxLookupService implements TaxLookup {
             );
         }
 
-        String requestUrl = cassoApiUrl + "/household-business/" + normalized;
+        String requestUrl = cassoApiUrl.replace("/idkit/v1", "") + "/idkit/v1/household/" + normalized;
 
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
-            if (cassoApiKey != null && !cassoApiKey.isBlank()) {
-                headers.set("Authorization", "Apikey " + cassoApiKey);
-            }
-
-            HttpEntity<Void> entity = new HttpEntity<>(headers);
+            HttpEntity<Void> entity = new HttpEntity<>(bearerHeaders());
             ResponseEntity<String> response = restTemplate.exchange(requestUrl, HttpMethod.GET, entity, String.class);
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
@@ -154,19 +200,93 @@ public class CassoTaxLookupService implements TaxLookup {
                 );
             }
         } catch (Exception e) {
-            log.warn("Casso IDKit lookup failed for household-business {} ({}). Using fallback.",
+            log.warn("Casso IDKit lookup failed for household-business {} ({})",
                     normalized, e.getMessage());
         }
-
-        return new HouseholdBusinessResponse(
-                normalized,
-                "HỘ KINH DOANH " + normalized,
-                "Đại diện hộ kinh doanh",
-                "Số 88, Đường Giải Phóng, Quận Đống Đa, Thành phố Hà Nội",
-                "Chi cục Thuế Quận Đống Đa",
-                "Đang hoạt động (đã được cấp GCN ĐKKD)",
-                true
+        throw new CompanyException(
+                FailureType.BAD_GATEWAY,
+                "CASSO_HOUSEHOLD_LOOKUP_FAILED",
+                "Không thể tra cứu hộ kinh doanh từ Casso IDKit lúc này"
         );
+    }
+
+    private boolean hasCredentials() {
+        return cassoAppId != null && !cassoAppId.isBlank()
+                && cassoAppSecret != null && !cassoAppSecret.isBlank();
+    }
+
+    private HttpHeaders bearerHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
+        headers.setBearerAuth(getAccessToken());
+        return headers;
+    }
+
+    private synchronized String getAccessToken() {
+        long now = System.currentTimeMillis();
+        if (cachedAccessToken != null && cachedAccessTokenExpiresAtMillis > now + 60_000L) {
+            return cachedAccessToken;
+        }
+
+        String openApiBaseUrl = cassoApiUrl.replaceFirst("/idkit/v1/?$", "");
+        try {
+            Map<String, String> body = new LinkedHashMap<>();
+            body.put("app_id", cassoAppId);
+            body.put("app_secret", cassoAppSecret);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            HttpEntity<String> request = new HttpEntity<>(
+                    objectMapper.writeValueAsString(body),
+                    headers
+            );
+            ResponseEntity<String> response = restTemplate.exchange(
+                    openApiBaseUrl + "/oauth/token",
+                    HttpMethod.POST,
+                    request,
+                    String.class
+            );
+            if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
+                throw new CompanyException(
+                        FailureType.BAD_GATEWAY,
+                        "CASSO_TOKEN_FAILED",
+                        "Không thể xác thực Casso IDKit"
+                );
+            }
+
+            JsonNode tokenResponse = objectMapper.readTree(response.getBody());
+            String accessToken = tokenResponse.path("access_token").asText();
+            if (accessToken.isBlank()) {
+                throw new CompanyException(
+                        FailureType.BAD_GATEWAY,
+                        "CASSO_TOKEN_FAILED",
+                        "Casso IDKit không trả về access token"
+                );
+            }
+
+            long expiresAtMillis;
+            long exp = tokenResponse.path("exp").asLong(0);
+            if (exp > 0) {
+                expiresAtMillis = exp * 1000L;
+            } else {
+                long expiresInSeconds = tokenResponse.path("expires_in").asLong(900);
+                expiresAtMillis = now + expiresInSeconds * 1000L;
+            }
+            cachedAccessToken = accessToken;
+            cachedAccessTokenExpiresAtMillis = expiresAtMillis;
+            return accessToken;
+        } catch (CompanyException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("Casso IDKit OAuth token request failed ({}: {})",
+                    e.getClass().getSimpleName(), e.getMessage());
+            throw new CompanyException(
+                    FailureType.BAD_GATEWAY,
+                    "CASSO_TOKEN_FAILED",
+                    "Không thể xác thực Casso IDKit"
+            );
+        }
     }
 
     private BusinessTaxInfoResponse parseBusinessData(String taxCode, boolean isBranch, JsonNode data) {

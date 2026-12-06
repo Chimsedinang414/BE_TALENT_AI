@@ -67,6 +67,13 @@ cloudinary:
   api-secret: ${CLOUDINARY_API_SECRET:}
   folder-prefix: ${CLOUDINARY_FOLDER_PREFIX:searchjob}
 
+casso:
+  api:
+    url: ${CASSO_API_URL:https://openapi.casso.vn/idkit/v1}
+  app:
+    id: ${CASSO_APP_ID:}
+    secret: ${CASSO_APP_SECRET:}
+
 company:
   cqrs:
     read-store: ${COMPANY_CQRS_READ_STORE:elasticsearch}

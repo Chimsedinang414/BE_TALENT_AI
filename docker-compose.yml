@@ -176,6 +176,10 @@ services:
       - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
       - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
       - CLOUDINARY_FOLDER_PREFIX=${CLOUDINARY_FOLDER_PREFIX:-searchjob}
+      # Casso Open Platform - Tax lookup
+      - CASSO_API_URL=${CASSO_API_URL:-https://openapi.casso.vn/idkit/v1}
+      - CASSO_APP_ID=${CASSO_APP_ID:-}
+      - CASSO_APP_SECRET=${CASSO_APP_SECRET:-}
       # Redis Cache
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379

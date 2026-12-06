@@ -78,9 +78,9 @@ class CompanyFeaturesTests {
                 .andExpect(jsonPath("$.data").isArray());
 
         // Household business endpoint
-        mvc.perform(get("/api/v1/tax-lookup/household-business/8012345678"))
+        mvc.perform(get("/api/v1/tax-lookup/household-business/080066008592"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.code").value("8012345678"))
+                .andExpect(jsonPath("$.data.code").value("080066008592"))
                 .andExpect(jsonPath("$.data.name").isNotEmpty())
                 .andExpect(jsonPath("$.data.ownerName").isNotEmpty());
     }
