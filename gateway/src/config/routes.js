@@ -28,6 +28,8 @@ const routes = [
   { prefix: '/api/v1/me',                target: services.auth    },
   { prefix: '/api/v1/candidate',         target: services.profile },
   { prefix: '/api/v1/cvs',               target: services.profile },
+  { prefix: '/api/v1/cv-templates',      target: services.profile },
+  { prefix: '/api/v1/cv-documents',      target: services.profile },
   { prefix: '/api/v1/recruiter/company', target: services.company },
   { prefix: '/api/v1/companies',         target: services.company },
   { prefix: '/api/v1/industries',        target: services.company },

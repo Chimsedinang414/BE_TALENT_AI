@@ -47,7 +47,10 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/v1/candidate/**",
                                 "/api/v1/cvs",
-                                "/api/v1/cvs/**"
+                                "/api/v1/cvs/**",
+                                "/api/v1/cv-templates",
+                                "/api/v1/cv-documents",
+                                "/api/v1/cv-documents/**"
                         ).hasRole("CANDIDATE")
                         // Deny everything else not explicitly matched
                         .anyRequest().denyAll())
