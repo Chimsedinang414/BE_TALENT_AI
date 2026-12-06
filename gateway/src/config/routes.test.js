@@ -43,4 +43,16 @@ describe('Gateway route ordering', () => {
       expect(adminJobsIdx).toBeLessThan(jobsIdx);
     }
   });
+
+  test.each([
+    '/api/v1/cv-templates',
+    '/api/v1/cv-documents',
+    '/api/v1/cv-documents/507f1f77bcf86cd799439011',
+    '/api/v1/cv-documents/507f1f77bcf86cd799439011/assets/avatar',
+    '/api/v1/cv-documents/507f1f77bcf86cd799439011/media/avatar_1',
+  ])('routes %s to profile-service', (path) => {
+    const route = routes.find((r) => path === r.prefix || path.startsWith(`${r.prefix}/`));
+    expect(route).toBeDefined();
+    expect(route.target).toBe(services.profile);
+  });
 });

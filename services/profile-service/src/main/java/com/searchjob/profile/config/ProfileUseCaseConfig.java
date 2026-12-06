@@ -2,12 +2,18 @@ package com.searchjob.profile.config;
 
 import com.searchjob.profile.application.port.in.CertificateUseCases;
 import com.searchjob.profile.application.port.in.ApplicationProfileUseCase;
+import com.searchjob.profile.application.port.in.CvDocumentUseCases;
+import com.searchjob.profile.application.port.in.CvTemplateUseCases;
 import com.searchjob.profile.application.port.in.EducationUseCases;
 import com.searchjob.profile.application.port.in.ExperienceUseCases;
 import com.searchjob.profile.application.port.in.ProfileUseCases;
 import com.searchjob.profile.application.port.in.ResumeUseCases;
 import com.searchjob.profile.application.port.out.AuthAvatarSyncPort;
 import com.searchjob.profile.application.port.out.CertificatePersistencePort;
+import com.searchjob.profile.application.port.out.CvAssetPersistencePort;
+import com.searchjob.profile.application.port.out.CvAssetStoragePort;
+import com.searchjob.profile.application.port.out.CvDocumentPersistencePort;
+import com.searchjob.profile.application.port.out.CvTemplateSeedPort;
 import com.searchjob.profile.application.port.out.EducationPersistencePort;
 import com.searchjob.profile.application.port.out.ExperiencePersistencePort;
 import com.searchjob.profile.application.port.out.MediaStoragePort;
@@ -15,6 +21,8 @@ import com.searchjob.profile.application.port.out.ProfilePersistencePort;
 import com.searchjob.profile.application.port.out.ResumePersistencePort;
 import com.searchjob.profile.application.service.CertificateApplicationService;
 import com.searchjob.profile.application.service.ApplicationProfileService;
+import com.searchjob.profile.application.service.CvDocumentApplicationService;
+import com.searchjob.profile.application.service.CvTemplateApplicationService;
 import com.searchjob.profile.application.service.EducationApplicationService;
 import com.searchjob.profile.application.service.ExperienceApplicationService;
 import com.searchjob.profile.application.service.ProfileApplicationService;
@@ -70,5 +78,23 @@ public class ProfileUseCaseConfig {
             ResumePersistencePort resumePersistencePort,
             ObjectProvider<MediaStoragePort> mediaStorageProvider) {
         return new ResumeApplicationService(resumePersistencePort, mediaStorageProvider.getIfAvailable());
+    }
+
+    @Bean
+    public CvTemplateUseCases cvTemplateUseCases(CvTemplateSeedPort seedPort) {
+        return new CvTemplateApplicationService(seedPort);
+    }
+
+    @Bean
+    public CvDocumentUseCases cvDocumentUseCases(
+            CvTemplateSeedPort seedPort,
+            CvDocumentPersistencePort documentPersistencePort,
+            CvAssetPersistencePort assetPersistencePort,
+            ObjectProvider<CvAssetStoragePort> assetStorageProvider) {
+        return new CvDocumentApplicationService(
+                seedPort,
+                documentPersistencePort,
+                assetPersistencePort,
+                assetStorageProvider.getIfAvailable());
     }
 }

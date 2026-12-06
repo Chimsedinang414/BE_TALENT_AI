@@ -1,0 +1,5083 @@
+{
+  "schemaVersion": 1,
+  "catalog": [
+    {
+      "id": "modern-1",
+      "name": "Chuyên nghiệp tối",
+      "previewAssetKey": "cv/modern-1",
+      "supportedLocales": [
+        "vi",
+        "en",
+        "ja",
+        "zh"
+      ],
+      "defaultDesign": {
+        "fontFamily": "Inter",
+        "fontSizePx": 13,
+        "lineHeight": 1.5,
+        "accentColor": "#FF9100",
+        "sectionSpacingPx": 24
+      }
+    },
+    {
+      "id": "modern-2",
+      "name": "Tối giản hiện đại",
+      "previewAssetKey": "cv/modern-2",
+      "supportedLocales": [
+        "vi",
+        "en",
+        "ja",
+        "zh"
+      ],
+      "defaultDesign": {
+        "fontFamily": "Inter",
+        "fontSizePx": 13,
+        "lineHeight": 1.45,
+        "accentColor": "#2563EB",
+        "sectionSpacingPx": 20
+      }
+    },
+    {
+      "id": "modern-3",
+      "name": "Thanh lịch cổ điển",
+      "previewAssetKey": "cv/modern-3",
+      "supportedLocales": [
+        "vi",
+        "en",
+        "ja",
+        "zh"
+      ],
+      "defaultDesign": {
+        "fontFamily": "Georgia",
+        "fontSizePx": 14,
+        "lineHeight": 1.55,
+        "accentColor": "#0F766E",
+        "sectionSpacingPx": 22
+      }
+    },
+    {
+      "id": "modern-4",
+      "name": "Sáng tạo ba vùng",
+      "previewAssetKey": "cv/modern-4",
+      "supportedLocales": [
+        "vi",
+        "en",
+        "ja",
+        "zh"
+      ],
+      "defaultDesign": {
+        "fontFamily": "Inter",
+        "fontSizePx": 12,
+        "lineHeight": 1.5,
+        "accentColor": "#7C3AED",
+        "sectionSpacingPx": 18
+      }
+    },
+    {
+      "id": "modern-5",
+      "name": "Kỹ thuật tinh gọn",
+      "previewAssetKey": "cv/modern-5",
+      "supportedLocales": [
+        "vi",
+        "en",
+        "ja",
+        "zh"
+      ],
+      "defaultDesign": {
+        "fontFamily": "Arial",
+        "fontSizePx": 12,
+        "lineHeight": 1.4,
+        "accentColor": "#1E293B",
+        "sectionSpacingPx": 16
+      }
+    },
+    {
+      "id": "modern-6",
+      "name": "Quản lý cấp cao",
+      "previewAssetKey": "cv/modern-6",
+      "supportedLocales": [
+        "vi",
+        "en",
+        "ja",
+        "zh"
+      ],
+      "defaultDesign": {
+        "fontFamily": "Georgia",
+        "fontSizePx": 14,
+        "lineHeight": 1.6,
+        "accentColor": "#B91C1C",
+        "sectionSpacingPx": 24
+      }
+    }
+  ],
+  "sectionLabels": {
+    "vi": {
+      "basics": "Thông tin liên hệ",
+      "summary": "Mục tiêu nghề nghiệp",
+      "skills": "Kỹ năng",
+      "languages": "Ngoại ngữ",
+      "education": "Học vấn",
+      "experience": "Kinh nghiệm làm việc",
+      "projects": "Dự án nổi bật",
+      "certificates": "Chứng chỉ",
+      "activities": "Hoạt động",
+      "awards": "Giải thưởng",
+      "custom": "Thông tin thêm"
+    },
+    "en": {
+      "basics": "Contact Information",
+      "summary": "Professional Summary",
+      "skills": "Skills",
+      "languages": "Languages",
+      "education": "Education",
+      "experience": "Work Experience",
+      "projects": "Projects",
+      "certificates": "Certificates",
+      "activities": "Activities",
+      "awards": "Awards",
+      "custom": "Additional Information"
+    },
+    "ja": {
+      "basics": "連絡先情報",
+      "summary": "職務要約",
+      "skills": "スキル",
+      "languages": "語学力",
+      "education": "学歴",
+      "experience": "職務経歴",
+      "projects": "プロジェクト",
+      "certificates": "資格・免許",
+      "activities": "課外活動",
+      "awards": "受賞歴",
+      "custom": "補足情報"
+    },
+    "zh": {
+      "basics": "联系方式",
+      "summary": "个人简介",
+      "skills": "专业技能",
+      "languages": "语言能力",
+      "education": "教育背景",
+      "experience": "工作经历",
+      "projects": "项目经验",
+      "certificates": "证书资质",
+      "activities": "社会活动",
+      "awards": "荣誉奖项",
+      "custom": "附加信息"
+    }
+  },
+  "seeds": {
+    "modern-1": {
+      "type": "doc",
+      "attrs": {
+        "templateId": "modern-1",
+        "locale": "vi",
+        "design": {
+          "fontFamily": "Inter",
+          "fontSizePx": 13,
+          "lineHeight": 1.5,
+          "accentColor": "#FF9100",
+          "sectionSpacingPx": 24
+        },
+        "layout": {
+          "leftWidthPercent": 34
+        }
+      },
+      "content": [
+        {
+          "type": "cvColumn",
+          "attrs": {
+            "id": "d6751696-adc3-4c65-a399-80d9e1b3be85",
+            "role": "left"
+          },
+          "content": [
+            {
+              "type": "cvAvatar",
+              "attrs": {
+                "id": "14bbc429-b93c-4e37-b208-b9ad80521bc9",
+                "assetId": null,
+                "frame": {
+                  "widthPercent": 75,
+                  "scale": 1.0,
+                  "positionX": 50.0,
+                  "positionY": 50.0
+                }
+              }
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "6f7b474d-55a7-485a-977b-8ef4e020bb3f",
+                "kind": "basics"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "88a01c73-99e7-41e2-8c65-e069541b976f"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Thông tin liên hệ"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "3f8a21b0-66e4-4dbd-bdae-2180ea1296b4"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "2346cecb-2593-4110-afde-aa305a3a683f",
+                        "key": "dateOfBirth"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "15/08/1997"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "e2fe63c8-af10-4c47-be45-418258b63381",
+                        "key": "gender"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Nam"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "19537a6d-a2a9-4e95-beb4-b2bb032682a6",
+                        "key": "phone"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "0901 234 567"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "287fee5f-d6c6-487b-b896-2ce24681dbf9",
+                        "key": "email"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "nguyenvana@example.com"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "b70e2ac2-4af1-48ae-8a7b-7304c63f9689",
+                        "key": "website"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "https://github.com/nguyenvana",
+                              "marks": [
+                                {
+                                  "type": "link",
+                                  "attrs": {
+                                    "href": "https://github.com/nguyenvana"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "028e4b02-7ae3-4adc-8a56-80f9b1766a4e",
+                        "key": "address"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Quận 1, TP. Hồ Chí Minh"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "1c3d1108-48d0-43c7-91f9-bf477e21a5d9",
+                "kind": "skills"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "ee8797e7-6b0c-4b99-9eee-244586524e08"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kỹ năng"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "9c574a77-a0e9-4d64-a5ce-81388a955d39"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "6114db9c-f6fa-4df0-a2b1-77c21852550f",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Backend"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "7c10ab47-52b3-4869-b4d1-009e6dd63823",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Java 21, Spring Boot 3, Microservices, Kafka"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "68685880-156f-4961-b43c-8051e1421131"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "1453d795-6e3f-4983-84b6-4add2cccd8ba",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Cơ sở dữ liệu"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "caa145d0-c412-4db4-a493-b0507ae96f0b",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "PostgreSQL, MongoDB, Redis"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "3ecbfdee-032c-4493-bb44-122410280f9f",
+                "kind": "languages"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "564e6f67-2864-4021-a2c0-29da8b6438be"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Ngoại ngữ"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "07b84dd5-1fb4-46b7-b1bc-53b0824072dc"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "73974efa-f978-43f1-81cd-433deb0f6eea",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tiếng Anh"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "f47b12e3-183b-4264-b7d0-83a8e1a10a56",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "IELTS 7.0 — Giao tiếp & đọc hiểu tài liệu kỹ thuật"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "cvColumn",
+          "attrs": {
+            "id": "bf394039-6cdf-4e45-81cc-6ccb650628ac",
+            "role": "right"
+          },
+          "content": [
+            {
+              "type": "cvHeader",
+              "attrs": {
+                "id": "c827f377-7a61-4af7-bcd1-10da14f41049"
+              },
+              "content": [
+                {
+                  "type": "heading",
+                  "attrs": {
+                    "level": 1
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Nguyễn Văn A"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Senior Backend Engineer"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "abb2a30c-ba9a-45d3-89fd-1306e3953e15",
+                "kind": "summary"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "5b8b2acd-b467-4e04-925e-f2a5c27acf58"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Mục tiêu nghề nghiệp"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "0ce2d402-5f70-446b-a6df-5521b3904023"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "42ab2fe5-a0f4-45c4-9111-e419acb36a68",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Kỹ sư phần mềm với hơn 5 năm kinh nghiệm thiết kế và vận hành hệ thống microservices hiệu năng cao."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "f61598bd-0ab5-49ae-b693-f2af2b89c1a0",
+                "kind": "experience"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "6b53ff32-89ff-4535-8b80-49e2262763a9"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kinh nghiệm làm việc"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "29e3b7a2-94ab-4e76-be0c-453e7580fd49"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "f8dc749b-d0d8-4671-8b7a-aff6e21b53af",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "03/2022"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "f40054e1-b023-4131-be37-9e44178c0473",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hiện tại"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "9b4cb81d-354b-4f61-9d46-fb07add6d176",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Senior Backend Engineer"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "82fddd63-e65f-4ccf-a38a-e709c64f9024",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "TalentTech Vietnam"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "b45055d2-0df8-42b9-a25b-b95dfeeb3e31",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "bulletList",
+                          "content": [
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Thiết kế kiến trúc microservices xử lý 50.000+ yêu cầu/phút."
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Tối ưu truy vấn MongoDB và PostgreSQL, giảm 40% độ trễ API."
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "266499fe-5960-403d-b8d9-410718c5fe61"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "3d09d3d3-6fe7-4300-b469-48e8bfcec0e0",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "06/2019"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "da93d2a5-7bc3-4dda-b040-8afb7c1efe18",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "02/2022"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "c9aedd92-2413-4613-8e8a-85a2324dfe39",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Java Developer"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "e309a4b0-6b1a-4924-bb3f-1ce7f7b5333f",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "FinCore Solutions"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "84f03bce-77b7-4347-a2c6-eebf5118a257",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "bulletList",
+                          "content": [
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Phát triển hệ thống thanh toán và đối soát tự động."
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "9641f1cd-96ff-4869-9206-62fb71d3638e",
+                "kind": "education"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "16fc136e-3eee-48df-aabc-c6009528e9b6"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Học vấn"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "377ba60c-c2d3-4e90-9411-6dbb1874d714"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "36eec91c-236e-4c1a-9b5b-47fad22952a6",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "09/2015"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "6f6845f0-787a-44fd-a573-c5d3e0219258",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "05/2019"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "d9a3ad39-123d-4cef-a9a8-09c8d98de43a",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Đại học Bách Khoa TP.HCM"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "f07aaed8-ed28-475b-b071-c43567361cdf",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Kỹ thuật Phần mềm"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "20eb0f89-6dc6-4188-b94b-537b53a00666",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tốt nghiệp loại Giỏi — GPA 3.55/4.0"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "4beeaed8-89ea-4bd9-ae78-ec74da308aa5",
+                "kind": "certificates"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "7c7f924d-1bd2-4a61-b61c-f32150a3cce2"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Chứng chỉ"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "9ddf2a5b-8ae4-4967-8dcc-c21c1bbb8618"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "59f96f22-d1c7-4e3d-bb09-54e0faafc9bc",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "08/2023"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "8b27be09-4ed9-493b-8e5a-57c7e786ddc5",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "71af5a7e-6b09-4cfb-acd0-23d1822d8a4f",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "AWS Certified Solutions Architect – Associate"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "fe30c692-6828-4bae-b75b-5445bb7aae9e",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Amazon Web Services"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "6bec5d15-b58b-444e-9799-2f15023b2ae4",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "modern-2": {
+      "type": "doc",
+      "attrs": {
+        "templateId": "modern-2",
+        "locale": "vi",
+        "design": {
+          "fontFamily": "Inter",
+          "fontSizePx": 13,
+          "lineHeight": 1.45,
+          "accentColor": "#2563EB",
+          "sectionSpacingPx": 20
+        },
+        "layout": {
+          "leftWidthPercent": 35
+        }
+      },
+      "content": [
+        {
+          "type": "cvColumn",
+          "attrs": {
+            "id": "59b253f0-a6e8-4ed7-9781-1584fea3c66b",
+            "role": "main"
+          },
+          "content": [
+            {
+              "type": "cvHeader",
+              "attrs": {
+                "id": "ae5519dd-288a-4480-961f-ef75a0aaf9ef"
+              },
+              "content": [
+                {
+                  "type": "heading",
+                  "attrs": {
+                    "level": 1
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Trần Minh Khôi"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Fullstack Product Engineer"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "bf47f6f0-b25f-4bed-b305-d25436fd3591",
+                "kind": "basics"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "568b856a-ec60-4864-ba79-f762be89257a"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Thông tin liên hệ"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "9234aafe-5449-4653-9aa2-41bed65e6cfe"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "4c36e2e7-989e-4a92-9f14-70a03b84f35d",
+                        "key": "dateOfBirth"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "15/08/1997"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "1db70073-8a2f-471e-8ac5-ec148403a29d",
+                        "key": "gender"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Nam"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "bb57d06c-0448-40b0-9def-ea5afac4df09",
+                        "key": "phone"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "0912 345 678"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "60300cab-522b-4ad2-b47d-75bd0ab990b1",
+                        "key": "email"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "tranminhkhoi@example.com"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "87f670a9-f84f-48f2-ac93-a03c9a5cfea7",
+                        "key": "website"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "https://github.com/nguyenvana",
+                              "marks": [
+                                {
+                                  "type": "link",
+                                  "attrs": {
+                                    "href": "https://github.com/nguyenvana"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "56f83981-4edf-40bc-8d9f-2dac72f435c0",
+                        "key": "address"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Quận Cầu Giấy, Hà Nội"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "cb9e24f8-363f-453e-9c65-563e60edf302",
+                "kind": "summary"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "cb070d04-4e1b-45a2-82dc-f79b0b58351b"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Mục tiêu nghề nghiệp"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "adae5482-e52f-44e1-b800-d5b4abc160d2"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "d7876f2c-e644-4904-8dd9-267ca4e23f09",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tập trung xây dựng sản phẩm web hiện đại với TypeScript, React, Next.js và Spring Boot."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "f5aa5a11-7713-49e1-873c-d0aeb64108b5",
+                "kind": "experience"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "d87e205f-173f-47bf-9345-f1c3b3227376"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kinh nghiệm làm việc"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "8e8319cc-9c4a-478f-9f45-34b13eabf683"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "d13abc2b-6418-4ff6-8f44-887dafa62841",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "01/2023"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "ff4c3225-61bf-41b2-8824-053df60f7bd9",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hiện tại"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "1486125e-cf90-420f-8039-3915f9e5c39e",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Fullstack Engineer"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "5ea02a66-1cbb-449e-8215-a95084d35fd1",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "CloudWorks JSC"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "7b93efe1-9beb-4ca5-9a9c-0b2923c6c53a",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "bulletList",
+                          "content": [
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Xây dựng trình chỉnh sửa tài liệu tương tác thời gian thực với Tiptap và WebSocket."
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Triển khai CI/CD và giảm thời gian build xuống dưới 3 phút."
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "4616de3d-ce80-4de1-863d-6bf2d872d409",
+                "kind": "projects"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "9dd3c4ad-9e6c-43c4-95a9-560d947f883f"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Dự án nổi bật"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "c014f1bf-276b-4f16-af3c-afde431cc61b"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "863c2c22-949c-402d-9258-33cc6270077b",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "05/2024"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "15e11866-2d83-4fe7-b510-eca639c92acd",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "10/2024"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "414f7710-aa16-4625-a5c3-47bf26ed4820",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Nền tảng tuyển dụng TalentAI"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "17041114-18ce-4163-ab22-a96de28a9ca5",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tech Lead"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "812e379d-bcf1-4deb-9eeb-e59050672716",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Thiết kế API Gateway, hệ thống gợi ý việc làm và trình tạo CV trực tuyến."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "e6a2a82f-3142-474f-87de-372166a74674",
+                "kind": "education"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "75cd3893-899f-4a3d-9f58-545452d4002b"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Học vấn"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "7897b433-a53d-4fd3-ac1c-37b3e6ffb6f5"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "ece678f8-4e29-4304-a173-305dd223ed4d",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "09/2017"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "bc960a6f-e2fd-4368-ab8d-5c8ce3dc7e6a",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "06/2021"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "7258c14e-64a9-4c05-a3ad-a499f13488cc",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Đại học Công nghệ – ĐHQGHN"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "6369b2da-d652-4f66-bc8f-ee6b6753f196",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Khoa học Máy tính"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "0fbfd89c-4696-4306-9911-beb1a1e7650e",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "GPA 3.6/4.0"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "9960a7cd-ebe0-4983-a597-13fffb10352e",
+                "kind": "skills"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "ebba5879-cf85-445c-8ba9-2f1201de629f"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kỹ năng"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "8a29c5f3-6f14-48e7-92be-8ec5af196914"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "f86f72bf-77f5-4404-8040-c672f777c8e2",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Frontend"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "e8b4cf8a-00e1-4724-81c0-a38c61aafa9e",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "TypeScript, React, Next.js, Tailwind CSS"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "50a40818-747d-478a-b54d-36b8a3f79285"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "b7660d2a-afdb-4b92-9d9d-a023cd4f4634",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Backend & DevOps"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "a674ddc2-b618-4d5a-ab70-b0d3de6e0011",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Java, Node.js, Docker, Kubernetes"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "modern-3": {
+      "type": "doc",
+      "attrs": {
+        "templateId": "modern-3",
+        "locale": "vi",
+        "design": {
+          "fontFamily": "Georgia",
+          "fontSizePx": 14,
+          "lineHeight": 1.55,
+          "accentColor": "#0F766E",
+          "sectionSpacingPx": 22
+        },
+        "layout": {
+          "leftWidthPercent": 35
+        }
+      },
+      "content": [
+        {
+          "type": "cvColumn",
+          "attrs": {
+            "id": "e5b0ad76-9bec-4cec-aed7-e7dd175ced04",
+            "role": "main"
+          },
+          "content": [
+            {
+              "type": "cvHeader",
+              "attrs": {
+                "id": "991e8d1e-da77-4494-9339-20f0a28c23b7"
+              },
+              "content": [
+                {
+                  "type": "heading",
+                  "attrs": {
+                    "level": 1
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Lê Thị Thu Hà"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Chuyên viên Phân tích Nghiệp vụ (BA)"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvAvatar",
+              "attrs": {
+                "id": "88719447-64e3-48b6-840a-c73cf674e248",
+                "assetId": null,
+                "frame": {
+                  "widthPercent": 70,
+                  "scale": 1.0,
+                  "positionX": 50.0,
+                  "positionY": 45.0
+                }
+              }
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "7c7337f3-48ee-457d-ba01-17aeeb08fd72",
+                "kind": "basics"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "d736e554-add7-4d9b-a711-cfe45cf6571c"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Thông tin liên hệ"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "a685b287-4792-4e8e-992a-6676bfd80f0b"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "98a2643d-f5f7-42a1-8ea2-f017210324f5",
+                        "key": "dateOfBirth"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "15/08/1997"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "84587501-e71f-4ee1-b8f2-00f23439835e",
+                        "key": "gender"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Nam"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "f59cff70-e2a4-45cc-b6c3-2b1983f65731",
+                        "key": "phone"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "0988 765 432"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "952a741d-6658-4e9b-b9eb-18c5f9f04f37",
+                        "key": "email"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "lethithuha@example.com"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "2047e9be-a5aa-484c-94db-a147aa3dde83",
+                        "key": "website"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "https://github.com/nguyenvana",
+                              "marks": [
+                                {
+                                  "type": "link",
+                                  "attrs": {
+                                    "href": "https://github.com/nguyenvana"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "38e6a0a4-6906-45cf-a464-e896d367f018",
+                        "key": "address"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Quận Hải Châu, Đà Nẵng"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "56d09f9c-cc2c-446c-8fc1-73c73bf4ae8d",
+                "kind": "summary"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "b264e44c-71be-4d98-afcf-f161d65ae310"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Mục tiêu nghề nghiệp"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "aa915fa2-aa39-4db2-924d-787d351a6806"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "728f5871-f07d-452b-bbe5-0eda3fb837aa",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hơn 4 năm kinh nghiệm phân tích yêu cầu, thiết kế quy trình BPMN và phối hợp đội ngũ Agile Scrum."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "e69bd4d6-171e-4896-a365-233a735803e0",
+                "kind": "experience"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "0871f839-d6be-4daf-988a-748c59ee34ed"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kinh nghiệm làm việc"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "a4419ebe-4a3e-4a3d-a840-8e9f9fd898ee"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "b4accc5b-2731-4e85-a40a-36bd42392e50",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "04/2021"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "c46462d0-1f0b-4890-a2dc-9b1953ce0497",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hiện tại"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "003f4715-e938-41de-84d3-ce7fa336f408",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Business Analyst"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "41502b4c-92cf-4ae2-b6cd-593b266416d6",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "DigiBank Corp"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "30ffce46-0332-409f-8c5e-7df117709085",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "bulletList",
+                          "content": [
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Thu thập yêu cầu, viết BRD/SRS và user stories cho 12 tính năng ngân hàng số."
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Phối hợp QA và Dev giảm 30% lỗi phát sinh do hiểu sai nghiệp vụ."
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "5308031a-ea43-4fb4-8e78-1cb2bb2fb145",
+                "kind": "education"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "7aecbfce-e63a-44d8-bff8-988b74883bf9"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Học vấn"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "04f0dc20-b9a0-4930-a0e6-46ee9baaa45e"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "a8048dd5-b8e2-4e9d-ab58-850a0c6637a5",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "09/2016"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "fae97339-6a4b-4207-82b9-f0d3469a5b69",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "06/2020"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "eb5c3e81-04b6-4c68-82a8-749c19ec9ab5",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Đại học Kinh tế Quốc dân"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "87ddc748-4910-410b-aaf6-541d0603c5c0",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hệ thống Thông tin Quản lý"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "7e019f1b-d223-4945-b65b-526582843d16",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Loại Giỏi"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "d97cfbaa-a383-429a-80fc-6b6b957ce810",
+                "kind": "certificates"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "430561f6-2b18-4fec-8ac9-ebd000458752"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Chứng chỉ"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "8deb7be9-6b9d-451e-b6a2-1f94314b4a95"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "d336cb8a-491d-49c9-a3ee-5bfed0d82da3",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "11/2022"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "b8f009d3-dbe7-438e-b2e4-98d0947dd10d",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "1e7dc914-8ac5-4b1b-b7ab-b9aa5bb39b25",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "PMI-PBA"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "1b17f2cb-253f-4804-8368-815dac142328",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Project Management Institute"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "18eaffa2-a450-4a21-8369-ae7761f9e4a9",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "8d99ac63-8c83-4de6-805c-7e1463e359da",
+                "kind": "skills"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "5be351cc-218c-4a16-aabb-58f814f04d93"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kỹ năng"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "57967d2b-d5ad-46a0-a782-a6366981737e"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "2c32788c-ae28-42b7-aa18-a010d695e56b",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Phân tích"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "ddabb568-5650-448a-8126-1fe020cd7126",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "BPMN 2.0, UML, Figma, SQL, Jira"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "modern-4": {
+      "type": "doc",
+      "attrs": {
+        "templateId": "modern-4",
+        "locale": "vi",
+        "design": {
+          "fontFamily": "Inter",
+          "fontSizePx": 12,
+          "lineHeight": 1.5,
+          "accentColor": "#7C3AED",
+          "sectionSpacingPx": 18
+        },
+        "layout": {
+          "leftWidthPercent": 32
+        }
+      },
+      "content": [
+        {
+          "type": "cvColumn",
+          "attrs": {
+            "id": "fbbba376-cc95-4bf8-b5ac-fa1725eba480",
+            "role": "top"
+          },
+          "content": [
+            {
+              "type": "cvAvatar",
+              "attrs": {
+                "id": "e612cb48-287e-4200-ab56-199e634a45f0",
+                "assetId": null,
+                "frame": {
+                  "widthPercent": 80,
+                  "scale": 1.1,
+                  "positionX": 50.0,
+                  "positionY": 40.0
+                }
+              }
+            },
+            {
+              "type": "cvHeader",
+              "attrs": {
+                "id": "310e6979-93c3-4afd-b42a-7cd55f257ff3"
+              },
+              "content": [
+                {
+                  "type": "heading",
+                  "attrs": {
+                    "level": 1
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Phạm Gia Bảo"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Product Designer (UI/UX)"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "cvColumn",
+          "attrs": {
+            "id": "d61dcaed-3cba-4bb9-be9a-92835e569754",
+            "role": "left"
+          },
+          "content": [
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "9438a8d3-6647-4e2d-a13e-6119fc512902",
+                "kind": "basics"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "3211cb68-0247-45d3-ba62-89fc7b1b0a68"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Thông tin liên hệ"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "6f08bc75-f57b-4cbe-a5ee-9e5e10a04511"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "64c9fca6-9119-4f5c-9ce1-b001994df125",
+                        "key": "dateOfBirth"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "15/08/1997"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "d3454584-9f5c-4b48-a681-4d017c4dc0fb",
+                        "key": "gender"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Nam"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "7012114b-ab31-44e3-8341-b9ec4321afd2",
+                        "key": "phone"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "0933 221 100"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "af0545d6-7ee6-41ec-ac43-44ddebaf89e5",
+                        "key": "email"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "phamgiabao@example.com"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "d3ef7db3-2e01-4ab5-a6ae-b3ce17de72bc",
+                        "key": "website"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "https://github.com/nguyenvana",
+                              "marks": [
+                                {
+                                  "type": "link",
+                                  "attrs": {
+                                    "href": "https://github.com/nguyenvana"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "82c55761-de79-4ca4-b28b-b891c13f550a",
+                        "key": "address"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Quận 3, TP. Hồ Chí Minh"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "9b8aa29b-169d-4f81-a8c4-a2d5b24dec2c",
+                "kind": "skills"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "702bdcaa-7fdd-49b0-9c13-a40a806ff056"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kỹ năng"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "7f43df01-69b2-4452-b4ba-359bb2e17115"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "f4a65f75-b893-4056-a388-bfaca4e399e3",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Thiết kế"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "08b4ede4-f9f6-42b2-9c6b-28ae52f21bd6",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Figma, Design System, Prototyping, User Research"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "ff39efa2-966a-4893-932f-01a721456a01",
+                "kind": "languages"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "0bfe2967-9154-4b92-b589-964bd30ecc1c"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Ngoại ngữ"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "b010075b-105d-4829-b9ac-ab99827a6770"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "eac0a528-ffca-49e4-9767-642d730a0168",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tiếng Anh"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "91a7ad4a-0055-4ea5-8329-713fbe4e0623",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Thành thạo giao tiếp và thuyết trình thiết kế"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "0dab1a5b-5c12-42b4-a231-35ae239f2dad"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "cece3cbc-0e3e-419a-b5b2-8e6eea155b95",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tiếng Nhật"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "3cbcfccd-2596-482d-8a00-e7dfbe3d5320",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "JLPT N3"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "88e0b73a-de48-497f-9beb-f675ae0f7da3",
+                "kind": "awards"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "a7c2d9de-a63d-4697-ac99-fce9d4f03d4c"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Giải thưởng"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "fc31b8dd-ebb1-41cf-aa53-a57864d658b1"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "b2d03576-3bee-4a49-bef4-dc046c90b845",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "10/2023"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "9b8349e4-47a2-4a40-9d74-ba0a8cdd6e2a",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "e1f38f92-d249-44b0-a01e-d31719472eca",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Giải Nhất UI/UX Hackathon"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "281262ea-1a43-4c3b-9126-3a269f0e3e87",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Vietnam Design Week"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "5507eaee-60af-4cf5-bf19-6d157aa436eb",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Thiết kế ứng dụng học tập cá nhân hóa."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "cvColumn",
+          "attrs": {
+            "id": "df4229cf-bcd0-496f-bd9c-e17332c96bb3",
+            "role": "right"
+          },
+          "content": [
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "01b7d57f-d0dd-44b5-88cb-ccfa52a3a31d",
+                "kind": "summary"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "7be9dea7-7a24-4f96-bbd3-077a9b54e046"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Mục tiêu nghề nghiệp"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "d8434659-6589-44b9-bdea-6c42baa6e453"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "d9902f65-6c5d-48be-9934-f065952db42d",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Nhà thiết kế sản phẩm chú trọng trải nghiệm người dùng dựa trên dữ liệu và tính nhất quán hệ thống."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "d962ea17-e034-41b3-906f-4fc4a089f496",
+                "kind": "experience"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "cf83e37b-1418-4e61-a293-46d1e40e0f08"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kinh nghiệm làm việc"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "8b989654-3697-4bb7-ac88-7e7570cd0372"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "8e3b3091-a7b8-4863-a691-3430ba142be1",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "02/2022"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "ab93af5d-b635-47c6-b7b0-dbd5fe56792b",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hiện tại"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "496dfafa-3c3e-49e1-99ff-c4b8aa913f67",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Product Designer"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "552a0b09-e667-433d-8a08-a99012e59c3a",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "NovaCommerce"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "016d6ef6-c27c-446a-854d-e10d341aec0a",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "bulletList",
+                          "content": [
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Xây dựng Design System dùng chung cho 4 nền tảng web và mobile."
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Tăng tỷ lệ hoàn tất luồng thanh toán lên 18% sau thử nghiệm A/B."
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "b8da9ea0-330e-405b-8af3-5f143d9e79f8",
+                "kind": "projects"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "c4129149-e528-48ce-a5a3-08a2f617d6e5"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Dự án nổi bật"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "3248e8fa-6719-4078-9f43-0a2e0c86b5d2"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "b81179de-9c0b-439a-9430-da0c1158917b",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "01/2024"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "c75094db-c3d5-4c80-97e3-bbda24489af0",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "06/2024"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "3b66e81c-e664-40c9-98d3-a5067f2af122",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hệ thống CV Editor trực quan"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "90b9c4a5-f9d2-44d9-9f05-ae8d76eda3fa",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Lead Designer"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "67a1c91f-2e04-419a-9a90-00c0b2d5c8df",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Nghiên cứu hành vi ứng viên và tối ưu trải nghiệm chỉnh sửa trực tiếp."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "e18a952d-3991-48fd-af96-dabfc6c60f6a",
+                "kind": "activities"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "c097df25-13e4-4b77-825f-6eab2e0d4695"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Hoạt động"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "131c1fde-991a-459b-897e-ab7a34bf6e35"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "ce6ac64c-9baa-4e4f-b508-41d28bc14b2e",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "09/2020"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "89b70a88-cf44-4020-9b2f-179974fbdfbc",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "08/2021"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "376aade0-51ce-4367-b1af-72169301bf4a",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Trưởng ban Thiết kế"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "b034f746-c33d-402b-8b09-a5c8b383ce69",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "CLB Sáng tạo Trẻ"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "50239888-6c95-49c4-9e30-b073437088fb",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tổ chức workshop Figma cho hơn 200 sinh viên."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "modern-5": {
+      "type": "doc",
+      "attrs": {
+        "templateId": "modern-5",
+        "locale": "vi",
+        "design": {
+          "fontFamily": "Arial",
+          "fontSizePx": 12,
+          "lineHeight": 1.4,
+          "accentColor": "#1E293B",
+          "sectionSpacingPx": 16
+        },
+        "layout": {
+          "leftWidthPercent": 36
+        }
+      },
+      "content": [
+        {
+          "type": "cvColumn",
+          "attrs": {
+            "id": "b828c207-2db8-4ceb-96a9-62a940a61c96",
+            "role": "left"
+          },
+          "content": [
+            {
+              "type": "cvHeader",
+              "attrs": {
+                "id": "51077f52-ced1-4f51-9eee-98f79f387017"
+              },
+              "content": [
+                {
+                  "type": "heading",
+                  "attrs": {
+                    "level": 1
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Đặng Quốc Tuấn"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Data & AI Engineer"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "8bc06368-ab8b-43d1-b49f-670d387b78fc",
+                "kind": "basics"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "cc4abe51-09ca-4059-8682-45412278b246"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Thông tin liên hệ"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "953c6667-5500-459e-a5b2-feb49064ff1e"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "2c2bd54b-8e94-47e4-afbc-15f37946de3c",
+                        "key": "dateOfBirth"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "15/08/1997"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "6e9a7f52-00a6-4c9e-a347-ef82280b39ff",
+                        "key": "gender"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Nam"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "c9f891d6-7dd2-42b1-89e8-2da90e52aedf",
+                        "key": "phone"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "0977 889 900"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "a5de4f11-8af8-44f9-93d5-4a79879dad2c",
+                        "key": "email"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "dangquoctuan@example.com"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "1964efdf-e881-4d0d-beda-7aeea9d7bb0f",
+                        "key": "website"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "https://github.com/nguyenvana",
+                              "marks": [
+                                {
+                                  "type": "link",
+                                  "attrs": {
+                                    "href": "https://github.com/nguyenvana"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "36418f0b-ba13-4226-a413-90c78dd71217",
+                        "key": "address"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Quận Ba Đình, Hà Nội"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "5f060aeb-fe4e-46d2-9458-327167b3cf9c",
+                "kind": "skills"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "f5ea922d-12f3-4bb3-937d-eb26d9344eac"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kỹ năng"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "c830556f-61eb-470a-a814-93954f879c13"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "decff390-efcb-436c-98a6-3e10864c9d11",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "AI & ML"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "ae9cf7d8-e23b-478e-83d9-cae864ecc5d0",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Python, PyTorch, LangChain, RAG, Milvus"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "7c9c24de-a17b-4b05-9014-0e563bce3ef1"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "d51bc1b7-e216-4a69-9f26-7e2961f2f6ba",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Data"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "686be0b7-b794-4ddd-9c53-0766d319b01b",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Apache Spark, Airflow, FastAPI, PostgreSQL"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "5a536a4f-90f0-4eea-a107-d36873543edd",
+                "kind": "languages"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "dc1154f1-6be2-4360-af91-968278d38623"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Ngoại ngữ"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "5976b006-3f2a-46da-8815-61bfb9c269d0"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "872dee56-69cc-4e5f-a75c-1b09fc030e03",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tiếng Anh"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "35d1fa0f-5398-4fd7-97f4-d6710acc81b5",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "TOEIC 880"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "cvColumn",
+          "attrs": {
+            "id": "cba6948a-3989-4337-9bdc-8bcca7c14d61",
+            "role": "right"
+          },
+          "content": [
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "3ada447a-a66f-4d32-9139-2c9674ee4e67",
+                "kind": "summary"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "7105445d-bcb6-49f9-bd24-2ab57e426b91"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Mục tiêu nghề nghiệp"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "43ebd450-b790-4384-9884-374a63210b1d"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "a4abf240-80e9-4515-a5d3-fca12959565b",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Kỹ sư dữ liệu và AI chuyên xây dựng pipeline tìm kiếm ngữ nghĩa và đối sánh hồ sơ ứng viên."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "18823432-b370-4e9f-a213-47b52ffb4a15",
+                "kind": "experience"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "6ffada05-0711-4542-933c-4a61d4022629"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kinh nghiệm làm việc"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "2fa59f97-58cf-4241-9a48-41dec2e570e9"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "1e45f4bb-ffab-4e74-a8d5-0037f0de17f3",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "07/2022"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "8c8b93dd-23c6-4cfe-a791-b8f6c68185e6",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hiện tại"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "5cbd5b63-e1f6-46c6-b52d-f0be0e063719",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "AI Engineer"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "96ee15e3-8c1a-4335-a26b-6a9e9402cdc0",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "DataMind Labs"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "f5442863-2f3d-47ef-ad90-42def06e88fa",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "bulletList",
+                          "content": [
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Triển khai hệ thống Vector Search với Milvus đạt độ chính xác Top-5 trên 91%."
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Tối ưu inference dịch vụ FastAPI giảm chi phí GPU 35%."
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "c5e9275a-06ef-4a53-bd99-719505b0f80a",
+                "kind": "education"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "45144a34-ccf0-4397-b6e4-34866e31a692"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Học vấn"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "122bad02-c2a5-4abf-83d8-98e848718bbd"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "e85078c0-c330-41df-9a97-35fd4663dc60",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "09/2018"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "4f7cf873-1913-4270-ad68-ab85f877bacf",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "06/2022"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "2bdaea41-aef3-4b2d-ab81-fa9b57e42455",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Đại học Bách khoa Hà Nội"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "2bcaddb8-a111-4c73-9d01-58b617e94a6c",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Khoa học Dữ liệu và Trí tuệ Nhân tạo"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "3f4e1625-9ce6-424a-9f10-e07aae6e0fdd",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "GPA 3.72/4.0"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "a01dbd5b-ea62-4114-a30b-e690a1c996cc",
+                "kind": "custom"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "413fdcff-8e42-4d5b-8e49-00b2ec69bbf0"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Thông tin thêm"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "c491d762-5d89-4e85-aac4-87f354c7025c"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "8f4dbda1-880d-4ec9-9d13-4d904fdfbae3",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Sẵn sàng công tác và làm việc theo mô hình Hybrid."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "modern-6": {
+      "type": "doc",
+      "attrs": {
+        "templateId": "modern-6",
+        "locale": "vi",
+        "design": {
+          "fontFamily": "Georgia",
+          "fontSizePx": 14,
+          "lineHeight": 1.6,
+          "accentColor": "#B91C1C",
+          "sectionSpacingPx": 24
+        },
+        "layout": {
+          "leftWidthPercent": 30
+        }
+      },
+      "content": [
+        {
+          "type": "cvColumn",
+          "attrs": {
+            "id": "a111929f-e7f6-48b8-aae6-216d25802e0c",
+            "role": "top"
+          },
+          "content": [
+            {
+              "type": "cvHeader",
+              "attrs": {
+                "id": "0a37432f-7524-4c1d-9169-e3602078c054"
+              },
+              "content": [
+                {
+                  "type": "heading",
+                  "attrs": {
+                    "level": 1
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Vũ Hoàng Nam"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Engineering Manager"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvAvatar",
+              "attrs": {
+                "id": "7152369d-6e4c-47a3-8a55-5d36fe255335",
+                "assetId": null,
+                "frame": {
+                  "widthPercent": 72,
+                  "scale": 1.0,
+                  "positionX": 50.0,
+                  "positionY": 50.0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "cvColumn",
+          "attrs": {
+            "id": "9d0c6c9a-8253-41ea-9504-0139221684a1",
+            "role": "left"
+          },
+          "content": [
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "07f736c8-026d-4bea-96b1-69432051441b",
+                "kind": "basics"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "c8225040-99d3-406e-8e46-ceb123daf36e"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Thông tin liên hệ"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "8c30acfa-2204-4116-b278-1256269d5aed"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "33668ff5-ca8f-4e6c-a2a0-3131541ea037",
+                        "key": "dateOfBirth"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "15/08/1997"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "b4becafd-436c-466d-8e88-98fc7ee01bcc",
+                        "key": "gender"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Nam"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "560d5680-41de-4730-b914-50807f31e544",
+                        "key": "phone"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "0909 112 233"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "9aebf1fa-4941-444e-8d5a-18e2eda9f0ba",
+                        "key": "email"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "vuhoangnam@example.com"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "4ba85d4a-72ec-4704-ac12-76c128e9db68",
+                        "key": "website"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "https://github.com/nguyenvana",
+                              "marks": [
+                                {
+                                  "type": "link",
+                                  "attrs": {
+                                    "href": "https://github.com/nguyenvana"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "4c77a18b-7a49-48e7-956e-f2e2e64227b2",
+                        "key": "address"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Quận 7, TP. Hồ Chí Minh"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "1eeb1995-1027-4102-aa58-d20ba2325b49",
+                "kind": "skills"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "35b485ad-e89c-474a-ada0-a16f02b7c631"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kỹ năng"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "fbd524f0-47c8-414e-b558-6deb2d8f4639"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "844ead80-0a4d-4edd-9756-9fc8926d1ca7",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Quản trị"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "e7828a01-3f09-43ad-87a7-de72af93753c",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Agile/Scrum, OKRs, System Architecture, Hiring"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "95f231aa-b309-48f0-8ea7-4f56109b277f"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "613be7e4-b5c8-46ff-8c52-8b5003454994",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Công nghệ"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "b7fded8a-6f11-4d98-8bd2-6f2711e1f199",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Java, Go, AWS, Kubernetes, Kafka"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "433d3006-ac7d-492b-af4c-ccffeacc459c",
+                "kind": "languages"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "0641a5fa-7fc9-4af5-885e-d45f409ba788"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Ngoại ngữ"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "c0df439b-6c76-4d5b-a530-3432b90ccacd"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "92fee069-8685-4cad-b601-2e35da547673",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tiếng Anh"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "bf695231-b91b-40b1-9502-ca7a480e9b46",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Thành thạo"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "9f518092-8e7b-48db-9b54-491ef5970a65"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "4271804b-f4a6-4d2a-82a0-af5f12263ec9",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tiếng Trung"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "33d71b22-336f-4a53-b331-93a641b48c80",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "HSK 4"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "cvColumn",
+          "attrs": {
+            "id": "0c33c75d-40b9-459c-aa28-92ab835ce06b",
+            "role": "right"
+          },
+          "content": [
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "4b46802f-71a6-40ca-9691-e2b4be5575a8",
+                "kind": "summary"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "cfce25e9-875f-4969-a216-66469303ed84"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Mục tiêu nghề nghiệp"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "cf5638ac-7381-4d52-8991-9468471aac72"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "e905a012-463e-46c0-bb3f-434eccbf95b1",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hơn 8 năm kinh nghiệm dẫn dắt đội ngũ kỹ thuật quy mô 25+ kỹ sư xây dựng nền tảng SaaS B2B."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "e91ff1a6-17d4-46dd-8419-392c2a97acaa",
+                "kind": "experience"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "2203b242-b3cb-4df7-b646-4e0ddbc7a8fe"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kinh nghiệm làm việc"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "263e3c82-a69c-491f-a135-8c031ea89e29"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "2363fb75-215d-4ae5-b785-d17d386a2516",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "05/2021"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "8515cbf5-0fb3-4895-b0c3-31aeb286ec97",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hiện tại"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "409fbe98-2de1-47c7-a13b-6c3c97ea4490",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Engineering Manager"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "55655cf9-488d-42f3-8861-d3aaaf596376",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "VietScale Platform"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "6a24be8e-8ea1-43ea-b526-bb9972bd03cf",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "bulletList",
+                          "content": [
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Quản lý 3 squad backend & frontend phát triển nền tảng tuyển dụng doanh nghiệp."
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Thiết lập quy trình Clean Architecture và nâng coverage kiểm thử lên 85%."
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "babc6ebf-a533-465b-a15e-73505ed3e296"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "10f0446a-20d0-4679-81af-ef5320b6c132",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "03/2018"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "eb67cf04-ec94-439f-9daa-8c75eb63fdb4",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "04/2021"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "11fff179-af95-463c-a679-5a5f1de933d0",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tech Lead"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "5acb06fa-f0d7-4a41-8a11-26a6af9480de",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "NextGen Software"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "675ebb90-2215-4dbb-be2d-dcf809cd3e9b",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "bulletList",
+                          "content": [
+                            {
+                              "type": "listItem",
+                              "content": [
+                                {
+                                  "type": "paragraph",
+                                  "content": [
+                                    {
+                                      "type": "text",
+                                      "text": "Dẫn dắt chuyển đổi monolith sang microservices trên AWS EKS."
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cvSection",
+              "attrs": {
+                "id": "23814d55-7ed6-4937-8ad5-458162e46f40",
+                "kind": "education"
+              },
+              "content": [
+                {
+                  "type": "cvSectionHeading",
+                  "attrs": {
+                    "id": "03c4b40c-c8f8-4b1b-85e8-2fec91ad810d"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Học vấn"
+                    }
+                  ]
+                },
+                {
+                  "type": "cvItem",
+                  "attrs": {
+                    "id": "636b6517-605f-47ce-a69f-413fcfd532f9"
+                  },
+                  "content": [
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "2c6d3e5d-ee76-47c5-9f43-73e000b7a8cd",
+                        "key": "timeStart"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "09/2012"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "5ceb2bd5-448b-4967-94da-719b85ae72cf",
+                        "key": "timeEnd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "06/2016"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "bd36f23c-1476-49f6-8040-7a2bf71e2a47",
+                        "key": "head"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Đại học Khoa học Tự nhiên TP.HCM"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "51dfe45a-b7cd-4398-8565-58a4dd3f9152",
+                        "key": "subhead"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Công nghệ Thông tin"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "cvField",
+                      "attrs": {
+                        "id": "46848c8e-d756-47e5-8713-955de3d65633",
+                        "key": "desc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tốt nghiệp loại Giỏi"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
