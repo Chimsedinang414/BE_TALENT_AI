@@ -9,8 +9,12 @@ public record PublicJobResponse(UUID jobPostId, UUID companyId, Long categoryId,
         String description, String requirements, String benefits, List<SkillResponse> skills,
         Long salaryMin, Long salaryMax, String salaryCurrency, Boolean isSalaryNegotiable,
         String location, List<JobLocationResponse> locations, ExperienceLevel experienceLevel, JobType jobType, WorkMode workMode,
-        Integer headCount, Instant deadline, Instant publishedAt, Long version, boolean isHot, Instant hotUntil) {
+        Integer headCount, Instant deadline, Instant publishedAt, Long version, Boolean isHot, Instant hotUntil) {
     public record SkillResponse(Long skillId, String skillName) {}
+    public PublicJobResponse {
+        isHot = Boolean.TRUE.equals(isHot);
+    }
+
     public PublicJobResponse(UUID jobPostId, UUID companyId, Long categoryId, String title, String description, String requirements, String benefits, List<SkillResponse> skills, Long salaryMin, Long salaryMax, String salaryCurrency, Boolean isSalaryNegotiable, String location, List<JobLocationResponse> locations, ExperienceLevel experienceLevel, JobType jobType, WorkMode workMode, Integer headCount, Instant deadline, Instant publishedAt, Long version) {
         this(jobPostId, companyId, categoryId, title, description, requirements, benefits, skills, salaryMin, salaryMax, salaryCurrency, isSalaryNegotiable, location, locations, experienceLevel, jobType, workMode, headCount, deadline, publishedAt, version,false,null);
     }

@@ -7,7 +7,11 @@ import java.util.UUID;
 
 public record JobSummaryResponse(UUID jobPostId, UUID companyId, Long categoryId, String title,
         String location, java.util.List<JobLocationResponse> locations, Long salaryMin, Long salaryMax, String salaryCurrency, Boolean isSalaryNegotiable,
-        ExperienceLevel experienceLevel, JobType jobType, WorkMode workMode, Instant deadline, Instant publishedAt, boolean isHot, Instant hotUntil) implements Serializable {
+        ExperienceLevel experienceLevel, JobType jobType, WorkMode workMode, Instant deadline, Instant publishedAt, Boolean isHot, Instant hotUntil) implements Serializable {
+    public JobSummaryResponse {
+        isHot = Boolean.TRUE.equals(isHot);
+    }
+
     public JobSummaryResponse(UUID jobPostId, UUID companyId, Long categoryId, String title, String location, java.util.List<JobLocationResponse> locations, Long salaryMin, Long salaryMax, String salaryCurrency, Boolean isSalaryNegotiable, ExperienceLevel experienceLevel, JobType jobType, WorkMode workMode, Instant deadline, Instant publishedAt) {
         this(jobPostId, companyId, categoryId, title, location, locations, salaryMin, salaryMax, salaryCurrency, isSalaryNegotiable, experienceLevel, jobType, workMode, deadline, publishedAt,false,null);
     }
