@@ -8,6 +8,8 @@ import tools.jackson.databind.ObjectMapper;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
@@ -58,6 +60,56 @@ class ElasticsearchDriverTests {
         assertThrows(ApplicationException.class,()->queries.list(null,null,null,null,0,20));
         response="{\"_shards\":{\"failed\":1}}";
         assertThrows(ApplicationException.class,()->queries.list(null,null,null,null,0,20));
+    }
+    @Test void summaryUsesExactCompanyTotalsAndOnlyTheRequestedCurrentStatuses() {
+        response = """
+                {"hits":{"total":{"value":15001,"relation":"eq"}},
+                 "aggregations":{"reviewing":{"doc_count":4},"hired":{"doc_count":3},"rejected":{"doc_count":2}}}
+                """;
+        UUID company = UUID.randomUUID();
+        var summary = new ElasticsearchApplicationQueries(client, mapper).recruiterSummary(company);
+        assertEquals(15001, summary.totalApplications()); assertEquals(4, summary.reviewing());
+        assertEquals(3, summary.hired()); assertEquals(2, summary.rejected());
+        var request = mapper.readTree(body.get());
+        assertEquals(0, request.path("size").asInt()); assertTrue(request.path("track_total_hits").asBoolean());
+        assertTrue(request.path("query").toString().contains(company.toString()));
+        assertTrue(request.path("query").toString().contains("\"deleted\":false"));
+        assertFalse(request.path("query").toString().contains("status"));
+        for (String value : List.of("reviewing", "hired", "rejected"))
+            assertEquals(value, request.path("aggs").path(value).path("filter").path("term").path("status").asText());
+    }
+    @Test void trendsAggregateCreatedTimeInVietnamWithoutStatusOrPaginationLimits() {
+        response = """
+                {"hits":{"total":{"value":15001}},"aggregations":{"applications_over_time":{"buckets":[
+                  {"key_as_string":"2026-12-01","doc_count":15001}]}}}
+                """;
+        UUID company = UUID.randomUUID();
+        var from = Instant.parse("2026-11-30T17:00:00Z"); var to = Instant.parse("2026-12-07T12:00:00Z");
+        var queries = new ElasticsearchApplicationQueries(client, mapper);
+        var counts = queries.recruiterApplicationCounts(company, from, to, true);
+        assertEquals(15001, counts.totalApplications()); assertEquals(LocalDate.parse("2026-12-01"), counts.buckets().getFirst().date());
+        var request = mapper.readTree(body.get());
+        var query = request.path("query").toString();
+        assertTrue(query.contains(company.toString())); assertTrue(query.contains("\"deleted\":false"));
+        assertTrue(query.contains("\"gte\":\"" + from + "\"")); assertTrue(query.contains("\"lt\":\"" + to + "\""));
+        assertFalse(query.contains("status")); assertFalse(query.contains("updatedAt"));
+        var histogram = request.path("aggs").path("applications_over_time").path("date_histogram");
+        assertEquals("createdAt", histogram.path("field").asText());
+        assertEquals("day", histogram.path("calendar_interval").asText());
+        assertEquals("Asia/Ho_Chi_Minh", histogram.path("time_zone").asText());
+        assertEquals(0, request.path("size").asInt()); assertTrue(request.path("track_total_hits").asBoolean());
+        queries.recruiterApplicationCounts(company, null, to, false);
+        request = mapper.readTree(body.get());
+        assertTrue(request.path("query").toString().contains("\"gte\":\"1970-01-01T00:00:00Z\""));
+        assertEquals("month", request.path("aggs").path("applications_over_time").path("date_histogram").path("calendar_interval").asText());
+    }
+    @Test void statisticsPropagateSearchOutagesInsteadOfReportingZero() {
+        var queries = new ElasticsearchApplicationQueries(client, mapper);
+        response = "{\"timed_out\":true}";
+        assertThrows(ApplicationException.class, () -> queries.recruiterSummary(UUID.randomUUID()));
+        assertThrows(ApplicationException.class, () -> queries.recruiterApplicationCounts(UUID.randomUUID(), null, Instant.now(), false));
+        status = 503; response = "{}";
+        assertThrows(ApplicationException.class, () -> queries.recruiterSummary(UUID.randomUUID()));
     }
     @Test void missingDocumentDiffersFromUnavailableIndexAndQueriesNeverInitializeIndices() {
         var queries=new ElasticsearchApplicationQueries(client,mapper);

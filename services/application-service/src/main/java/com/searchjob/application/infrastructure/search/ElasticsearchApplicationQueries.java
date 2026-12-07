@@ -5,6 +5,10 @@ import com.searchjob.application.domain.ApplicationStatus;
 import com.searchjob.application.usecase.gateway.ApplicationQueries;
 import com.searchjob.application.usecase.model.*;
 import com.searchjob.application.usecase.model.UseCaseResults.*;
+import com.searchjob.application.usecase.model.RecruiterStatistics.*;
+import java.time.Instant;
+import java.time.LocalDate;
+import static com.searchjob.application.usecase.model.RecruiterStatistics.ZONE;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -40,6 +44,46 @@ public final class ElasticsearchApplicationQueries implements ApplicationQueries
         var result = page(elastic.applications(), filters(applicant, job, company, status), APPLICATION_SORT, (long) page * size, size);
         var items = result.hits().stream().map(hit -> data(hit.path("_source"))).toList();
         return new PageData<>(items, page, size, result.total(), (int) ((result.total() + size - 1) / size));
+    }
+
+    public Summary recruiterSummary(UUID company) {
+        var body = new LinkedHashMap<String, Object>();
+        body.put("size", 0);
+        body.put("track_total_hits", true);
+        body.put("query", filters(null, null, Objects.requireNonNull(company), null));
+        var aggregations = new LinkedHashMap<String, Object>();
+        for (var status : List.of(ApplicationStatus.reviewing, ApplicationStatus.hired, ApplicationStatus.rejected))
+            aggregations.put(status.name(), Map.of("filter", term("status", status.name())));
+        body.put("aggs", aggregations);
+        var response = search("/" + elastic.applications() + "/_search", body);
+        var aggs = response.path("aggregations");
+        return new Summary(response.path("hits").path("total").path("value").asLong(),
+                aggs.path("reviewing").path("doc_count").asLong(), aggs.path("hired").path("doc_count").asLong(),
+                aggs.path("rejected").path("doc_count").asLong());
+    }
+
+    public Counts recruiterApplicationCounts(UUID company, Instant from, Instant to, boolean daily) {
+        var queryFilters = new ArrayList<Object>();
+        queryFilters.add(term("deleted", false));
+        queryFilters.add(term("companyId", Objects.requireNonNull(company).toString()));
+        var range = new LinkedHashMap<String, Object>();
+        // date_nanos cannot represent pre-epoch dates. An explicit lower bound also avoids
+        // Elasticsearch 8.12 converting an unbounded Long.MIN_VALUE range to milliseconds.
+        range.put("gte", (from == null ? Instant.EPOCH : from).toString());
+        range.put("lt", to.toString());
+        queryFilters.add(Map.of("range", Map.of("createdAt", range)));
+        var body = new LinkedHashMap<String, Object>();
+        body.put("size", 0);
+        body.put("track_total_hits", true);
+        body.put("query", Map.of("bool", Map.of("filter", queryFilters)));
+        body.put("aggs", Map.of("applications_over_time", Map.of("date_histogram", Map.of(
+                "field", "createdAt", "calendar_interval", daily ? "day" : "month", "time_zone", ZONE.getId(),
+                "format", "yyyy-MM-dd", "min_doc_count", 1))));
+        var response = search("/" + elastic.applications() + "/_search", body);
+        var buckets = new ArrayList<Bucket>();
+        for (var bucket : response.path("aggregations").path("applications_over_time").path("buckets"))
+            buckets.add(new Bucket(LocalDate.parse(bucket.path("key_as_string").asText()), bucket.path("doc_count").asLong()));
+        return new Counts(response.path("hits").path("total").path("value").asLong(), List.copyOf(buckets));
     }
 
     public List<History> history(UUID id) {

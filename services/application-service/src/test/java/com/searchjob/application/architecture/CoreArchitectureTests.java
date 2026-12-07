@@ -32,7 +32,7 @@ class CoreArchitectureTests {
         var root = Path.of("src/main/java/com/searchjob/application/usecase/interactor");
         for (String name : List.of("ListCandidateApplicationsInteractor", "ListRecruiterApplicationsInteractor",
                 "GetApplicationDetailInteractor", "GetApplicationHistoryInteractor", "DownloadApplicationResumeInteractor",
-                "GetApplicationMatchInputInteractor", "ApplicationAccessPolicy")) {
+                "GetApplicationMatchInputInteractor", "GetRecruiterSummaryInteractor", "GetRecruiterApplicationTrendsInteractor", "ApplicationAccessPolicy")) {
             String source = Files.readString(root.resolve(name + ".java"));
             assertFalse(source.contains("ApplicationCommandStore"), name + " must use the read-side port");
             assertFalse(source.contains("JobApplication"), name + " must not hydrate write aggregates");

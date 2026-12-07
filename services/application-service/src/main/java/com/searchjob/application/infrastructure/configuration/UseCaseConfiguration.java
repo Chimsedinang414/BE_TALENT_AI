@@ -30,6 +30,16 @@ public class UseCaseConfiguration {
     }
 
     @Bean
+    GetRecruiterSummary recruiterSummaryUseCase(ApplicationQueries applications, ProfileGateway profiles) {
+        return new GetRecruiterSummaryInteractor(applications, profiles);
+    }
+
+    @Bean
+    GetRecruiterApplicationTrends recruiterTrendsUseCase(ApplicationQueries applications, ProfileGateway profiles, Clock clock) {
+        return new GetRecruiterApplicationTrendsInteractor(applications, profiles, clock);
+    }
+
+    @Bean
     GetApplicationDetail detailUseCase(ApplicationAccessPolicy access) {
         return new GetApplicationDetailInteractor(access);
     }
