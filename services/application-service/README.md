@@ -32,6 +32,11 @@ com.searchjob.application
 
 ## Workflows and dependency direction
 
+Recruiter dashboard statistics are documented in [RECRUITER_DASHBOARD.md](RECRUITER_DASHBOARD.md):
+`GET /api/v1/recruiter/dashboard/summary` and
+`GET /api/v1/recruiter/dashboard/application-trends?period=6m`.
+The two additional query boundaries are `GetRecruiterSummary` and `GetRecruiterApplicationTrends`.
+
 The nine input boundaries are `SubmitApplication`, `ListCandidateApplications`, `ListRecruiterApplications`, `GetApplicationDetail`, `GetApplicationHistory`, `DownloadApplicationResume`, `WithdrawApplication`, `UpdateApplicationStatus` and `GetApplicationMatchInput`. Each has its own `Input` data and a corresponding `*Interactor`; there is no combined `ApplicationService` or `ApplicationUseCases` facade.
 
 Submission follows this call flow:

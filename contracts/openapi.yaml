@@ -4,6 +4,10 @@
   "version": "0.3.0"
   "description": "REST contract for recruiter CRUD, lifecycle, public search, saved jobs and catalogs. Company subscription allowances support durable hot-post activation; mobile ZaloPay checkout and company subscription/order APIs are documented separately. Admin job categories support optional company industry parents and industry-deletion events. All time values are ISO-8601 UTC. An Authorization header, if supplied on public routes, must still contain a valid access token."
 "paths":
+  /api/v1/recruiter/dashboard/summary:
+    $ref: './recruiter-dashboard.openapi.yaml#/paths/~1api~1v1~1recruiter~1dashboard~1summary'
+  /api/v1/recruiter/dashboard/application-trends:
+    $ref: './recruiter-dashboard.openapi.yaml#/paths/~1api~1v1~1recruiter~1dashboard~1application-trends'
   /api/v1/orders/mobile:
     $ref: './payment-mobile.openapi.yaml#/paths/~1api~1v1~1orders~1mobile'
   /api/v1/recruiter/jobs/{id}/hot:

@@ -40,6 +40,11 @@ class ElasticsearchPaginationIntegrationTests {
             assertEquals(200,response.statusCode()); assertFalse(mapper.readTree(response.body()).path("errors").asBoolean(),response.body());
             var deep = queries.list(applicant,job,company,null,10000,1);
             assertEquals(10005,deep.totalElements()); assertEquals(10005,deep.totalPages());
+            assertEquals(10005, queries.recruiterSummary(company).totalApplications());
+            var counts = queries.recruiterApplicationCounts(company, Instant.parse("2026-11-01T00:00:00Z"),
+                    Instant.parse("2026-11-29T00:00:00Z"), false);
+            assertEquals(10005, counts.totalApplications());
+            assertEquals(10005, counts.buckets().getFirst().count());
             assertEquals(new UUID(0,5),deep.items().getFirst().id());
             assertEquals(Map.of("custom",Map.of("details",List.of("kept"))),deep.items().getFirst().applicantSnapshot());
             assertEquals(0,queries.list(UUID.randomUUID(),null,null,null,10000,100).totalElements());

@@ -28,7 +28,9 @@ schemas = {
     "AppJobSnapshot": obj({"jobId": uuid, "title": text(), "companyId": uuid, "companyName": text(), "location": text(),
                           "employmentType": text(), "experienceLevel": text(), "requiredSkills": array(text()), "snapshotAt": instant}),
     "AppCandidateSnapshot": obj({"userId": uuid, "fullName": text(), "email": text(format="email"),
-                                "phone": text(nullable=True), "headline": text(nullable=True), "skills": array(text()),
+                                "phone": text(nullable=True), "headline": text(nullable=True),
+                                "avatarUrl": text(format="uri", nullable=True, description="Avatar captured when the application was submitted; null for older applications without a captured avatar"),
+                                "skills": array(text()),
                                 "yearsOfExperience": {**integer, "nullable": True}, "snapshotAt": instant}),
     "AppApplication": obj({"id": uuid, "jobId": uuid, "companyId": uuid, "applicantId": uuid, "resumeId": uuid,
                            "resumeFileName": text(), "resumeContentType": text(), "resumeSizeBytes": integer, "resumeVersion": integer,
@@ -39,6 +41,15 @@ schemas = {
     "AppHistory": obj({"id": uuid, "previousStatus": text(nullable=True), "newStatus": text(), "changedBy": uuid,
                        "note": text(nullable=True), "createdAt": instant, "applicationVersion": integer}),
     "AppDownload": obj({"url": text(format="uri", description="Private signed download URL valid for five minutes; do not persist or log"), "expiresAt": instant}, ["url", "expiresAt"]),
+    "AppRecruiterSummary": obj({"totalApplications": {**integer, "minimum": 0}, "reviewing": {**integer, "minimum": 0},
+                                "hired": {**integer, "minimum": 0}, "rejected": {**integer, "minimum": 0}},
+                               ["totalApplications", "reviewing", "hired", "rejected"]),
+    "AppApplicationCountBucket": obj({"date": text(format="date"), "count": {**integer, "minimum": 0}}, ["date", "count"]),
+    "AppRecruiterTrends": obj({"period": text(enum=["1m", "2m", "3m", "6m", "1y", "all"]),
+                               "interval": text(enum=["day", "month"]), "timezone": text(enum=["Asia/Ho_Chi_Minh"]),
+                               "from": instant, "to": instant, "totalApplications": {**integer, "minimum": 0},
+                               "buckets": array(ref("AppApplicationCountBucket"))},
+                              ["period", "interval", "timezone", "from", "to", "totalApplications", "buckets"]),
     "AppError": obj({"error": obj({"code": text(), "message": text(), "timestamp": instant,
                 "fieldErrors": array(obj({"field": text(), "code": text(), "message": text()}))}, ["code", "message", "timestamp", "fieldErrors"])}, ["error"]),
 }
@@ -63,7 +74,21 @@ def operation(name, summary, role, data, body=None, parameters=None, created=Fal
     if created: op["responses"]["201"]["headers"] = {"Location": {"schema": text(), "description": "Application detail route"}}
     if body: op["requestBody"] = {"required": True, "content": {"application/json": {"schema": body}}}
     return op
+
+def dashboard_operation(*args, **kwargs):
+    op = operation(*args, **kwargs)
+    op["responses"].pop("409")
+    op["responses"]["400"]["description"] = "VALIDATION_FAILED: invalid period"
+    op["responses"]["404"]["description"] = "COMPANY_NOT_FOUND: recruiter has no company"
+    op["responses"]["503"]["description"] = "Company Service or Elasticsearch unavailable"
+    return op
+
 paths = {
+    "/api/v1/recruiter/dashboard/summary": {"get": dashboard_operation("getRecruiterDashboardSummary", "Count applications across own company",
+        "RECRUITER + application:read or application:*. Company resolved server-side from caller token. All-time total includes every current status, including withdrawn; reviewing/hired/rejected count only that exact current status. Elasticsearch read model is eventually consistent through CDC.", ref("AppRecruiterSummary"))},
+    "/api/v1/recruiter/dashboard/application-trends": {"get": dashboard_operation("getRecruiterApplicationTrends", "Count submissions over time across own company",
+        "RECRUITER + application:read or application:*. Filter by createdAt regardless of current status, including withdrawn. Asia/Ho_Chi_Minh calendar periods include current month and N-1 preceding months through request time. from inclusive, to exclusive. 1m groups by day; other periods group by month. all starts at first application month, or current month if empty. Missing buckets return zero, including current day/month. Company resolved server-side; Elasticsearch read model has CDC delay.", ref("AppRecruiterTrends"),
+        parameters=[parameter("period", "query", text(enum=["1m", "2m", "3m", "6m", "1y", "all"], default="6m"))])},
     "/api/v1/applications": {
         "post": operation("submitApplication", "Submit with a selected CV version", "CANDIDATE + application:create; one application per candidate/job, including withdrawn applications.", ref("AppApplication"), ref("AppSubmit"), [correlation], True),
         "get": operation("listCandidateApplications", "List own applications", "CANDIDATE + application:read; newest first, id tie-breaker.", ref("AppPage"), parameters=pagination)},
@@ -113,6 +138,13 @@ if __name__ == "__main__":
     count = validate(contract)
     (HERE / "openapi.yaml").write_text("\n".join(yaml_lines(contract)) + "\n", encoding="utf-8")
     print(f"Application contract: {count} operations, local refs valid")
+    dashboard = {**contract, "info": {"title": "Recruiter Dashboard Statistics API", "version": "1.0.0"},
+                 "paths": {path: value for path, value in paths.items() if path.startswith("/api/v1/recruiter/dashboard/")},
+                 "components": {"securitySchemes": contract["components"]["securitySchemes"],
+                                "schemas": {name: schemas[name] for name in
+                                            ("AppRecruiterSummary", "AppRecruiterTrends", "AppApplicationCountBucket", "AppError")}}}
+    validate(dashboard)
+    (ROOT / "contracts/recruiter-dashboard.openapi.yaml").write_text("\n".join(yaml_lines(dashboard)) + "\n", encoding="utf-8")
     if args.merge_root:
         destination = ROOT / "contracts/openapi.yaml"
         root = yaml.safe_load(destination.read_text(encoding="utf-8"))

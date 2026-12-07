@@ -1,0 +1,256 @@
+"openapi": "3.0.3"
+"info":
+  "title": "Recruiter Dashboard Statistics API"
+  "version": "1.0.0"
+"servers":
+  -
+    "url": "http://localhost:3005"
+"paths":
+  "/api/v1/recruiter/dashboard/summary":
+    "get":
+      "operationId": "getRecruiterDashboardSummary"
+      "summary": "Count applications across own company"
+      "tags":
+        - "Applications"
+      "description": "RECRUITER + application:read or application:*. Company resolved server-side from caller token. All-time total includes every current status, including withdrawn; reviewing/hired/rejected count only that exact current status. Elasticsearch read model is eventually consistent through CDC."
+      "security":
+        -
+          "bearerAuth": []
+      "parameters": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "properties":
+                  "success":
+                    "type": "boolean"
+                    "enum":
+                      - true
+                  "data":
+                    "$ref": "#/components/schemas/AppRecruiterSummary"
+                "required":
+                  - "success"
+                  - "data"
+        "400":
+          "description": "VALIDATION_FAILED: invalid period"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AppError"
+        "401":
+          "description": "Missing/invalid/expired access token"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AppError"
+        "403":
+          "description": "Missing role or application permission"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AppError"
+        "404":
+          "description": "COMPANY_NOT_FOUND: recruiter has no company"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AppError"
+        "503":
+          "description": "Company Service or Elasticsearch unavailable"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AppError"
+  "/api/v1/recruiter/dashboard/application-trends":
+    "get":
+      "operationId": "getRecruiterApplicationTrends"
+      "summary": "Count submissions over time across own company"
+      "tags":
+        - "Applications"
+      "description": "RECRUITER + application:read or application:*. Filter by createdAt regardless of current status, including withdrawn. Asia/Ho_Chi_Minh calendar periods include current month and N-1 preceding months through request time. from inclusive, to exclusive. 1m groups by day; other periods group by month. all starts at first application month, or current month if empty. Missing buckets return zero, including current day/month. Company resolved server-side; Elasticsearch read model has CDC delay."
+      "security":
+        -
+          "bearerAuth": []
+      "parameters":
+        -
+          "name": "period"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "string"
+            "enum":
+              - "1m"
+              - "2m"
+              - "3m"
+              - "6m"
+              - "1y"
+              - "all"
+            "default": "6m"
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "properties":
+                  "success":
+                    "type": "boolean"
+                    "enum":
+                      - true
+                  "data":
+                    "$ref": "#/components/schemas/AppRecruiterTrends"
+                "required":
+                  - "success"
+                  - "data"
+        "400":
+          "description": "VALIDATION_FAILED: invalid period"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AppError"
+        "401":
+          "description": "Missing/invalid/expired access token"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AppError"
+        "403":
+          "description": "Missing role or application permission"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AppError"
+        "404":
+          "description": "COMPANY_NOT_FOUND: recruiter has no company"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AppError"
+        "503":
+          "description": "Company Service or Elasticsearch unavailable"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AppError"
+"components":
+  "securitySchemes":
+    "bearerAuth":
+      "type": "http"
+      "scheme": "bearer"
+      "bearerFormat": "JWT"
+  "schemas":
+    "AppRecruiterSummary":
+      "type": "object"
+      "properties":
+        "totalApplications":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "reviewing":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "hired":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "rejected":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+      "required":
+        - "totalApplications"
+        - "reviewing"
+        - "hired"
+        - "rejected"
+    "AppRecruiterTrends":
+      "type": "object"
+      "properties":
+        "period":
+          "type": "string"
+          "enum":
+            - "1m"
+            - "2m"
+            - "3m"
+            - "6m"
+            - "1y"
+            - "all"
+        "interval":
+          "type": "string"
+          "enum":
+            - "day"
+            - "month"
+        "timezone":
+          "type": "string"
+          "enum":
+            - "Asia/Ho_Chi_Minh"
+        "from":
+          "type": "string"
+          "format": "date-time"
+        "to":
+          "type": "string"
+          "format": "date-time"
+        "totalApplications":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+        "buckets":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/AppApplicationCountBucket"
+      "required":
+        - "period"
+        - "interval"
+        - "timezone"
+        - "from"
+        - "to"
+        - "totalApplications"
+        - "buckets"
+    "AppApplicationCountBucket":
+      "type": "object"
+      "properties":
+        "date":
+          "type": "string"
+          "format": "date"
+        "count":
+          "type": "integer"
+          "format": "int64"
+          "minimum": 0
+      "required":
+        - "date"
+        - "count"
+    "AppError":
+      "type": "object"
+      "properties":
+        "error":
+          "type": "object"
+          "properties":
+            "code":
+              "type": "string"
+            "message":
+              "type": "string"
+            "timestamp":
+              "type": "string"
+              "format": "date-time"
+            "fieldErrors":
+              "type": "array"
+              "items":
+                "type": "object"
+                "properties":
+                  "field":
+                    "type": "string"
+                  "code":
+                    "type": "string"
+                  "message":
+                    "type": "string"
+          "required":
+            - "code"
+            - "message"
+            - "timestamp"
+            - "fieldErrors"
+      "required":
+        - "error"

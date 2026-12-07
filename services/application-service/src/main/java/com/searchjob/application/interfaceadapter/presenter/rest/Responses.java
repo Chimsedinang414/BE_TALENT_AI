@@ -3,6 +3,7 @@ package com.searchjob.application.interfaceadapter.presenter.rest;
 import com.searchjob.application.domain.ApplicationStatus;
 import com.searchjob.application.usecase.model.UseCaseResults.ApplicationData;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 
 public final class Responses {
@@ -34,4 +35,8 @@ public final class Responses {
     public record History(UUID id, String previousStatus, String newStatus, UUID changedBy, String note,
                           Instant createdAt, long applicationVersion) {}
     public record Download(String url, Instant expiresAt) {}
+    public record RecruiterSummary(long totalApplications, long reviewing, long hired, long rejected) {}
+    public record ApplicationCountBucket(LocalDate date, long count) {}
+    public record RecruiterTrends(String period, String interval, String timezone, Instant from, Instant to,
+                                  long totalApplications, List<ApplicationCountBucket> buckets) {}
 }
