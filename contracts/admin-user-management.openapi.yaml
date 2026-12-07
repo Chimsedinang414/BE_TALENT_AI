@@ -22,7 +22,7 @@ paths:
           schema: { type: string, enum: [CANDIDATE, RECRUITER, ADMIN] }
         - name: status
           in: query
-          schema: { type: string, enum: [ACTIVE, DISABLED] }
+          schema: { type: string, enum: [ACTIVE, DISABLED, DELETED] }
         - name: locked
           in: query
           schema: { type: boolean }
@@ -62,6 +62,36 @@ paths:
           description: User details
         '404':
           description: USER_NOT_FOUND
+    delete:
+      operationId: deleteAdminUser
+      summary: Soft-delete a user account and revoke its sessions
+      tags: [Admin User Management]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminReasonRequest'
+      responses:
+        '204':
+          description: Account marked DELETED; authentication is permanently disabled
+        '400':
+          description: SELF_ACTION_FORBIDDEN or VALIDATION_FAILED
+        '404':
+          description: USER_NOT_FOUND
+        '409':
+          description: ACCOUNT_ALREADY_DELETED or LAST_ADMIN_FORBIDDEN
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden (requires ROLE_ADMIN)
 
   /api/v1/admin/users/{id}/lock:
     patch:
@@ -163,7 +193,7 @@ paths:
           schema: { type: string, format: uuid }
         - name: action
           in: query
-          schema: { type: string, enum: [LOCK, UNLOCK, ROLE_UPDATE] }
+          schema: { type: string, enum: [LOCK, UNLOCK, ROLE_UPDATE, ACCOUNT_DELETE] }
         - name: page
           in: query
           schema: { type: integer, default: 0, minimum: 0 }

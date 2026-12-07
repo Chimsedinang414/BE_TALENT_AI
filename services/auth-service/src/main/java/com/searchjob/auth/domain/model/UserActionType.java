@@ -4,5 +4,6 @@ package com.searchjob.auth.domain.model;
 public enum UserActionType {
     LOCK,
     UNLOCK,
-    ROLE_UPDATE
+    ROLE_UPDATE,
+    ACCOUNT_DELETE
 }

@@ -83,6 +83,11 @@ class CompanyAndUserVisibilityTests {
                 {"event_type":"UserUnlocked","payload":{"userId":"%s"}}
                 """.formatted(userId));
         assertThat(userVisibility.isLocked(userId)).isFalse();
+
+        consumer.consumeAuthEvent("""
+                {"event_type":"UserDeleted","payload":{"userId":"%s"}}
+                """.formatted(userId));
+        assertThat(userVisibility.isLocked(userId)).isTrue();
     }
 
     @Test

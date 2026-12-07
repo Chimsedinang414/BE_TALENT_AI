@@ -118,6 +118,9 @@ public class AdminUserApplicationService implements AdminUserUseCases {
             if (targetUserId.equals(adminId)) {
                 throw new AuthException("SELF_ACTION_FORBIDDEN", "Admin cannot lock their own account", AuthDomainStatus.BAD_REQUEST);
             }
+            if (target.getStatus() == UserStatus.DELETED) {
+                throw accountAlreadyDeleted();
+            }
             if (target.hasRole(RoleName.ADMIN)) {
                 throw new AuthException("ADMIN_LOCK_FORBIDDEN", "Cannot lock an ADMIN account; demote role first", AuthDomainStatus.FORBIDDEN);
             }
@@ -203,6 +206,59 @@ public class AdminUserApplicationService implements AdminUserUseCases {
     }
 
     @Override
+    public void deleteUser(UUID adminId, UUID targetUserId, String reason) {
+        String normalizedReason = normalizeReason(reason);
+        Instant now = clock.instant();
+
+        TransactionSupport.runInTransaction(transactionPort, () -> {
+            User actor = requireActiveAdmin(adminId);
+            User target = findUserForUpdate(targetUserId);
+
+            if (targetUserId.equals(adminId)) {
+                throw new AuthException("SELF_ACTION_FORBIDDEN", "Admin cannot delete their own account", AuthDomainStatus.BAD_REQUEST);
+            }
+            if (target.getStatus() == UserStatus.DELETED) {
+                throw accountAlreadyDeleted();
+            }
+            if (target.hasRole(RoleName.ADMIN)) {
+                userPort.acquireAdminSetAdvisoryLock();
+                if (target.getStatus() == UserStatus.ACTIVE
+                        && userPort.countActiveAdminsExcluding(targetUserId) == 0) {
+                    throw new AuthException("LAST_ADMIN_FORBIDDEN", "Cannot delete the last active ADMIN", AuthDomainStatus.CONFLICT);
+                }
+            }
+
+            UserStatus previousStatus = target.getStatus();
+            target.markDeleted(now);
+            userPort.save(target);
+            refreshTokenPort.revokeAllByUserId(targetUserId);
+            publishRevocation(targetUserId, now);
+
+            actionLogPort.save(UserActionLog.create(
+                    targetUserId,
+                    actor,
+                    UserActionType.ACCOUNT_DELETE,
+                    normalizedReason,
+                    Map.of("status", previousStatus.name()),
+                    Map.of("status", UserStatus.DELETED.name()),
+                    now
+            ));
+
+            outboxPort.saveEvent(
+                    "USER",
+                    targetUserId,
+                    "UserDeleted",
+                    Map.of(
+                            "userId", targetUserId.toString(),
+                            "actorId", adminId.toString(),
+                            "reason", normalizedReason,
+                            "deletedAt", now.toString()
+                    )
+            );
+        });
+    }
+
+    @Override
     public User updateUserRoles(UUID adminId, UUID targetUserId, Set<RoleName> requestedRoles, String reason) {
         if (requestedRoles == null || requestedRoles.isEmpty()) {
             throw new AuthException("VALIDATION_FAILED", "At least one role must be specified", AuthDomainStatus.BAD_REQUEST);
@@ -212,6 +268,9 @@ public class AdminUserApplicationService implements AdminUserUseCases {
 
         User updatedUser = TransactionSupport.inTransaction(transactionPort, () -> {
             User target = findUserForUpdate(targetUserId);
+            if (target.getStatus() == UserStatus.DELETED) {
+                throw accountAlreadyDeleted();
+            }
             Set<RoleName> currentRoleNames = target.getRoles().stream()
                     .map(Role::getName)
                     .collect(java.util.stream.Collectors.toSet());
@@ -323,6 +382,10 @@ public class AdminUserApplicationService implements AdminUserUseCases {
 
     private static AuthException userNotFound(UUID userId) {
         return new AuthException("USER_NOT_FOUND", "User not found with id: " + userId, AuthDomainStatus.NOT_FOUND);
+    }
+
+    private static AuthException accountAlreadyDeleted() {
+        return new AuthException("ACCOUNT_ALREADY_DELETED", "Account has already been deleted", AuthDomainStatus.CONFLICT);
     }
 
     private static String normalizeReason(String reason) {

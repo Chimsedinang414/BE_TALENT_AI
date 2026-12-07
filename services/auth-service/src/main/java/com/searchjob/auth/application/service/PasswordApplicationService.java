@@ -106,8 +106,8 @@ public class PasswordApplicationService implements PasswordUseCases {
             }
 
             User user = userOptional.get();
-            if (user.getStatus() == com.searchjob.auth.domain.model.UserStatus.DISABLED) {
-                log.info("[PasswordService] Password reset requested for a disabled account");
+            if (user.getStatus() != com.searchjob.auth.domain.model.UserStatus.ACTIVE) {
+                log.info("[PasswordService] Password reset requested for an inactive account");
                 return;
             }
 

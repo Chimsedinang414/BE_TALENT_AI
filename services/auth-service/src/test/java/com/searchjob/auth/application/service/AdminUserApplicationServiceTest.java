@@ -177,6 +177,51 @@ class AdminUserApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("Should soft-delete user, revoke sessions, and write audit and outbox events")
+    void should_deleteUser_when_valid() {
+        service.deleteUser(adminId, targetId, "Policy violation");
+
+        User deleted = userPort.findById(targetId).orElseThrow();
+        assertThat(deleted.getStatus()).isEqualTo(UserStatus.DELETED);
+        assertThat(deleted.getTokensValidAfter()).isEqualTo(NOW);
+        assertThat(refreshTokenPort.revokedUsers).containsExactly(targetId);
+        assertThat(tokenRevocationPort.revokedUserEpoch.get(targetId)).isEqualTo(NOW.getEpochSecond());
+        assertThat(outboxPort.events).containsExactly("UserDeleted:" + targetId);
+        assertThat(actionLogPort.logs).singleElement()
+                .satisfies(log -> {
+                    assertThat(log.getAction()).isEqualTo(UserActionType.ACCOUNT_DELETE);
+                    assertThat(log.getOldValue()).containsEntry("status", "ACTIVE");
+                    assertThat(log.getNewValue()).containsEntry("status", "DELETED");
+                });
+    }
+
+    @Test
+    @DisplayName("Should forbid deleting own account")
+    void should_throwSelfActionForbidden_when_deletingSelf() {
+        assertThatThrownBy(() -> service.deleteUser(adminId, adminId, "Self deletion"))
+                .isInstanceOf(AuthException.class)
+                .extracting(e -> ((AuthException) e).getErrorCode())
+                .isEqualTo("SELF_ACTION_FORBIDDEN");
+    }
+
+    @Test
+    @DisplayName("Should prevent deleting the last active ADMIN")
+    void should_throwLastAdminForbidden_when_deletingLastAdmin() {
+        User onlyAdmin = new User(targetId, "admin2@talentai.me", "hash", "Admin 2", null, null, null,
+                UserStatus.ACTIVE, true, Set.of(adminRole), NOW, NOW);
+        userPort.save(onlyAdmin);
+        userPort.activeAdminsOverride = 0L;
+
+        assertThatThrownBy(() -> service.deleteUser(adminId, targetId, "Remove inactive admin"))
+                .isInstanceOf(AuthException.class)
+                .extracting(e -> ((AuthException) e).getErrorCode())
+                .isEqualTo("LAST_ADMIN_FORBIDDEN");
+
+        assertThat(userPort.advisoryLockAcquired).isTrue();
+        assertThat(userPort.findById(targetId).orElseThrow().getStatus()).isEqualTo(UserStatus.ACTIVE);
+    }
+
+    @Test
     @DisplayName("Should forbid locking an ADMIN account")
     void should_throwAdminLockForbidden_when_targetIsAdmin() {
         User otherAdmin = new User(targetId, "admin2@talentai.me", "hash", "Admin 2", null, null, null,

@@ -26,6 +26,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -100,6 +101,16 @@ public class AdminUserController {
             @Valid @RequestBody AdminReasonRequest request) {
         User user = adminUserUseCases.unlockUser(admin.getId(), id, request.reason());
         return ResponseEntity.ok(ApiResult.ok(AdminUserDetailResponse.from(user)));
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Xóa mềm tài khoản người dùng và thu hồi các phiên đăng nhập")
+    public ResponseEntity<Void> deleteUser(
+            @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails admin,
+            @Parameter(description = "ID người dùng cần xóa") @PathVariable UUID id,
+            @Valid @RequestBody AdminReasonRequest request) {
+        adminUserUseCases.deleteUser(admin.getId(), id, request.reason());
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/{id}/roles")

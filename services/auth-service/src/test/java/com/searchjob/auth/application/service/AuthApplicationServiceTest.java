@@ -225,6 +225,19 @@ class AuthApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("Should reject login for deleted account")
+    void should_throwAccountDisabled_when_userDeleted() {
+        AuthResult registered = authService.register(
+                new RegisterCommand("deleted@example.com", "Secret@123", "Deleted", RoleName.CANDIDATE));
+        User stored = userPort.findById(registered.user().getId()).orElseThrow();
+        stored.markDeleted(Instant.now());
+        userPort.save(stored);
+
+        assertThatThrownBy(() -> authService.login(new LoginCommand("deleted@example.com", "Secret@123")))
+                .isInstanceOf(AccountDisabledException.class);
+    }
+
+    @Test
     @DisplayName("Should prompt social login when local account has null passwordHash")
     void should_throwInvalidCredentials_when_socialOnlyUserLogsInWithPassword() {
         Role candidateRole = rolePort.save(new Role(1L, RoleName.CANDIDATE, "Candidate", Set.of()));

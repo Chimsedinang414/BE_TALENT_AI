@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Consumes company suspension and user lock events to update local visibility caches. */
+/** Consumes company suspension and user account events to update local visibility caches. */
 @Component
 public class CompanyAndUserEventsConsumer {
 
@@ -56,14 +56,18 @@ public class CompanyAndUserEventsConsumer {
     public void consumeAuthEvent(String message) {
         JsonNode event = mapper.readTree(message);
         String eventType = event.path("event_type").asText("");
-        if (!"UserLocked".equals(eventType) && !"UserUnlocked".equals(eventType)) {
+        if (!"UserLocked".equals(eventType)
+                && !"UserUnlocked".equals(eventType)
+                && !"UserDeleted".equals(eventType)) {
             return;
         }
         String rawUserId = event.path("payload").path("userId").asText(null);
         if (rawUserId == null || rawUserId.isBlank()) {
             return;
         }
-        userVisibility.setLocked(UUID.fromString(rawUserId), "UserLocked".equals(eventType));
+        userVisibility.setLocked(
+                UUID.fromString(rawUserId),
+                !"UserUnlocked".equals(eventType));
     }
 
     private Instant parseTimestamp(String raw) {
