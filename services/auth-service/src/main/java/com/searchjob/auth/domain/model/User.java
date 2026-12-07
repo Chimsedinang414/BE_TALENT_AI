@@ -94,7 +94,7 @@ public class User {
     }
 
     public void assertActive(String disabledMessage) {
-        if (status == UserStatus.DISABLED) {
+        if (status != UserStatus.ACTIVE) {
             throw new AccountDisabledException(disabledMessage);
         }
     }
@@ -181,6 +181,14 @@ public class User {
         this.lockedAt = null;
         this.lockedReason = null;
         this.lockedBy = null;
+    }
+
+    public void markDeleted(Instant now) {
+        this.status = UserStatus.DELETED;
+        this.lockedAt = null;
+        this.lockedReason = null;
+        this.lockedBy = null;
+        this.tokensValidAfter = now;
     }
 
     public void updateRoles(Set<Role> newRoles, Instant now) {

@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Polls {@code auth.outbox} for unpublished domain events, ensures Redis session revocation
- * for lock/role-change events, and publishes events to Kafka with retry tracking.
+ * for lock/role-change/delete events, and publishes events to Kafka with retry tracking.
  */
 @Component
 @ConditionalOnProperty(name = "auth.outbox.enabled", havingValue = "true", matchIfMissing = true)
@@ -87,7 +87,9 @@ public class AuthOutboxPublisher {
     }
 
     private void syncRedisRevocationIfApplicable(AuthOutboxJpaEntity row) {
-        if (!"UserLocked".equals(row.getEventType()) && !"UserRolesChanged".equals(row.getEventType())) {
+        if (!"UserLocked".equals(row.getEventType())
+                && !"UserRolesChanged".equals(row.getEventType())
+                && !"UserDeleted".equals(row.getEventType())) {
             return;
         }
         UUID userId = UUID.fromString(row.getAggregateId());

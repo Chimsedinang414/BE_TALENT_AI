@@ -34,7 +34,7 @@ paths:
           schema: { type: string, enum: [CANDIDATE, RECRUITER, ADMIN] }
         - name: status
           in: query
-          schema: { type: string, enum: [ACTIVE, DISABLED] }
+          schema: { type: string, enum: [ACTIVE, DISABLED, DELETED] }
         - name: locked
           in: query
           schema: { type: boolean }
@@ -76,6 +76,20 @@ paths:
                     properties:
                       data: { $ref: '#/components/schemas/AdminUserDetail' }
         '404': { description: USER_NOT_FOUND }
+    delete:
+      tags: [Users]
+      operationId: deleteAdminUser
+      summary: Xóa mềm tài khoản và thu hồi phiên đăng nhập
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      requestBody: { $ref: '#/components/requestBodies/Reason' }
+      responses:
+        '204': { description: Tài khoản đã chuyển sang trạng thái DELETED }
+        '400': { description: SELF_ACTION_FORBIDDEN hoặc VALIDATION_FAILED }
+        '404': { description: USER_NOT_FOUND }
+        '409': { description: ACCOUNT_ALREADY_DELETED hoặc LAST_ADMIN_FORBIDDEN }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api/v1/admin/users/{id}/lock:
     patch:
@@ -147,13 +161,13 @@ paths:
     get:
       tags: [Users]
       operationId: getAdminUserHistory
-      summary: Lịch sử khóa, mở khóa và đổi vai trò
+      summary: Lịch sử khóa, mở khóa, đổi vai trò và xóa tài khoản
       security: [{ bearerAuth: [] }]
       parameters:
         - { $ref: '#/components/parameters/UserId' }
         - name: action
           in: query
-          schema: { type: string, enum: [LOCK, UNLOCK, ROLE_UPDATE] }
+          schema: { type: string, enum: [LOCK, UNLOCK, ROLE_UPDATE, ACCOUNT_DELETE] }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
       responses:
@@ -1079,7 +1093,7 @@ components:
         email: { type: string }
         displayName: { type: string }
         avatarUrl: { type: string, nullable: true }
-        status: { type: string, enum: [ACTIVE, DISABLED] }
+        status: { type: string, enum: [ACTIVE, DISABLED, DELETED] }
         emailVerified: { type: boolean }
         roles: { type: array, items: { type: string } }
         lockedAt: { type: string, format: date-time, nullable: true }
@@ -1121,7 +1135,7 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
-        action: { type: string, enum: [LOCK, UNLOCK, ROLE_UPDATE] }
+        action: { type: string, enum: [LOCK, UNLOCK, ROLE_UPDATE, ACCOUNT_DELETE] }
         actorId: { type: string, format: uuid }
         actorEmail: { type: string }
         actorDisplayName: { type: string }

@@ -39,6 +39,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -110,6 +111,8 @@ class AdminUserControllerTest {
         PagedResult<User> listResult = new PagedResult<>(List.of(), 0, 20, 0, 0);
         LockUserResult lockResult;
         User updatedUser;
+        UUID deletedUserId;
+        String deleteReason;
         PagedResult<UserActionLog> historyResult = new PagedResult<>(List.of(), 0, 20, 0, 0);
 
         @Override
@@ -130,6 +133,12 @@ class AdminUserControllerTest {
         @Override
         public User unlockUser(UUID adminId, UUID targetUserId, String reason) {
             return updatedUser;
+        }
+
+        @Override
+        public void deleteUser(UUID adminId, UUID targetUserId, String reason) {
+            deletedUserId = targetUserId;
+            deleteReason = reason;
         }
 
         @Override
@@ -271,6 +280,25 @@ class AdminUserControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.user.status").value("DISABLED"))
                 .andExpect(jsonPath("$.data.ownedCompanyIds[0]").value(companyId.toString()));
+    }
+
+    @Test
+    @DisplayName("Should soft-delete a user when an ADMIN provides a reason")
+    void should_deleteUser_when_adminSendsValidReason() throws Exception {
+        UUID adminId = UUID.randomUUID();
+        User admin = new User(adminId, "admin@talentai.me", "hash", "Admin", null, null, null,
+                UserStatus.ACTIVE, true, Set.of(new Role(3L, RoleName.ADMIN, "Admin", Set.of())),
+                Instant.now(), Instant.now());
+        UUID targetId = UUID.randomUUID();
+
+        mockMvc.perform(delete("/api/v1/admin/users/{id}", targetId)
+                        .header("Authorization", bearerFor(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Policy violation\"}"))
+                .andExpect(status().isNoContent());
+
+        org.assertj.core.api.Assertions.assertThat(adminUserUseCases.deletedUserId).isEqualTo(targetId);
+        org.assertj.core.api.Assertions.assertThat(adminUserUseCases.deleteReason).isEqualTo("Policy violation");
     }
 
     @Test

@@ -20,6 +20,8 @@ public interface AdminUserUseCases {
 
     User unlockUser(UUID adminId, UUID targetUserId, String reason);
 
+    void deleteUser(UUID adminId, UUID targetUserId, String reason);
+
     User updateUserRoles(UUID adminId, UUID targetUserId, Set<RoleName> roles, String reason);
 
     PagedResult<UserActionLog> getUserHistory(UUID targetUserId, UserActionType action, int page, int size);
