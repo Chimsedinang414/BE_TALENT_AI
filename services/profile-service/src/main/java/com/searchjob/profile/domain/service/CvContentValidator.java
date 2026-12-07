@@ -194,7 +194,8 @@ public final class CvContentValidator {
             throw error(path + ".type", "Direct children of doc must be 'cvColumn'");
         }
         Map<?, ?> attrs = requireCvAttrsWithUniqueId(column, ctx, path);
-        Object roleRaw = attrs.get("role") != null ? attrs.get("role") : attrs.get("column");
+        Object roleRaw = attrs.get("key") != null ? attrs.get("key")
+                : attrs.get("role") != null ? attrs.get("role") : attrs.get("column");
         String role = requireNonBlankString(roleRaw, path + ".attrs.role");
         if (!ALLOWED_COLUMN_ROLES.contains(role)) {
             throw error(path + ".attrs.role", "Invalid column role: " + role);
@@ -322,7 +323,9 @@ public final class CvContentValidator {
 
         List<?> children = requireNonEmptyList(section.get("content"), path + ".content");
         Map<?, ?> heading = requireMap(children.get(0), path + ".content[0]");
-        if (!"cvSectionHeading".equals(asString(heading.get("type")))) {
+        Map<?, ?> headingAttrs = requireMap(heading.get("attrs"), path + ".content[0].attrs");
+        boolean editorHeading = "cvField".equals(asString(heading.get("type"))) && "heading".equals(headingAttrs.get("key"));
+        if (!editorHeading && !"cvSectionHeading".equals(asString(heading.get("type")))) {
             throw error(path + ".content[0].type", "First child of cvSection must be 'cvSectionHeading'");
         }
         validateSectionHeading(heading, depth + 1, ctx, path + ".content[0]");

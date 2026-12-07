@@ -76,10 +76,10 @@ class CvTemplateSeedResourceAdapterTest {
         Map<String, String> ja = adapter.getSectionLabels("ja");
         Map<String, String> zh = adapter.getSectionLabels("zh");
 
-        assertThat(vi).containsEntry("basics", "Thông tin liên hệ");
-        assertThat(en).containsEntry("basics", "Contact Information");
-        assertThat(ja).containsEntry("basics", "連絡先情報");
-        assertThat(zh).containsEntry("basics", "联系方式");
+        assertThat(vi).containsEntry("basics", "Thông tin cơ bản");
+        assertThat(en).containsEntry("basics", "Personal information");
+        assertThat(ja).containsEntry("basics", "基本情報");
+        assertThat(zh).containsEntry("basics", "基本信息");
         assertThat(adapter.getSectionLabels("fr")).isEmpty();
         assertThat(adapter.getSectionLabels(null)).isEmpty();
     }

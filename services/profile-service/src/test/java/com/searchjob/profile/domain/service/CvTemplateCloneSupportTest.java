@@ -78,7 +78,11 @@ class CvTemplateCloneSupportTest {
                 List<Map<String, Object>> children = (List<Map<String, Object>>) node.get("content");
                 Map<String, Object> heading = children.get(0);
                 List<Map<String, Object>> textNodes = (List<Map<String, Object>>) heading.get("content");
-                return (String) textNodes.get(0).get("text");
+                Map<String, Object> firstText = textNodes.get(0);
+                if ("paragraph".equals(firstText.get("type"))) {
+                    firstText = ((List<Map<String, Object>>) firstText.get("content")).get(0);
+                }
+                return (String) firstText.get("text");
             }
         }
         Object content = node.get("content");
