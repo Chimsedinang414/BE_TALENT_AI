@@ -89,6 +89,13 @@ public final class CvTemplateCloneSupport {
             return;
         }
         Map<String, Object> headingNode = (Map<String, Object>) firstMap;
+        if ("cvField".equals(headingNode.get("type"))) {
+            Map<String, Object> attrs = ensureMap(headingNode, "attrs");
+            if (!"heading".equals(attrs.get("key")) || "custom".equals(attrs.get("labelMode"))) return;
+            headingNode.put("content", List.of(Map.of("type", "paragraph",
+                    "content", List.of(Map.of("type", "text", "text", headingText)))));
+            return;
+        }
         if (!"cvSectionHeading".equals(headingNode.get("type"))) {
             return;
         }
