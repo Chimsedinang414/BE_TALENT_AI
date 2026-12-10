@@ -21,7 +21,7 @@ class OpenApiConfigTest {
         assertNotNull(openAPI.getInfo());
         assertEquals("TalentAI — Payment Service API", openAPI.getInfo().getTitle());
         assertEquals("1.0.0", openAPI.getInfo().getVersion());
-        assertTrue(openAPI.getInfo().getDescription().contains("VietQR"));
+        assertTrue(openAPI.getInfo().getDescription().contains("VNPay"));
         assertTrue(openAPI.getInfo().getDescription().contains("ZaloPay"));
 
         assertNotNull(openAPI.getServers());

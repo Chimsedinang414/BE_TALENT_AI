@@ -91,7 +91,7 @@ class PendingOrderReconciliationServiceTest {
     private static class RecordingWebhookUseCase implements PaymentWebhookUseCase {
         PaymentWebhookNotification lastNotification;
 
-        @Override public void processVietQrWebhook(String rawPayload, String headersJson, String ipAddress) {}
+        @Override public void processVnpayWebhook(String rawPayload, String headersJson, String ipAddress) {}
         @Override public void processWebhook(String provider, String rawPayload, String headersJson, String ipAddress) {}
         @Override public void processTrustedNotification(String provider, PaymentWebhookNotification notification, String rawPayload) {
             this.lastNotification = notification;

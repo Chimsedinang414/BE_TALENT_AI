@@ -38,17 +38,15 @@ payment:
   webhook:
     replay-window-seconds: 0
     expiry-grace-seconds: 300
-  vietqr:
-    bank-id: 970422
-    account-no: 0123456789
-    account-name: TALENTAI
-    template: compact2
-    webhook-secret: test-secret
-    base-url: https://img.vietqr.io
+  vnpay:
+    tmn-code: TESTTMN01
+    hash-secret: test-vnpay-hash-secret-key-1234567890
+    pay-url: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+    api-url: https://sandbox.vnpayment.vn/merchant_webapi/api/transaction
+    return-url: https://talentai.vn/recruiter/billing/vnpay-return
+    order-expiry-minutes: 15
   demo-checkout:
     enabled: false
-  casso:
-    webhook-secret: casso-test-secret
   order-expiry-minutes: 15
   pricing:
     subscription-service-url: ""

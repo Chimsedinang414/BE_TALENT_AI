@@ -44,12 +44,12 @@ class PaymentServiceContextTest {
 
     @Test
     void registers_all_payment_providers_and_use_cases() {
-        assertThat(gatewayRegistry.get("VIETQR").getProviderName()).isEqualTo("VIETQR");
-        assertThat(gatewayRegistry.get("BANK").getProviderName()).isEqualTo("VIETQR");
-        assertThat(gatewayRegistry.get("BANK_QR").getProviderName()).isEqualTo("VIETQR");
+        assertThat(gatewayRegistry.get("VNPAY").getProviderName()).isEqualTo("VNPAY");
+        assertThat(gatewayRegistry.get("VIETQR").getProviderName()).isEqualTo("VNPAY");
+        assertThat(gatewayRegistry.get("BANK").getProviderName()).isEqualTo("VNPAY");
+        assertThat(gatewayRegistry.get("BANK_QR").getProviderName()).isEqualTo("VNPAY");
         assertThat(gatewayRegistry.get("MOMO").getProviderName()).isEqualTo("MOMO");
         assertThat(gatewayRegistry.get("ZALOPAY").getProviderName()).isEqualTo("ZALOPAY");
-        assertThat(gatewayRegistry.get("CASSO").getProviderName()).isEqualTo("CASSO");
         assertThat(orderUseCases).isNotNull();
         assertThat(paymentWebhookUseCase).isNotNull();
         assertThat(refundUseCases).isNotNull();

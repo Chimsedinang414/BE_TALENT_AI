@@ -5,7 +5,7 @@ import com.searchjob.payment.adapter.in.web.DemoCheckoutHtmlRenderer.ResultPageM
 import com.searchjob.payment.adapter.out.gateway.DemoCheckoutTokenHelper;
 import com.searchjob.payment.application.port.in.OrderUseCases;
 import com.searchjob.payment.application.port.in.PaymentWebhookUseCase;
-import com.searchjob.payment.config.VietQrProperties;
+import com.searchjob.payment.config.VnpayProperties;
 import com.searchjob.payment.domain.model.Order;
 import com.searchjob.payment.domain.model.OrderStatus;
 import com.searchjob.payment.domain.model.PaymentWebhookNotification;
@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Opt-in HTML demo checkout controller providing:
- * 1) A realistic MoMo / VietQR payment portal with QR code and live status polling,
+ * 1) A realistic MoMo / VNPay payment portal with QR code and live status polling,
  * 2) A mobile scan confirmation screen for real phones,
  * 3) Trusted webhook processing and callback redirect back to the frontend.
  */
@@ -50,7 +50,7 @@ public class DemoCheckoutController {
     private final OrderUseCases orderUseCases;
     private final PaymentWebhookUseCase paymentWebhookUseCase;
     private final DemoCheckoutTokenHelper tokenHelper;
-    private final VietQrProperties vietQrProperties;
+    private final VnpayProperties vnpayProperties;
 
     public DemoCheckoutController(
             OrderUseCases orderUseCases,
@@ -64,11 +64,11 @@ public class DemoCheckoutController {
             OrderUseCases orderUseCases,
             PaymentWebhookUseCase paymentWebhookUseCase,
             DemoCheckoutTokenHelper tokenHelper,
-            @Autowired(required = false) VietQrProperties vietQrProperties) {
+            @Autowired(required = false) VnpayProperties vnpayProperties) {
         this.orderUseCases = orderUseCases;
         this.paymentWebhookUseCase = paymentWebhookUseCase;
         this.tokenHelper = tokenHelper;
-        this.vietQrProperties = vietQrProperties;
+        this.vnpayProperties = vnpayProperties;
     }
 
     @GetMapping(produces = MediaType.TEXT_HTML_VALUE)
@@ -91,7 +91,7 @@ public class DemoCheckoutController {
         String scanUrl = tokenHelper.buildScanUrl(orderCode, amount, returnUrl, cancelUrl);
         String statusUrl = buildRelativeStatusUrl(orderCode, amount, returnUrl, cancelUrl, sig);
         return htmlResponse(HttpStatus.OK, DemoCheckoutHtmlRenderer.renderPortalPage(
-                new PortalPageModel(order, sig, returnUrl, cancelUrl, scanUrl, statusUrl, vietQrProperties)));
+                new PortalPageModel(order, sig, returnUrl, cancelUrl, scanUrl, statusUrl, vnpayProperties)));
     }
 
     @GetMapping(value = "/scan", produces = MediaType.TEXT_HTML_VALUE)
@@ -108,7 +108,7 @@ public class DemoCheckoutController {
 
         Order order = validated.get();
         return htmlResponse(HttpStatus.OK, DemoCheckoutHtmlRenderer.renderMobileScanPage(
-                order, sig, returnUrl, cancelUrl, vietQrProperties));
+                order, sig, returnUrl, cancelUrl, vnpayProperties));
     }
 
     @GetMapping(value = "/status", produces = MediaType.APPLICATION_JSON_VALUE)

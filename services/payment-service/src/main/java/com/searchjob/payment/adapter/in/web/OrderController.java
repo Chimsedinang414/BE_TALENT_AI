@@ -42,7 +42,7 @@ import java.util.UUID;
 /** Inbound REST web adapter for recruiter/admin payment order management. */
 @RestController
 @RequestMapping({"/api/v1/orders", "/api/v1/payments"})
-@Tag(name = "Order & Payment", description = "Endpoints quản lý đơn hàng, hỗ trợ VietQR, MoMo và ZaloPay")
+@Tag(name = "Order & Payment", description = "Endpoints quản lý đơn hàng, hỗ trợ VNPay, MoMo và ZaloPay")
 @SecurityRequirement(name = "Bearer Authentication")
 public class OrderController {
 
@@ -206,7 +206,7 @@ public class OrderController {
 
     @GetMapping("/{id}/transactions")
     @Operation(summary = "Xem lịch sử các giao dịch cổng thanh toán của một đơn hàng",
-            description = "Trả về chi tiết các giao dịch qua cổng MoMo, ZaloPay hoặc VietQR gắn với đơn hàng")
+            description = "Trả về chi tiết các giao dịch qua cổng VNPay, MoMo hoặc ZaloPay gắn với đơn hàng")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Danh sách giao dịch"),
             @ApiResponse(responseCode = "401", description = "Chưa đăng nhập",

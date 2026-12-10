@@ -154,8 +154,8 @@ public class OrderApplicationService implements OrderUseCases {
                         result.paymentLinkId(),
                         command.mobileClient() ? result.appToAppToken() : null);
                 Order saved = orderRepository.saveOrder(createdOrder);
-                log.info("Payment link attached to order: orderCode={}, providerOrderId={}, checkoutUrl={}",
-                        saved.getOrderCode(), saved.getProviderOrderId(), result.checkoutUrl());
+                log.info("Payment link attached to order: orderCode={}, providerOrderId={}",
+                        saved.getOrderCode(), saved.getProviderOrderId());
                 cacheIdempotentOrder(keyForCache, hashForCache, saved);
                 return saved;
             });
@@ -367,10 +367,15 @@ public class OrderApplicationService implements OrderUseCases {
         return (key != null && !key.isBlank()) ? key.trim() : null;
     }
 
+    private static final java.util.Set<String> VNPAY_LEGACY_ALIASES =
+            java.util.Set.of("VIETQR", "BANK", "BANK_QR", "PAYOS");
+
     private String resolveProvider(String paymentMethod) {
-        return (paymentMethod == null || paymentMethod.isBlank())
-                ? "VIETQR"
-                : paymentMethod.trim().toUpperCase(Locale.ROOT);
+        if (paymentMethod == null || paymentMethod.isBlank()) {
+            return "VNPAY";
+        }
+        String normalized = paymentMethod.trim().toUpperCase(Locale.ROOT);
+        return VNPAY_LEGACY_ALIASES.contains(normalized) ? "VNPAY" : normalized;
     }
 
     private long generateUniqueOrderCode() {

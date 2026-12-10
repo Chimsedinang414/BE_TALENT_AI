@@ -7,7 +7,7 @@ import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import com.searchjob.payment.adapter.out.gateway.DemoCheckoutTokenHelper;
-import com.searchjob.payment.config.VietQrProperties;
+import com.searchjob.payment.config.VnpayProperties;
 import com.searchjob.payment.domain.model.Order;
 import com.searchjob.payment.domain.model.OrderStatus;
 import org.springframework.web.util.HtmlUtils;
@@ -23,23 +23,13 @@ import java.util.Map;
 
 /**
  * Renders realistic desktop gateway portals (with inline SVG QR + live polling) and mobile QR scan
- * confirmation pages for MoMo and VietQR demo checkout flows.
+ * confirmation pages for MoMo and VNPay demo checkout flows.
  */
 final class DemoCheckoutHtmlRenderer {
 
     private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter TIME_FORMATTER =
             DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(VIETNAM_ZONE);
-    private static final Map<String, String> BANK_NAMES = Map.of(
-            "970422", "MB Bank",
-            "970436", "Vietcombank",
-            "970415", "VietinBank",
-            "970418", "BIDV",
-            "970407", "Techcombank",
-            "970416", "ACB",
-            "970423", "TPBank",
-            "970432", "VPBank"
-    );
 
     private DemoCheckoutHtmlRenderer() {
     }
@@ -79,11 +69,11 @@ final class DemoCheckoutHtmlRenderer {
 
         String leftSidebar = isMomo
                 ? buildMomoSidebar(countdownText, escapedDisplayAmount, escapedDesc, escapedCode, cancelForm)
-                : buildVietQrSidebar(countdownText, escapedDisplayAmount, escapedCode, model.vietQrProperties(), cancelForm);
+                : buildVnpaySidebar(countdownText, escapedDisplayAmount, escapedDesc, escapedCode, model.vnpayProperties(), cancelForm);
 
         String rightPanel = isMomo
                 ? buildMomoQrPanel(qrSvg, escapedScanUrl)
-                : buildVietQrPanel(qrSvg, escapedDisplayAmount, escapedScanUrl, model.vietQrProperties());
+                : buildVnpayPanel(qrSvg, escapedDisplayAmount, escapedScanUrl);
 
         String body = """
                 <div class="portal-shell">
@@ -112,7 +102,7 @@ final class DemoCheckoutHtmlRenderer {
             String sig,
             String returnUrl,
             String cancelUrl,
-            VietQrProperties vietQrProperties) {
+            VnpayProperties vnpayProperties) {
         ProviderTheme theme = ProviderTheme.forProvider(order.getPaymentProvider());
         String escapedCode = escapeHtml(String.valueOf(order.getOrderCode()));
         String escapedAmount = escapeHtml(DemoCheckoutTokenHelper.normalizeAmount(order.getAmount()));
@@ -124,7 +114,7 @@ final class DemoCheckoutHtmlRenderer {
         boolean expired = order.isExpiredAt(Instant.now());
         boolean canAct = order.getStatus() == OrderStatus.PENDING && !expired;
 
-        String providerRows = buildProviderSpecificRows(order, vietQrProperties);
+        String providerRows = buildProviderSpecificRows(order, vnpayProperties);
         String expiryRow = order.getExpiresAt() != null
                 ? "<div class=\"row\"><span>Hạn thanh toán</span><strong>"
                 + escapeHtml(TIME_FORMATTER.format(order.getExpiresAt())) + "</strong></div>"
@@ -322,21 +312,16 @@ final class DemoCheckoutHtmlRenderer {
                 """.formatted(countdownText, escapedDisplayAmount, escapedDesc, escapedCode, cancelForm);
     }
 
-    private static String buildVietQrSidebar(
+    private static String buildVnpaySidebar(
             String countdownText,
             String escapedDisplayAmount,
+            String escapedDesc,
             String escapedCode,
-            VietQrProperties props,
+            VnpayProperties props,
             String cancelForm) {
-        String bankLabel = props != null && hasText(props.getBankId())
-                ? escapeHtml(resolveBankLabel(props.getBankId()))
-                : "MB Bank";
-        String accountNo = props != null && hasText(props.getAccountNo())
-                ? escapeHtml(props.getAccountNo().trim())
-                : "0123456789";
-        String accountName = props != null && hasText(props.getAccountName())
-                ? escapeHtml(props.getAccountName().trim())
-                : "TALENTAI";
+        String terminalCode = props != null && hasText(props.getTmnCode())
+                ? escapeHtml(props.getTmnCode().trim())
+                : "VNPAY-SANDBOX";
 
         return """
                 <div class="sidebar-group">
@@ -344,15 +329,15 @@ final class DemoCheckoutHtmlRenderer {
                   <div class="countdown-box" id="countdown">%s</div>
                 </div>
                 <div class="sidebar-group">
-                  <div class="sidebar-label">Ngân hàng thụ hưởng</div>
+                  <div class="sidebar-label">Cổng thanh toán</div>
+                  <div class="sidebar-value">VNPAY-QR / ATM / Thẻ quốc tế</div>
+                </div>
+                <div class="sidebar-group">
+                  <div class="sidebar-label">Mã terminal (TMN)</div>
                   <div class="sidebar-value">%s</div>
                 </div>
                 <div class="sidebar-group">
-                  <div class="sidebar-label">Số tài khoản</div>
-                  <div class="sidebar-value">%s</div>
-                </div>
-                <div class="sidebar-group">
-                  <div class="sidebar-label">Chủ tài khoản</div>
+                  <div class="sidebar-label">Thông tin</div>
                   <div class="sidebar-value">%s</div>
                 </div>
                 <div class="sidebar-group">
@@ -360,11 +345,11 @@ final class DemoCheckoutHtmlRenderer {
                   <div class="sidebar-amount">%s</div>
                 </div>
                 <div class="sidebar-group">
-                  <div class="sidebar-label">Nội dung chuyển khoản</div>
+                  <div class="sidebar-label">Mã giao dịch</div>
                   <div class="sidebar-value">#%s</div>
                 </div>
                 <div class="sidebar-footer">%s</div>
-                """.formatted(countdownText, bankLabel, accountNo, accountName, escapedDisplayAmount, escapedCode, cancelForm);
+                """.formatted(countdownText, terminalCode, escapedDesc, escapedDisplayAmount, escapedCode, cancelForm);
     }
 
     private static String buildMomoQrPanel(String qrSvg, String escapedScanUrl) {
@@ -385,58 +370,42 @@ final class DemoCheckoutHtmlRenderer {
                 """.formatted(qrSvg, escapedScanUrl);
     }
 
-    private static String buildVietQrPanel(
+    private static String buildVnpayPanel(
             String qrSvg,
             String escapedDisplayAmount,
-            String escapedScanUrl,
-            VietQrProperties props) {
-        String bankLabel = props != null && hasText(props.getBankId())
-                ? escapeHtml(resolveBankLabel(props.getBankId()))
-                : "MB Bank";
+            String escapedScanUrl) {
         return """
                 <div class="vietqr-ticket">
                   <div class="vietqr-ticket-head">
-                    <span class="vietqr-bank">%s</span>
-                    <span class="vietqr-brand"><span class="v-red">V</span>IETQR</span>
+                    <span class="vietqr-bank">VNPAY-QR</span>
+                    <span class="vietqr-brand"><span class="v-red">VN</span>PAY</span>
                   </div>
                   <div class="qr-frame">%s</div>
-                  <div class="napas-row"><span class="napas-text">napas</span> <span class="napas-247">247</span></div>
+                  <div class="napas-row"><span class="napas-text">VNPAY</span> <span class="napas-247">v2.1.0</span></div>
                   <div class="vietqr-amount-bar">
                     <span>Số tiền:</span>
                     <strong>%s</strong>
                   </div>
                 </div>
                 <div class="poll-indicator">
-                  <span class="spinner" style="border-top-color: #4f46e5;"></span>
-                  <span id="poll-status">Đang chờ bạn quét mã QR để thanh toán ...</span>
+                  <span class="spinner" style="border-top-color: #005baa;"></span>
+                  <span id="poll-status">Đang chờ bạn quét mã VNPAY-QR để thanh toán ...</span>
                 </div>
                 <div class="divider"><span>Hoặc</span></div>
-                <a class="direct-link" style="color: #3730a3; border-color: #c7d2fe;" href="%s">Mở trang thanh toán trên trình duyệt này</a>
-                """.formatted(bankLabel, qrSvg, escapedDisplayAmount, escapedScanUrl);
+                <a class="direct-link" style="color: #005baa; border-color: #bfdbfe;" href="%s">Mở trang thanh toán trên trình duyệt này</a>
+                """.formatted(qrSvg, escapedDisplayAmount, escapedScanUrl);
     }
 
-    private static String buildProviderSpecificRows(Order order, VietQrProperties vietQrProperties) {
+    private static String buildProviderSpecificRows(Order order, VnpayProperties vnpayProperties) {
         if (ProviderTheme.isMomo(order.getPaymentProvider())) {
             return "<div class=\"row\"><span>Phương thức</span><strong>Ví điện tử MoMo (QR)</strong></div>";
         }
         StringBuilder rows = new StringBuilder();
-        rows.append("<div class=\"row\"><span>Phương thức</span><strong>Chuyển khoản VietQR · Napas 247</strong></div>");
-        if (vietQrProperties != null) {
-            if (hasText(vietQrProperties.getBankId())) {
-                rows.append("<div class=\"row\"><span>Ngân hàng</span><strong>")
-                        .append(escapeHtml(resolveBankLabel(vietQrProperties.getBankId())))
-                        .append("</strong></div>");
-            }
-            if (hasText(vietQrProperties.getAccountNo())) {
-                rows.append("<div class=\"row\"><span>Số tài khoản</span><strong>")
-                        .append(escapeHtml(vietQrProperties.getAccountNo().trim()))
-                        .append("</strong></div>");
-            }
-            if (hasText(vietQrProperties.getAccountName())) {
-                rows.append("<div class=\"row\"><span>Chủ tài khoản</span><strong>")
-                        .append(escapeHtml(vietQrProperties.getAccountName().trim()))
-                        .append("</strong></div>");
-            }
+        rows.append("<div class=\"row\"><span>Phương thức</span><strong>Cổng thanh toán VNPAY</strong></div>");
+        if (vnpayProperties != null && hasText(vnpayProperties.getTmnCode())) {
+            rows.append("<div class=\"row\"><span>Mã Terminal</span><strong>")
+                    .append(escapeHtml(vnpayProperties.getTmnCode().trim()))
+                    .append("</strong></div>");
         }
         return rows.toString();
     }
@@ -527,11 +496,6 @@ final class DemoCheckoutHtmlRenderer {
         }
         long seconds = Math.max(0L, Duration.between(Instant.now(), expiresAt).getSeconds());
         return String.format("%02d:%02d", seconds / 60, seconds % 60);
-    }
-
-    private static String resolveBankLabel(String bankId) {
-        String trimmed = bankId.trim();
-        return BANK_NAMES.getOrDefault(trimmed, "Ngân hàng mã " + trimmed);
     }
 
     private static String wrapHtml(
@@ -648,7 +612,7 @@ final class DemoCheckoutHtmlRenderer {
             String cancelUrl,
             String scanUrl,
             String statusUrl,
-            VietQrProperties vietQrProperties
+            VnpayProperties vnpayProperties
     ) {
     }
 
@@ -689,12 +653,12 @@ final class DemoCheckoutHtmlRenderer {
                 );
             }
             return new ProviderTheme(
-                    "VietQR / Ngân hàng",
-                    "VietQR · Napas247",
-                    "Cổng chuyển khoản VietQR",
-                    "#4f46e5",
-                    "linear-gradient(135deg, #3b1d8a 0%, #0284c7 100%)",
-                    "linear-gradient(160deg, #3b1d8a 0%, #5b21b6 100%)"
+                    "VNPAY",
+                    "VNPAY · v2.1.0",
+                    "Cổng thanh toán VNPAY",
+                    "#005baa",
+                    "linear-gradient(135deg, #005baa 0%, #ed1c24 100%)",
+                    "linear-gradient(160deg, #004481 0%, #005baa 100%)"
             );
         }
     }

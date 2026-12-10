@@ -49,4 +49,4 @@ Danh sách API, request mẫu, quyền, trạng thái và lỗi: [api.md](docs/a
 
 Lý do lựa chọn và trade-off: [design-decisions.md](docs/design-decisions.md).
 
-Hợp đồng chuẩn ở `contracts/openapi.yaml` tính từ root repo, bản sao service ở [docs/openapi.yaml](docs/openapi.yaml). Kế hoạch và các giới hạn nghiệm thu: [completion-plan.md](docs/completion-plan.md). Báo cáo từng giai đoạn: [docs/reports](docs/reports).
+Hợp đồng chuẩn ở `contracts/openapi.yaml` tính từ root repo, bản sao service ở [docs/openapi.yaml](docs/openapi.yaml).

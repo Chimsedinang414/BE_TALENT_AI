@@ -58,7 +58,7 @@ class PaymentEventConsumerTest {
                 orderId, 123456L, userId, "SUBSCRIPTION",
                 "4a7f01c8-8924-42b7-a38f-9a489d81d290",
                 BigDecimal.valueOf(499000), "VND", UUID.randomUUID(),
-                "PAYOS", "PAYOS-TXN-1", Instant.now()
+                "VNPAY", "VNPAY-TXN-1", Instant.now()
         );
 
         consumer.onPaymentCompleted(objectMapper.writeValueAsString(event));
@@ -74,7 +74,7 @@ class PaymentEventConsumerTest {
         PaymentCompletedEvent event = new PaymentCompletedEvent(
                 UUID.randomUUID(), 999999L, UUID.randomUUID(), "JOB_BOOST",
                 "job-123", BigDecimal.valueOf(50000), "VND", UUID.randomUUID(),
-                "PAYOS", "PAYOS-TXN-2", Instant.now()
+                "VNPAY", "VNPAY-TXN-2", Instant.now()
         );
 
         consumer.onPaymentCompleted(objectMapper.writeValueAsString(event));

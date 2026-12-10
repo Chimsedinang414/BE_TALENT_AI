@@ -5,7 +5,7 @@ import com.searchjob.payment.adapter.out.gateway.DemoCheckoutTokenHelper;
 import com.searchjob.payment.adapter.out.gateway.PaymentSignatureUtils;
 import com.searchjob.payment.config.DemoCheckoutProperties;
 import com.searchjob.payment.config.MomoProperties;
-import com.searchjob.payment.config.VietQrProperties;
+import com.searchjob.payment.config.VnpayProperties;
 import com.searchjob.payment.domain.exception.InvalidSignatureException;
 import com.searchjob.payment.domain.exception.PaymentGatewayException;
 import com.searchjob.payment.domain.model.PaymentLinkCommand;
@@ -138,7 +138,7 @@ class MomoAdapterTest {
         demoProps.setQrImageBaseUrl("https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=");
         demoProps.setSigningSecret("demo-secret-key-2026");
 
-        DemoCheckoutTokenHelper helper = new DemoCheckoutTokenHelper(demoProps, new VietQrProperties(), "");
+        DemoCheckoutTokenHelper helper = new DemoCheckoutTokenHelper(demoProps, new VnpayProperties(), "");
         MomoAdapter adapter = new MomoAdapter(properties, new ObjectMapper(), helper);
 
         var result = adapter.createPaymentLink(new PaymentLinkCommand(

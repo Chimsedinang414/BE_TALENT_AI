@@ -838,7 +838,7 @@ paths:
           schema: { type: string, format: uuid }
         - name: provider
           in: query
-          schema: { type: string, enum: [MOMO, ZALOPAY, VIETQR, CASSO] }
+          schema: { type: string, enum: [VNPAY, MOMO, ZALOPAY] }
         - name: page
           in: query
           schema: { type: integer, default: 0 }

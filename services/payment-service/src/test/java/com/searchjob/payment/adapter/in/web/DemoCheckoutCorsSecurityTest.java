@@ -5,7 +5,7 @@ import com.searchjob.payment.application.port.in.OrderUseCases;
 import com.searchjob.payment.application.port.in.PaymentWebhookUseCase;
 import com.searchjob.payment.config.DemoCheckoutProperties;
 import com.searchjob.payment.config.SecurityConfig;
-import com.searchjob.payment.config.VietQrProperties;
+import com.searchjob.payment.config.VnpayProperties;
 import com.searchjob.payment.domain.model.ItemType;
 import com.searchjob.payment.domain.model.Order;
 import com.searchjob.payment.domain.model.OrderStatus;
@@ -132,15 +132,15 @@ class DemoCheckoutCorsSecurityTest {
         }
 
         @Bean
-        VietQrProperties vietQrProperties() {
-            return new VietQrProperties();
+        VnpayProperties vnpayProperties() {
+            return new VnpayProperties();
         }
 
         @Bean
         DemoCheckoutTokenHelper demoCheckoutTokenHelper(
                 DemoCheckoutProperties demoProps,
-                VietQrProperties vietQrProps) {
-            return new DemoCheckoutTokenHelper(demoProps, vietQrProps, "");
+                VnpayProperties vnpayProps) {
+            return new DemoCheckoutTokenHelper(demoProps, vnpayProps, "");
         }
     }
 }

@@ -34,7 +34,7 @@ import java.util.UUID;
 public class PaymentWebhookApplicationService implements PaymentWebhookUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentWebhookApplicationService.class);
-    private static final Set<String> VIETQR_ALIASES = Set.of("VIETQR", "BANK", "BANK_QR", "PAYOS", "CASSO");
+    private static final Set<String> VNPAY_COMPAT_ALIASES = Set.of("VNPAY", "VIETQR", "BANK", "BANK_QR", "PAYOS");
     private static final long DEFAULT_EXPIRY_GRACE_SECONDS = 300L;
 
     private final OrderPersistencePort orderRepository;
@@ -83,8 +83,8 @@ public class PaymentWebhookApplicationService implements PaymentWebhookUseCase {
     }
 
     @Override
-    public void processVietQrWebhook(String rawPayload, String headersJson, String ipAddress) {
-        processWebhook("VIETQR", rawPayload, headersJson, ipAddress);
+    public void processVnpayWebhook(String rawPayload, String headersJson, String ipAddress) {
+        processWebhook("VNPAY", rawPayload, headersJson, ipAddress);
     }
 
     @Override
@@ -279,8 +279,8 @@ public class PaymentWebhookApplicationService implements PaymentWebhookUseCase {
         if (webhookProvider.equalsIgnoreCase(orderProvider)) {
             return true;
         }
-        return VIETQR_ALIASES.contains(webhookProvider.toUpperCase(Locale.ROOT))
-                && VIETQR_ALIASES.contains(orderProvider.toUpperCase(Locale.ROOT));
+        return VNPAY_COMPAT_ALIASES.contains(webhookProvider.toUpperCase(Locale.ROOT))
+                && VNPAY_COMPAT_ALIASES.contains(orderProvider.toUpperCase(Locale.ROOT));
     }
 
     private void handleSuccessfulPayment(Order order, String provider, PaymentWebhookNotification notification,
