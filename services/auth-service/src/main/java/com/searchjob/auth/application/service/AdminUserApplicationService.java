@@ -1,8 +1,10 @@
 package com.searchjob.auth.application.service;
 
+import com.searchjob.auth.application.port.in.AdminUserDetailResult;
 import com.searchjob.auth.application.port.in.AdminUserSearchQuery;
 import com.searchjob.auth.application.port.in.AdminUserUseCases;
 import com.searchjob.auth.application.port.in.LockUserResult;
+import com.searchjob.auth.application.port.in.OwnedCompanySummary;
 import com.searchjob.auth.application.port.out.AuthOutboxPersistencePort;
 import com.searchjob.auth.application.port.out.CompanyOwnershipPort;
 import com.searchjob.auth.application.port.out.RefreshTokenPersistencePort;
@@ -107,6 +109,15 @@ public class AdminUserApplicationService implements AdminUserUseCases {
     }
 
     @Override
+    public AdminUserDetailResult getUserDetailWithCompanies(UUID adminId, UUID targetUserId) {
+        User user = getUserDetail(adminId, targetUserId);
+        List<OwnedCompanySummary> ownedCompanies = user.hasRole(RoleName.RECRUITER)
+                ? fetchOwnedCompanySummariesBestEffort(targetUserId)
+                : List.of();
+        return new AdminUserDetailResult(user, ownedCompanies);
+    }
+
+    @Override
     public LockUserResult lockUser(UUID adminId, UUID targetUserId, String reason) {
         String normalizedReason = normalizeReason(reason);
         Instant now = clock.instant();
@@ -160,8 +171,9 @@ public class AdminUserApplicationService implements AdminUserUseCases {
             return saved;
         });
 
-        List<UUID> ownedCompanyIds = fetchOwnedCompaniesBestEffort(targetUserId);
-        return new LockUserResult(lockedUser, ownedCompanyIds);
+        List<OwnedCompanySummary> ownedCompanies = fetchOwnedCompanySummariesBestEffort(targetUserId);
+        List<UUID> ownedCompanyIds = ownedCompanies.stream().map(OwnedCompanySummary::id).toList();
+        return new LockUserResult(lockedUser, ownedCompanyIds, ownedCompanies);
     }
 
     @Override
@@ -371,9 +383,12 @@ public class AdminUserApplicationService implements AdminUserUseCases {
         tokenRevocationPort.revokeUserTokensAfter(userId, validAfter, ttl);
     }
 
-    private List<UUID> fetchOwnedCompaniesBestEffort(UUID userId) {
+    private List<OwnedCompanySummary> fetchOwnedCompanySummariesBestEffort(UUID userId) {
+        if (companyOwnershipPort == null) {
+            return List.of();
+        }
         try {
-            return companyOwnershipPort.getOwnedCompanyIds(userId);
+            return companyOwnershipPort.getOwnedCompanies(userId);
         } catch (Exception ex) {
             log.warn("[AdminUser] Best-effort company ownership lookup failed for userId={}: {}", userId, ex.getMessage());
             return List.of();

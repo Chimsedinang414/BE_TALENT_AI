@@ -15,7 +15,11 @@ public interface CompanyCommandStore {
   }
 
   default List<UUID> findOwnedCompanyIdsByUserId(UUID userId) {
-    return findByUserId(userId).map(c -> List.of(c.getId())).orElse(List.of());
+    return findOwnedCompaniesByUserId(userId).stream().map(Company::getId).toList();
+  }
+
+  default List<Company> findOwnedCompaniesByUserId(UUID userId) {
+    return findByUserId(userId).map(List::of).orElse(List.of());
   }
 
   Company saveAndFlush(Company company);

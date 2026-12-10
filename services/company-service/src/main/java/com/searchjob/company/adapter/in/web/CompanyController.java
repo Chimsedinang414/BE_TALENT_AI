@@ -6,6 +6,8 @@ import com.searchjob.company.adapter.in.web.dto.request.CompanyUpsertRequest;
 import com.searchjob.company.adapter.in.web.dto.request.VerificationDecisionRequest;
 import com.searchjob.company.adapter.in.web.dto.response.ApiResponse;
 import com.searchjob.company.adapter.in.web.dto.response.ErrorResponse;
+import com.searchjob.company.application.dto.response.AdminCompanyPageResponse;
+import com.searchjob.company.application.dto.response.AdminCompanyResponse;
 import com.searchjob.company.application.dto.response.CompanyPageResponse;
 import com.searchjob.company.application.dto.response.CompanyResponse;
 import com.searchjob.company.application.dto.response.CompanySearchResponse;
@@ -251,8 +253,8 @@ public class CompanyController {
 
     @GetMapping("/admin/companies")
     @Operation(
-            summary = "Admin tra cứu danh sách công ty theo trạng thái xác thực và trạng thái hoạt động",
-            description = "Lấy danh sách các công ty kèm phân trang để xem xét phê duyệt hoặc đình chỉ",
+            summary = "Admin tra cứu danh sách công ty theo trạng thái xác thực, hoạt động và chủ sở hữu",
+            description = "Lấy danh sách các công ty kèm ownerUserId và phân trang để xem xét phê duyệt hoặc đình chỉ",
             security = @SecurityRequirement(name = "Bearer Authentication")
     )
     @ApiResponses({
@@ -262,16 +264,38 @@ public class CompanyController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Yêu cầu quyền ROLE_ADMIN",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    public ApiResponse<CompanyPageResponse> listForAdmin(
+    public ApiResponse<AdminCompanyPageResponse> listForAdmin(
             @Parameter(description = "Lọc theo trạng thái xác thực (PENDING, VERIFIED, REJECTED)")
             @RequestParam(required = false) VerificationStatus verificationStatus,
             @Parameter(description = "Lọc theo trạng thái hoạt động (ACTIVE, SUSPENDED)")
             @RequestParam(required = false) CompanyStatus status,
+            @Parameter(description = "Lọc theo ID tài khoản Recruiter sở hữu công ty")
+            @RequestParam(required = false) UUID ownerUserId,
             @Parameter(description = "Tìm kiếm theo tên công ty hoặc mã số thuế")
             @RequestParam(required = false) String q,
             @Parameter(description = "Số trang (bắt đầu từ 0)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Số lượng phần tử mỗi trang") @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(queries.listForAdmin(verificationStatus, status, q, page, size));
+        return ApiResponse.success(queries.listAdminCompanies(verificationStatus, status, ownerUserId, q, page, size));
+    }
+
+    @GetMapping("/admin/companies/{id}")
+    @Operation(
+            summary = "Admin xem chi tiết một công ty (bao gồm cả công ty đang bị đình chỉ và ownerUserId)",
+            description = "Tra cứu chi tiết doanh nghiệp phục vụ kiểm duyệt, đình chỉ hoặc truy vết tài khoản Recruiter sở hữu",
+            security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Chi tiết công ty kèm ownerUserId"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa đăng nhập",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Yêu cầu quyền ROLE_ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Không tìm thấy công ty",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ApiResponse<AdminCompanyResponse> getAdminDetail(
+            @Parameter(description = "ID của công ty", required = true) @PathVariable UUID id) {
+        return ApiResponse.success(queries.getAdminById(id));
     }
 
     @PatchMapping("/admin/companies/{id}/suspend")

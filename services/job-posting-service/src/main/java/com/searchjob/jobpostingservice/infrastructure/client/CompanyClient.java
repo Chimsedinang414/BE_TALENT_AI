@@ -103,6 +103,11 @@ public class CompanyClient implements com.searchjob.jobpostingservice.applicatio
                 throw new JobException(UNAVAILABLE, "COMPANY_UNAVAILABLE", "Invalid company response");
             }
             return response.data().value();
+        } catch (RestClientResponseException exception) {
+            if (exception.getStatusCode().value() == 404) {
+                throw new JobException(NOT_FOUND, "COMPANY_NOT_FOUND", "Company not found or suspended");
+            }
+            throw new JobException(UNAVAILABLE, "COMPANY_UNAVAILABLE", "Company Service unavailable");
         } catch (RestClientException exception) {
             throw new JobException(UNAVAILABLE, "COMPANY_UNAVAILABLE", "Company Service unavailable");
         }

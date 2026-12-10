@@ -99,6 +99,9 @@ jobs:
     consumer-group: ${JOBS_CDC_CONSUMER_GROUP:jobs-projection-v1}
     http-timeout: ${JOBS_ELASTICSEARCH_TIMEOUT:PT5S}
   company-events-topic: ${COMPANY_KAFKA_TOPIC:searchjob.company.events}
+  company-visibility-consumer-group: ${JOBS_COMPANY_VISIBILITY_CONSUMER_GROUP:job-posting-company-visibility}
+  auth-events-topic: ${AUTH_KAFKA_TOPIC:auth-events}
+  auth-visibility-consumer-group: ${JOBS_AUTH_VISIBILITY_CONSUMER_GROUP:job-posting-auth-visibility}
   grpc:
     enabled: ${JOBS_GRPC_ENABLED:true}
     host: ${JOBS_GRPC_HOST:127.0.0.1}

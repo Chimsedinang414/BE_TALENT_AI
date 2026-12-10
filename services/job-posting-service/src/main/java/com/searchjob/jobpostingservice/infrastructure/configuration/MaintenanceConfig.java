@@ -11,7 +11,8 @@ import java.time.Clock;
 public class MaintenanceConfig {
     @Bean
     JobMaintenanceUseCase jobMaintenanceUseCase(JobMaintenancePort maintenance, CompanyPort companies,
-                                               CompanyVisibilityPort visibility, Clock clock) {
-        return new JobMaintenanceService(maintenance, companies, visibility, clock);
+                                               CompanyVisibilityPort visibility, Clock clock,
+                                               CacheInvalidationPort caches) {
+        return new JobMaintenanceService(maintenance, companies, visibility, clock, caches);
     }
 }

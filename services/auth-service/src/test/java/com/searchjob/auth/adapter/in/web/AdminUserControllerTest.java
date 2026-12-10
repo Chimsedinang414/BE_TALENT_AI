@@ -1,9 +1,11 @@
 package com.searchjob.auth.adapter.in.web;
 
 import com.searchjob.auth.adapter.in.web.exception.GlobalExceptionHandler;
+import com.searchjob.auth.application.port.in.AdminUserDetailResult;
 import com.searchjob.auth.application.port.in.AdminUserSearchQuery;
 import com.searchjob.auth.application.port.in.AdminUserUseCases;
 import com.searchjob.auth.application.port.in.LockUserResult;
+import com.searchjob.auth.application.port.in.OwnedCompanySummary;
 import com.searchjob.auth.application.port.out.UserPersistencePort;
 import com.searchjob.auth.domain.model.PagedResult;
 import com.searchjob.auth.domain.model.Role;
@@ -109,6 +111,7 @@ class AdminUserControllerTest {
 
     static class StubAdminUserUseCases implements AdminUserUseCases {
         PagedResult<User> listResult = new PagedResult<>(List.of(), 0, 20, 0, 0);
+        AdminUserDetailResult detailResult;
         LockUserResult lockResult;
         User updatedUser;
         UUID deletedUserId;
@@ -123,6 +126,11 @@ class AdminUserControllerTest {
         @Override
         public User getUserDetail(UUID adminId, UUID targetUserId) {
             return updatedUser;
+        }
+
+        @Override
+        public AdminUserDetailResult getUserDetailWithCompanies(UUID adminId, UUID targetUserId) {
+            return detailResult != null ? detailResult : new AdminUserDetailResult(updatedUser, List.of());
         }
 
         @Override
@@ -271,7 +279,10 @@ class AdminUserControllerTest {
         target.lock(adminId, "Spam job posts", Instant.now());
 
         UUID companyId = UUID.randomUUID();
-        adminUserUseCases.lockResult = new LockUserResult(target, List.of(companyId));
+        adminUserUseCases.lockResult = new LockUserResult(
+                target,
+                List.of(companyId),
+                List.of(new OwnedCompanySummary(companyId, "Acme Corp", "ACTIVE", "VERIFIED")));
 
         mockMvc.perform(patch("/api/v1/admin/users/{id}/lock", targetId)
                         .header("Authorization", bearerFor(admin))
@@ -279,7 +290,34 @@ class AdminUserControllerTest {
                         .content("{\"reason\":\"Spam job posts\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.user.status").value("DISABLED"))
-                .andExpect(jsonPath("$.data.ownedCompanyIds[0]").value(companyId.toString()));
+                .andExpect(jsonPath("$.data.ownedCompanyIds[0]").value(companyId.toString()))
+                .andExpect(jsonPath("$.data.ownedCompanies[0].id").value(companyId.toString()))
+                .andExpect(jsonPath("$.data.ownedCompanies[0].name").value("Acme Corp"));
+    }
+
+    @Test
+    @DisplayName("Should return user detail with ownedCompanies for ADMIN")
+    void should_getUserDetailWithOwnedCompanies_when_adminAuthenticated() throws Exception {
+        UUID adminId = UUID.randomUUID();
+        User admin = new User(adminId, "admin@talentai.me", "hash", "Admin", null, null, null,
+                UserStatus.ACTIVE, true, Set.of(new Role(3L, RoleName.ADMIN, "Admin", Set.of())),
+                Instant.now(), Instant.now());
+        UUID targetId = UUID.randomUUID();
+        User recruiter = new User(targetId, "rec@example.com", "hash", "Recruiter", null, null, null,
+                UserStatus.ACTIVE, true, Set.of(new Role(2L, RoleName.RECRUITER, "Recruiter", Set.of())),
+                Instant.now(), Instant.now());
+        UUID companyId = UUID.randomUUID();
+        adminUserUseCases.detailResult = new AdminUserDetailResult(
+                recruiter,
+                List.of(new OwnedCompanySummary(companyId, "TalentAI Labs", "ACTIVE", "VERIFIED")));
+
+        mockMvc.perform(get("/api/v1/admin/users/{id}", targetId)
+                        .header("Authorization", bearerFor(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(targetId.toString()))
+                .andExpect(jsonPath("$.data.ownedCompanies[0].id").value(companyId.toString()))
+                .andExpect(jsonPath("$.data.ownedCompanies[0].name").value("TalentAI Labs"))
+                .andExpect(jsonPath("$.data.ownedCompanies[0].status").value("ACTIVE"));
     }
 
     @Test

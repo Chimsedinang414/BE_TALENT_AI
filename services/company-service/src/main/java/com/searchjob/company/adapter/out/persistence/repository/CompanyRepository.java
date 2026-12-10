@@ -31,6 +31,9 @@ public interface CompanyRepository extends JpaRepository<Company, UUID> , JpaSpe
     @Query("SELECT c.id FROM Company c WHERE c.userId = :userId")
     List<UUID> findIdsByUserId(@Param("userId") UUID userId);
 
+    @EntityGraph(attributePaths = {"industry", "location"})
+    List<Company> findAllByUserId(UUID userId);
+
     @Override
     @EntityGraph(attributePaths = {"industry", "location"})
     Page<Company> findAll(Specification<Company> spec, Pageable pageable);
