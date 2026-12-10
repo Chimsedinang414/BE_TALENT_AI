@@ -18,11 +18,10 @@ public class CompanyVisibilityService implements com.searchjob.jobpostingservice
     }
 
     public void record(CompanyClient.Company company) {
-        boolean eligible = "VERIFIED".equals(company.verificationStatus())
-                && !"SUSPENDED".equals(company.status());
-        record(company.id(), eligible, clock.instant());
+        record(company, clock.instant());
     }
 
+    @Override
     public void record(UUID companyId, boolean eligible, Instant observedAt) {
         jdbc.update("""
                 INSERT INTO jobs.company_visibility(company_id,eligible,company_status,checked_at) VALUES (?,?,'ACTIVE',?)
@@ -33,15 +32,26 @@ public class CompanyVisibilityService implements com.searchjob.jobpostingservice
     }
 
     @Override
-    public void recordStatus(UUID companyId, String companyStatus, Instant observedAt) {
+    public void record(UUID companyId, boolean eligible, String companyStatus, Instant observedAt) {
         String normalizedStatus = "SUSPENDED".equals(companyStatus) ? "SUSPENDED" : "ACTIVE";
-        boolean eligible = "ACTIVE".equals(normalizedStatus);
         jdbc.update("""
                 INSERT INTO jobs.company_visibility(company_id,eligible,company_status,checked_at) VALUES (?,?,?,?)
-                ON CONFLICT (company_id) DO UPDATE SET company_status=excluded.company_status,
-                    eligible=excluded.eligible,
+                ON CONFLICT (company_id) DO UPDATE SET eligible=excluded.eligible,
+                    company_status=excluded.company_status,
                     checked_at=excluded.checked_at
                 WHERE jobs.company_visibility.checked_at <= excluded.checked_at
                 """, companyId, eligible, normalizedStatus, Timestamp.from(observedAt));
+    }
+
+    @Override
+    public void recordStatus(UUID companyId, String companyStatus, Instant observedAt) {
+        String normalizedStatus = "SUSPENDED".equals(companyStatus) ? "SUSPENDED" : "ACTIVE";
+        // Preserve existing verification eligibility; fail-closed (eligible=false) if no row existed yet.
+        jdbc.update("""
+                INSERT INTO jobs.company_visibility(company_id,eligible,company_status,checked_at) VALUES (?,FALSE,?,?)
+                ON CONFLICT (company_id) DO UPDATE SET company_status=excluded.company_status,
+                    checked_at=excluded.checked_at
+                WHERE jobs.company_visibility.checked_at <= excluded.checked_at
+                """, companyId, normalizedStatus, Timestamp.from(observedAt));
     }
 }

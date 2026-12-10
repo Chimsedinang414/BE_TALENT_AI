@@ -12,7 +12,7 @@
   "slot.name": "jobs_cqrs",
   "publication.name": "jobs_cqrs",
   "publication.autocreate.mode": "disabled",
-  "table.include.list": "jobs.job_posts,jobs.job_requirement_skills,jobs.job_post_locations,jobs.skills,jobs.job_categories,jobs.company_visibility",
+  "table.include.list": "jobs.job_posts,jobs.job_requirement_skills,jobs.job_post_locations,jobs.skills,jobs.job_categories,jobs.company_visibility,jobs.user_visibility",
   "snapshot.mode": "initial",
   "tombstones.on.delete": "true",
   "heartbeat.interval.ms": "10000",

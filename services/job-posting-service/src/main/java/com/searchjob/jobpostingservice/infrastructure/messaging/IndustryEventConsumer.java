@@ -15,7 +15,9 @@ public class IndustryEventConsumer {
         this.categories = categories;
     }
 
-    @KafkaListener(topics = "${jobs.company-events-topic}")
+    @KafkaListener(
+            topics = "${jobs.company-events-topic}",
+            groupId = "${jobs.industry-events-consumer-group:${spring.kafka.consumer.group-id:job-posting-industry-events}}")
     public void consume(String message) {
         var event = mapper.readTree(message);
         if (!"company.industry_deleted".equals(event.path("event_type").asText())) return;

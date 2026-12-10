@@ -55,6 +55,32 @@ public class PostgresCompanyQueries implements CompanyQueries {
         page);
   }
 
+  @Override
+  public Optional<AdminCompanyResponse> findAdminById(UUID id) {
+    return entities
+        .findById(id)
+        .flatMap(e -> findById(e.getId()).map(r -> AdminCompanyResponse.from(r, e.getUserId())));
+  }
+
+  @Override
+  public PageResult<AdminCompanyResponse> listAdmin(
+      VerificationStatus verificationStatus,
+      CompanyStatus status,
+      UUID ownerUserId,
+      String q,
+      PageQuery page) {
+    var result =
+        entities.findAll(
+            CompanySpecification.adminFilter(verificationStatus, status, ownerUserId, q),
+            PageMapping.pageable(page));
+    return new PageResult<>(
+        result.getContent().stream()
+            .map(e -> AdminCompanyResponse.from(findById(e.getId()).orElseThrow(), e.getUserId()))
+            .toList(),
+        result.getTotalElements(),
+        page);
+  }
+
   public PageResult<CompanySearchResponse> search(CompanySearchRequest request, PageQuery page) {
     var result = entities.findAll(CompanySpecification.filter(request), PageMapping.pageable(page));
     return new PageResult<>(

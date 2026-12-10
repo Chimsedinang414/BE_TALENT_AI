@@ -21,5 +21,22 @@ public interface CompanyQueries {
     return list(verificationStatus, page);
   }
 
+  default Optional<AdminCompanyResponse> findAdminById(UUID id) {
+    return findById(id).map(c -> AdminCompanyResponse.from(c, null));
+  }
+
+  default PageResult<AdminCompanyResponse> listAdmin(
+      VerificationStatus verificationStatus,
+      CompanyStatus status,
+      UUID ownerUserId,
+      String q,
+      PageQuery page) {
+    var result = list(verificationStatus, status, q, page);
+    return new PageResult<>(
+        result.content().stream().map(c -> AdminCompanyResponse.from(c, null)).toList(),
+        result.totalElements(),
+        page);
+  }
+
   PageResult<CompanySearchResponse> search(CompanySearchRequest request, PageQuery page);
 }

@@ -45,6 +45,33 @@ public final class CompanyQueryService implements CompanyQueryUseCase {
         result.content(), page, size, result.totalElements(), result.getTotalPages());
   }
 
+  @Override
+  public AdminCompanyPageResponse listAdminCompanies(
+      VerificationStatus verificationStatus,
+      CompanyStatus status,
+      UUID ownerUserId,
+      String q,
+      int page,
+      int size) {
+    validate(page, size);
+    var result =
+        queries.listAdmin(
+            verificationStatus,
+            status,
+            ownerUserId,
+            q,
+            PageQuery.of(page, size, "-createdAt", "-id"));
+    return new AdminCompanyPageResponse(
+        result.content(), page, size, result.totalElements(), result.getTotalPages());
+  }
+
+  @Override
+  public AdminCompanyResponse getAdminById(UUID id) {
+    return queries
+        .findAdminById(id)
+        .orElseThrow(() -> CompanyException.notFound("COMPANY_NOT_FOUND", "Company not found"));
+  }
+
   public PageResult<CompanySearchResponse> searchCompanies(CompanySearchRequest request) {
     validate(request.getPage(), request.getSize());
     if (request.getMinSize() != null
