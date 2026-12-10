@@ -46,7 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Detect changed paths
         id: filter
@@ -272,6 +272,7 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix: ${{ fromJson(needs.detect-changes.outputs.java_matrix) }}
     services:
       postgres:
@@ -320,6 +321,52 @@ jobs:
           cache: maven
           cache-dependency-path: ${{ matrix.dir }}/pom.xml
 
+      - name: Configure Maven Central mirror
+        shell: bash
+        run: |
+          mkdir -p ~/.m2
+          cat <<'EOF' > "${{ runner.temp }}/mvn-settings.xml"
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+            <profiles>
+              <profile>
+                <id>gcs-maven-central</id>
+                <repositories>
+                  <repository>
+                    <id>google-maven-central</id>
+                    <name>GCS Maven Central Mirror</name>
+                    <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+                    <releases>
+                      <enabled>true</enabled>
+                    </releases>
+                    <snapshots>
+                      <enabled>false</enabled>
+                    </snapshots>
+                  </repository>
+                </repositories>
+                <pluginRepositories>
+                  <pluginRepository>
+                    <id>google-maven-central</id>
+                    <name>GCS Maven Central Mirror</name>
+                    <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+                    <releases>
+                      <enabled>true</enabled>
+                    </releases>
+                    <snapshots>
+                      <enabled>false</enabled>
+                    </snapshots>
+                  </pluginRepository>
+                </pluginRepositories>
+              </profile>
+            </profiles>
+            <activeProfiles>
+              <activeProfile>gcs-maven-central</activeProfile>
+            </activeProfiles>
+          </settings>
+          EOF
+          cp "${{ runner.temp }}/mvn-settings.xml" ~/.m2/settings.xml
+
       - name: Build and test
         if: matrix.name != 'application-service'
         env:
@@ -328,7 +375,13 @@ jobs:
           DB_URL: jdbc:postgresql://127.0.0.1:5432/jobs_qa?currentSchema=jobs&sslmode=disable
           DB_USERNAME: postgres
           DB_PASSWORD: postgres
-        run: mvn -B verify
+        run: |
+          mvn -B -ntp verify \
+            -Daether.connector.basic.threads=2 \
+            -Daether.transport.http.retryHandler.count=5 \
+            -Daether.transport.http.retryHandler.interval=5000 \
+            -Daether.transport.http.retryHandler.intervalMax=30000 \
+            -Daether.transport.http.retryHandler.serviceUnavailable=429,502,503,504
         working-directory: ${{ matrix.dir }}
 
       - name: Build and test application service with CQRS infrastructure
@@ -336,7 +389,14 @@ jobs:
         run: |
           docker volume create talentai-cqrs-maven
           docker compose -p talentai-application-cqrs-ci -f tests/cqrs/docker-compose.yml up -d --wait --wait-timeout 240 postgres kafka elasticsearch connect
-          docker compose -p talentai-application-cqrs-ci -f tests/cqrs/docker-compose.yml run --rm tests mvn -B -U verify
+          docker compose -p talentai-application-cqrs-ci -f tests/cqrs/docker-compose.yml run --rm \
+            -v "${{ runner.temp }}/mvn-settings.xml:/tmp/mvn-settings.xml:ro" \
+            tests mvn -B -U -ntp -s /tmp/mvn-settings.xml verify \
+            -Daether.connector.basic.threads=2 \
+            -Daether.transport.http.retryHandler.count=5 \
+            -Daether.transport.http.retryHandler.interval=5000 \
+            -Daether.transport.http.retryHandler.intervalMax=30000 \
+            -Daether.transport.http.retryHandler.serviceUnavailable=429,502,503,504
 
       - name: Stop application CQRS test infrastructure
         if: always() && matrix.name == 'application-service'
@@ -364,5 +424,7 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/searchjob-${{ matrix.name }}:${{ github.sha }}
             ${{ env.REGISTRY }}/searchjob-${{ matrix.name }}:latest
+          secret-files: |
+            mvn_settings=${{ runner.temp }}/mvn-settings.xml
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
