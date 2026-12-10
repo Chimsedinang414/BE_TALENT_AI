@@ -6,7 +6,6 @@ Company service quản lý hồ sơ doanh nghiệp, danh mục ngành nghề/đ�
 
 - [API và dữ liệu mẫu](api.md)
 - [Khởi chạy, database và xử lý lỗi](database-and-running.md)
-- [Công việc đã thực hiện và kết quả kiểm thử](implementation-report.md)
 - [SQL tạo/nâng cấp schema company](sql/01_company_schema.sql)
 - [Dữ liệu danh mục mẫu cho môi trường phát triển](sql/02_reference_data.sql)
 

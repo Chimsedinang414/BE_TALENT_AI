@@ -123,7 +123,7 @@ paths:
                 itemId: {type: string, example: BASIC}
                 amount: {type: number, description: Optional; must equal server catalog price}
                 description: {type: string, maxLength: 255}
-                paymentMethod: {type: string, default: VIETQR, enum: [VIETQR, CASSO, BANK, BANK_QR, MOMO, ZALOPAY, PAYOS]}
+                paymentMethod: {type: string, default: VNPAY, enum: [VNPAY, MOMO, ZALOPAY, VIETQR, BANK, BANK_QR, PAYOS]}
                 returnUrl: {type: string, format: uri}
                 cancelUrl: {type: string, format: uri}
       responses:

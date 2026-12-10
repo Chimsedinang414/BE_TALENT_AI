@@ -49,7 +49,7 @@ public class OrderJpaEntity {
     private String itemId;
 
     @Column(name = "payment_provider", nullable = false, length = 50)
-    private String paymentProvider = "VIETQR";
+    private String paymentProvider = "VNPAY";
 
     @Column(name = "provider_order_id", length = 150)
     private String providerOrderId;

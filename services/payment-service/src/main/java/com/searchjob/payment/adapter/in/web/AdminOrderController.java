@@ -83,7 +83,7 @@ public class AdminOrderController {
             @RequestParam(value = "status", required = false) OrderStatus status,
             @Parameter(description = "Lọc theo ID người dùng / nhà tuyển dụng")
             @RequestParam(value = "userId", required = false) UUID userId,
-            @Parameter(description = "Lọc theo cổng thanh toán: MOMO, ZALOPAY, VIETQR, CASSO")
+            @Parameter(description = "Lọc theo cổng thanh toán: VNPAY, MOMO, ZALOPAY")
             @RequestParam(value = "provider", required = false) String provider,
             Pageable pageable) {
         PagedResult<Order> orders = orderService.getAllOrdersForAdmin(
@@ -108,7 +108,7 @@ public class AdminOrderController {
 
     @PostMapping("/{id}/refund")
     @Operation(summary = "Admin hoàn tiền cho đơn hàng đã thanh toán",
-            description = "Gọi API hoàn tiền tới cổng thanh toán (MoMo/ZaloPay) hoặc đưa đơn VietQR sang REFUND_PENDING để hoàn thủ công.")
+            description = "Gọi API hoàn tiền tới cổng thanh toán (VNPay/MoMo/ZaloPay) hoặc đưa đơn sang REFUND_PENDING để hoàn thủ công.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Xử lý yêu cầu hoàn tiền thành công",
                     content = @Content(schema = @Schema(implementation = RefundResponse.class))),
@@ -135,7 +135,7 @@ public class AdminOrderController {
 
     @PostMapping("/{id}/refund/complete-manual")
     @Operation(summary = "Admin xác nhận đã hoàn tiền thủ công cho đơn REFUND_PENDING",
-            description = "Dùng cho các đơn VietQR hoặc lỗi Saga Compensation sau khi kế toán chuyển khoản hoàn lại cho khách hàng.")
+            description = "Dùng cho các đơn hoàn tiền thủ công hoặc lỗi Saga Compensation sau khi kế toán chuyển khoản hoàn lại cho khách hàng.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Hoàn tất hoàn tiền thủ công",
                     content = @Content(schema = @Schema(implementation = RefundResponse.class))),

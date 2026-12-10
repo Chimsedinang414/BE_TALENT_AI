@@ -1,7 +1,7 @@
 package com.searchjob.payment.adapter.out.gateway;
 
 import com.searchjob.payment.config.DemoCheckoutProperties;
-import com.searchjob.payment.config.VietQrProperties;
+import com.searchjob.payment.config.VnpayProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -19,15 +19,15 @@ public class DemoCheckoutTokenHelper {
             "https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=";
 
     private final DemoCheckoutProperties demoProperties;
-    private final VietQrProperties vietQrProperties;
+    private final VnpayProperties vnpayProperties;
     private final String jwtSecret;
 
     public DemoCheckoutTokenHelper(
             DemoCheckoutProperties demoProperties,
-            VietQrProperties vietQrProperties,
+            VnpayProperties vnpayProperties,
             @Value("${jwt.secret:}") String jwtSecret) {
         this.demoProperties = demoProperties;
-        this.vietQrProperties = vietQrProperties;
+        this.vnpayProperties = vnpayProperties;
         this.jwtSecret = jwtSecret;
     }
 
@@ -163,14 +163,14 @@ public class DemoCheckoutTokenHelper {
         if (demoProperties != null && hasText(demoProperties.getSigningSecret())) {
             return demoProperties.getSigningSecret().trim();
         }
-        if (vietQrProperties != null && hasText(vietQrProperties.getWebhookSecret())) {
-            return vietQrProperties.getWebhookSecret().trim();
+        if (vnpayProperties != null && hasText(vnpayProperties.getHashSecret())) {
+            return vnpayProperties.getHashSecret().trim();
         }
         if (hasText(jwtSecret)) {
             return jwtSecret.trim();
         }
         throw new IllegalStateException(
-                "No signing secret configured for demo checkout (set PAYMENT_DEMO_SECRET, VIETQR_WEBHOOK_SECRET, or JWT_SECRET)");
+                "No signing secret configured for demo checkout (set PAYMENT_DEMO_SECRET, VNPAY_HASH_SECRET, or JWT_SECRET)");
     }
 
     private static boolean hasText(String value) {

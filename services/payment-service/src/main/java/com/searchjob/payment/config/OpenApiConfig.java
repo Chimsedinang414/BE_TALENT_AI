@@ -36,9 +36,9 @@ public class OpenApiConfig {
                         .title("TalentAI — Payment Service API")
                         .description(
                                 "Microservice xử lý thanh toán (Payment Service) cho nền tảng tuyển dụng TalentAI. "
-                                + "Bao gồm: Tạo đơn hàng đa cổng (VietQR, MoMo, ZaloPay), tra cứu trạng thái đơn hàng & giao dịch, "
-                                + "tiếp nhận webhook callback có xác thực chữ ký (HMAC-SHA256 / secret), "
-                                + "API hoàn tiền cho Admin (tự động qua MoMo/ZaloPay và hoàn thủ công VietQR), "
+                                + "Bao gồm: Tạo đơn hàng đa cổng (VNPay, MoMo, ZaloPay), tra cứu trạng thái đơn hàng & giao dịch, "
+                                + "tiếp nhận webhook/IPN callback có xác thực chữ ký (HMAC-SHA512 / HMAC-SHA256), "
+                                + "API hoàn tiền cho Admin (tự động qua VNPay/MoMo/ZaloPay và xác nhận thủ công khi cần), "
                                 + "cùng cơ chế Transactional Outbox và Saga Compensation khi kích hoạt gói dịch vụ thất bại."
                         )
                         .version("1.0.0")
@@ -60,7 +60,7 @@ public class OpenApiConfig {
                                 .description("API Gateway Routing")
                 ))
                 .tags(List.of(
-                        new Tag().name("Order & Payment").description("Endpoints quản lý đơn hàng, hỗ trợ VietQR, MoMo và ZaloPay"),
+                        new Tag().name("Order & Payment").description("Endpoints quản lý đơn hàng, hỗ trợ VNPay, MoMo và ZaloPay"),
                         new Tag().name("Admin Payment & Order Management").description("Endpoints dành cho Admin quản trị đơn hàng, hoàn tiền và thống kê doanh thu"),
                         new Tag().name("Payment Webhooks").description("Endpoints tiếp nhận callback bất đồng bộ từ các cổng thanh toán"),
                         new Tag().name("Health & Readiness").description("Endpoints kiểm tra trạng thái hoạt động của payment-service")

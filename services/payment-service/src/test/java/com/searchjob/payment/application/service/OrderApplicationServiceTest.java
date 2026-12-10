@@ -70,7 +70,7 @@ class OrderApplicationServiceTest {
         UUID userId = UUID.randomUUID();
         CreateOrderCommand command = new CreateOrderCommand(
                 userId, ItemType.SUBSCRIPTION, "BASIC", BigDecimal.valueOf(499000),
-                "Gói dịch vụ Basic", "VIETQR",
+                "Gói dịch vụ Basic", "VNPAY",
                 "http://localhost:3000/success", "http://localhost:3000/cancel", null);
 
         Order order = orderService.createOrder(command);
@@ -78,8 +78,8 @@ class OrderApplicationServiceTest {
         assertThat(order).isNotNull();
         assertThat(order.getAmount()).isEqualByComparingTo(BigDecimal.valueOf(499000));
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
-        assertThat(order.getPaymentProvider()).isEqualTo("VIETQR");
-        assertThat(order.getPaymentUrl()).contains("https://example.test/vietqr/");
+        assertThat(order.getPaymentProvider()).isEqualTo("VNPAY");
+        assertThat(order.getPaymentUrl()).contains("https://example.test/vnpay/");
         assertThat(orderRepository.orders).hasSize(1);
         assertThat(order.getUserId()).isEqualTo(userId);
         assertThat(order.getItemType()).isEqualTo(ItemType.SUBSCRIPTION);
@@ -88,11 +88,11 @@ class OrderApplicationServiceTest {
     @Test
     @DisplayName("should route an order to the selected provider and persist it")
     void should_route_order_to_selected_provider() {
-        FakePaymentGateway vietqr = new FakePaymentGateway("VIETQR");
+        FakePaymentGateway vnpay = new FakePaymentGateway("VNPAY");
         FakePaymentGateway momo = new FakePaymentGateway("MOMO");
         orderService = new OrderApplicationService(
                 orderRepository,
-                new PaymentGatewayRegistry(List.of(vietqr, momo)),
+                new PaymentGatewayRegistry(List.of(vnpay, momo)),
                 pricingService,
                 null,
                 null,
@@ -266,10 +266,10 @@ class OrderApplicationServiceTest {
         String key = "concurrent-key-1";
         CreateOrderCommand command = new CreateOrderCommand(
                 userId, ItemType.SUBSCRIPTION, "BASIC", BigDecimal.valueOf(499000),
-                "Basic", "VIETQR", "http://ok", "http://cancel", key);
+                "Basic", "VNPAY", "http://ok", "http://cancel", key);
 
         // Simulate an active in-progress claim placed by a concurrent thread
-        String raw = userId + "|" + ItemType.SUBSCRIPTION + "|BASIC|" + BigDecimal.valueOf(499000) + "|VIETQR";
+        String raw = userId + "|" + ItemType.SUBSCRIPTION + "|BASIC|" + BigDecimal.valueOf(499000) + "|VNPAY";
         try {
             var digest = java.security.MessageDigest.getInstance("SHA-256");
             String hash = java.util.HexFormat.of().formatHex(digest.digest(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
@@ -395,7 +395,7 @@ class OrderApplicationServiceTest {
         Long lastCancelledOrderCode = null;
         boolean failCreatePayment = false;
 
-        FakePaymentGateway() { this("VIETQR"); }
+        FakePaymentGateway() { this("VNPAY"); }
         FakePaymentGateway(String providerName) { this.providerName = providerName; }
 
         @Override public PaymentLinkResult createPaymentLink(PaymentLinkCommand command) {

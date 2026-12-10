@@ -78,8 +78,8 @@ components:
           maxLength: 255
         paymentMethod:
           type: string
-          enum: [VIETQR, CASSO, BANK, BANK_QR, MOMO, ZALOPAY, PAYOS]
-          default: VIETQR
+          enum: [VNPAY, MOMO, ZALOPAY, VIETQR, BANK, BANK_QR, PAYOS]
+          default: VNPAY
         returnUrl:
           type: string
           format: uri

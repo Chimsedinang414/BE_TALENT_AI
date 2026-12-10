@@ -21,7 +21,7 @@ public class Order {
     private String userEmail;
     private ItemType itemType;
     private String itemId;
-    private String paymentProvider = "VIETQR";
+    private String paymentProvider = "VNPAY";
     private String providerOrderId;
     private BigDecimal amount;
     private String currency;

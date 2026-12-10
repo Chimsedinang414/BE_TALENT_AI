@@ -91,23 +91,21 @@ Cloudinary stores file contents, not profile-service records. To see the same pr
 
 ## Payment provider sandbox setup
 
-The payment service supports VietQR QR generation with optional Casso Flow bank-transfer confirmation, MoMo, and ZaloPay. Select `paymentMethod` as `VIETQR`, `CASSO`, `MOMO`, or `ZALOPAY` on `POST /api/v1/orders`; omitted values default to `VIETQR`. `VIETQR` and `CASSO` both generate the same VietQR QR link. Casso callbacks can confirm orders created with either method.
+The payment service supports **VNPay v2.1.0**, **MoMo**, and **ZaloPay**. Select `paymentMethod` as `VNPAY`, `MOMO`, or `ZALOPAY` on `POST /api/v1/orders`; omitted values default to `VNPAY`. Legacy aliases (`VIETQR`, `BANK`, `BANK_QR`, `PAYOS`) automatically resolve to `VNPAY` for backwards compatibility with older clients.
 
-Configure sandbox credentials as environment variables for the payment-service process:
+Configure sandbox credentials as environment variables for the payment-service process (store secrets in `.env`, never commit them):
 
 | Provider | Required settings |
 |---|---|
-| VietQR + Casso Flow | `VIETQR_BANK_ID`, `VIETQR_ACCOUNT_NO`, `CASSO_WEBHOOK_SECRET`; optionally `VIETQR_ACCOUNT_NAME`, `VIETQR_TEMPLATE` |
+| VNPay v2.1.0 Sandbox | `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`; optional `VNPAY_PAY_URL` (default `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html`), `VNPAY_API_URL` (default `https://sandbox.vnpayment.vn/merchant_webapi/api/transaction`), `VNPAY_RETURN_URL` |
 | MoMo Sandbox | `MOMO_PARTNER_CODE=MOMO`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY`, `MOMO_IPN_URL`; `MOMO_BASE_URL=https://test-payment.momo.vn` |
 | ZaloPay Sandbox | `ZALOPAY_APP_ID=2553`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`; `ZALOPAY_BASE_URL=https://sb-openapi.zalopay.vn`, `ZALOPAY_APP_USER=talentai`, `ZALOPAY_CALLBACK_URL` |
 
-For automatic VietQR transfer confirmation, configure a Casso Flow **Webhook V2** integration with `income_only=true`, point it to the public HTTPS URL `https://<host>/api/v1/webhooks/casso`, and set the integration's signing key as `CASSO_WEBHOOK_SECRET` in the payment-service environment. The endpoint verifies Casso's `X-Casso-Signature` (HMAC-SHA512), enforces the configured replay window, requires the transfer description to contain exactly one order code, and checks the received amount against the order. The Casso transaction is idempotently recorded and a `payment.completed` outbox event is emitted. Casso's account API credentials are not used to verify callbacks.
+For automatic VNPay payment confirmation, configure your VNPay merchant portal IPN URL to `https://<host>/api/v1/webhooks/vnpay` (`GET` query string). The endpoint verifies VNPay's HMAC-SHA512 `vnp_SecureHash`, validates `vnp_TmnCode` and `vnp_Amount` (VND × 100), idempotently marks the order `PAID` (or `FAILED`), records the transaction, emits a `payment.completed` outbox event, and responds with VNPay's expected JSON format (`{"RspCode":"00","Message":"Confirm Success"}`). For local sandbox testing without a public tunnel, you can point `returnUrl` to `http://localhost:8000/api/v1/webhooks/vnpay/return` (or forward the return query string to `GET /api/v1/webhooks/vnpay`).
 
-VietQR is a QR format, not a payment processor; it does not send callbacks itself. The legacy `/api/v1/webhooks/vietqr` endpoint now rejects callbacks if `VIETQR_WEBHOOK_SECRET` is unset. `PAYOS` remains a legacy callback alias only and is not a PayOS API integration. MoMo creates payments through `https://test-payment.momo.vn/v2/gateway/api/create` and requires the public HTTPS IPN URL `https://<host>/api/v1/webhooks/momo` in `MOMO_IPN_URL`. ZaloPay creates orders through `https://sb-openapi.zalopay.vn/v2/create`; set `ZALOPAY_CALLBACK_URL` to the public HTTPS callback endpoint, or configure the app's default callback in the sandbox merchant portal. For local development, expose the service through an HTTPS tunnel and configure that URL with the provider.
+MoMo creates payments through `https://test-payment.momo.vn/v2/gateway/api/create` and requires the public HTTPS IPN URL `https://<host>/api/v1/webhooks/momo` in `MOMO_IPN_URL`. ZaloPay creates orders through `https://sb-openapi.zalopay.vn/v2/create`; set `ZALOPAY_CALLBACK_URL` to the public HTTPS callback endpoint, or configure the app's default callback in the sandbox merchant portal.
 
-Casso's integration guidance: [Webhook V2 setup](https://flow.casso.vn/docs/v3/webhook/thiet-lap-webhook-thu-cong/) and [signature verification format](https://github.com/CassoHQ/casso-webhook-v2-verify-signature).
-
-The payment link returned from order creation is for the selected provider. Redirect/return URLs are user navigation only; confirm payment using the order status after the provider's signed callback is processed. Never use sandbox keys in production or commit provider credentials.
+The payment link returned from order creation is for the selected provider. Never use sandbox keys in production or commit provider credentials.
 
 
 ### Company subscriptions and hot job postings

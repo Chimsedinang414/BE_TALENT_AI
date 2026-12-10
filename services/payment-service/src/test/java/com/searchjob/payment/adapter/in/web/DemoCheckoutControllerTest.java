@@ -5,7 +5,7 @@ import com.searchjob.payment.application.port.in.CreateOrderCommand;
 import com.searchjob.payment.application.port.in.OrderUseCases;
 import com.searchjob.payment.application.port.in.PaymentWebhookUseCase;
 import com.searchjob.payment.config.DemoCheckoutProperties;
-import com.searchjob.payment.config.VietQrProperties;
+import com.searchjob.payment.config.VnpayProperties;
 import com.searchjob.payment.domain.model.ItemType;
 import com.searchjob.payment.domain.model.Order;
 import com.searchjob.payment.domain.model.OrderStatus;
@@ -50,7 +50,7 @@ class DemoCheckoutControllerTest {
         demoProps.setPublicBaseUrl("https://api.talentai.me");
         demoProps.setSigningSecret("demo-signing-secret-2026");
 
-        tokenHelper = new DemoCheckoutTokenHelper(demoProps, new VietQrProperties(), "");
+        tokenHelper = new DemoCheckoutTokenHelper(demoProps, new VnpayProperties(), "");
 
         pendingOrder = new Order(
                 UUID.randomUUID(),
@@ -66,27 +66,26 @@ class DemoCheckoutControllerTest {
                 "https://api.qrserver.com/qr",
                 Instant.now().plus(15, ChronoUnit.MINUTES)
         );
-        pendingOrder.setPaymentProvider("VIETQR");
-        pendingOrder.setProviderOrderId("vietqr-1729482103948");
+        pendingOrder.setPaymentProvider("VNPAY");
+        pendingOrder.setProviderOrderId("vnpay-1729482103948");
 
         orderUseCases = new StubOrderUseCases(pendingOrder);
         webhookUseCase = new RecordingWebhookUseCase();
 
         DemoCheckoutController controller = new DemoCheckoutController(
-                orderUseCases, webhookUseCase, tokenHelper, createVietQrProperties());
+                orderUseCases, webhookUseCase, tokenHelper, createVnpayProperties());
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
-    private VietQrProperties createVietQrProperties() {
-        VietQrProperties props = new VietQrProperties();
-        props.setBankId("970422");
-        props.setAccountNo("0798922674");
-        props.setAccountName("NGUYENANHQUAN");
+    private VnpayProperties createVnpayProperties() {
+        VnpayProperties props = new VnpayProperties();
+        props.setTmnCode("TALENT01");
+        props.setHashSecret("test-secret");
         return props;
     }
 
     @Test
-    @DisplayName("GET /api/v1/webhooks/demo-checkout renders VietQR portal with inline QR SVG and polling script")
+    @DisplayName("GET /api/v1/webhooks/demo-checkout renders VNPay portal with inline QR SVG and polling script")
     void should_render_checkout_page_when_signature_valid() throws Exception {
         String sig = tokenHelper.sign(pendingOrder.getOrderCode(), new BigDecimal("499000"));
 
@@ -98,7 +97,7 @@ class DemoCheckoutControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(content().string(containsString("1729482103948")))
                 .andExpect(content().string(containsString("<svg")))
-                .andExpect(content().string(containsString("napas")))
+                .andExpect(content().string(containsString("VNPAY")))
                 .andExpect(content().string(containsString("/api/v1/webhooks/demo-checkout/portal.js")));
     }
 
@@ -151,7 +150,7 @@ class DemoCheckoutControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Thanh toán thành công")));
 
-        assertThat(webhookUseCase.lastProvider).isEqualTo("VIETQR");
+        assertThat(webhookUseCase.lastProvider).isEqualTo("VNPAY");
         assertThat(webhookUseCase.lastNotification).isNotNull();
         assertThat(webhookUseCase.lastNotification.successful()).isTrue();
         assertThat(webhookUseCase.lastNotification.orderCode()).isEqualTo(1729482103948L);
@@ -239,8 +238,8 @@ class DemoCheckoutControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/v1/webhooks/demo-checkout renders VietQR bank details when provider is VIETQR")
-    void should_render_vietqr_bank_details() throws Exception {
+    @DisplayName("GET /api/v1/webhooks/demo-checkout renders VNPay terminal details when provider is VNPAY")
+    void should_render_vnpay_terminal_details() throws Exception {
         String sig = tokenHelper.sign(pendingOrder.getOrderCode(), new BigDecimal("499000"));
 
         mockMvc.perform(get("/api/v1/webhooks/demo-checkout")
@@ -248,9 +247,8 @@ class DemoCheckoutControllerTest {
                         .param("amount", "499000")
                         .param("sig", sig))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("VietQR")))
-                .andExpect(content().string(containsString("0798922674")))
-                .andExpect(content().string(containsString("NGUYENANHQUAN")))
+                .andExpect(content().string(containsString("VNPAY")))
+                .andExpect(content().string(containsString("TALENT01")))
                 .andExpect(content().string(containsString("<svg")));
     }
 
@@ -401,7 +399,7 @@ class DemoCheckoutControllerTest {
         PaymentWebhookNotification lastNotification;
 
         @Override
-        public void processVietQrWebhook(String rawPayload, String headersJson, String ipAddress) {
+        public void processVnpayWebhook(String rawPayload, String headersJson, String ipAddress) {
         }
 
         @Override
