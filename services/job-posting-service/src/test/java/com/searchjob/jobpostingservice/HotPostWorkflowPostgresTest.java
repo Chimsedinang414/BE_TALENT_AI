@@ -99,7 +99,8 @@ class HotPostWorkflowPostgresTest {
 
   @BeforeEach
   void setup() {
-    CLOCK.now = Instant.now();
+    // PostgreSQL timestamps retain microseconds; use the same precision for expiry assertions.
+    CLOCK.now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
     job = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO"
@@ -198,6 +199,59 @@ class HotPostWorkflowPostgresTest {
     assertThat(service.status(company(), job).status()).isEqualTo("REJECTED");
     assertThat(service.status(company(), job).errorCode()).isEqualTo("HOT_POST_QUOTA_EXCEEDED");
     assertThat(read.getPublic(job).isHot()).isFalse();
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(strings = {"HIDDEN", "PAUSED"})
+  void temporaryInvisibilityRetainsHotGrantWithoutAnotherRequest(String status) {
+    UUID request = request(), grant = UUID.randomUUID();
+    Instant until = CLOCK.now.plusSeconds(3600);
+    workflow.apply("hot_post.granted", granted(request, grant, until));
+    jdbc.update("UPDATE jobs.job_posts SET post_status=? WHERE job_post_id=?", status, job);
+
+    workflow.expireHotFlags();
+    assertThat(read.getOwn(job, COMPANY).isHot()).isFalse();
+    assertThat(jdbc.queryForObject(
+        "SELECT is_hot FROM jobs.job_posts WHERE job_post_id=?", Boolean.class, job)).isTrue();
+
+    // Admin unhide moves to PAUSED before the recruiter resumes the job.
+    jdbc.update("UPDATE jobs.job_posts SET post_status='PAUSED' WHERE job_post_id=?", job);
+    workflow.expireHotFlags();
+    jdbc.update("UPDATE jobs.job_posts SET post_status='ACTIVE' WHERE job_post_id=?", job);
+    assertThat(read.getPublic(job).isHot()).isTrue();
+    assertThat(read.getOwn(job, COMPANY).hotUntil()).isEqualTo(until);
+    assertThat(service.status(company(), job).grantId()).isEqualTo(grant);
+    assertThat(service.request(USER, company(), job, UUID.randomUUID()).requestId())
+        .isEqualTo(request);
+    assertThat(outbox("hot_post.requested")).isEqualTo(1);
+  }
+
+  @Test
+  void resumingAfterHotExpiryDoesNotRestoreHotDisplay() {
+    UUID request = request();
+    Instant until = CLOCK.now.plusSeconds(60);
+    workflow.apply("hot_post.granted", granted(request, UUID.randomUUID(), until));
+    jdbc.update("UPDATE jobs.job_posts SET post_status='HIDDEN' WHERE job_post_id=?", job);
+    workflow.expireHotFlags();
+    CLOCK.now = until.plusSeconds(1);
+    jdbc.update("UPDATE jobs.job_posts SET post_status='ACTIVE' WHERE job_post_id=?", job);
+    assertThat(read.getPublic(job).isHot()).isFalse();
+    assertThat(read.getOwn(job, COMPANY).hotUntil()).isEqualTo(until);
+    assertThat(outbox("hot_post.requested")).isEqualTo(1);
+  }
+
+  @Test
+  void resumingAfterRevocationDoesNotRestoreHotDisplay() {
+    UUID request = request(), grant = UUID.randomUUID();
+    var decision = granted(request, grant, CLOCK.now.plusSeconds(3600));
+    workflow.apply("hot_post.granted", decision);
+    jdbc.update("UPDATE jobs.job_posts SET post_status='HIDDEN' WHERE job_post_id=?", job);
+    workflow.expireHotFlags();
+    workflow.apply("hot_post.revoked", decision);
+    jdbc.update("UPDATE jobs.job_posts SET post_status='ACTIVE' WHERE job_post_id=?", job);
+    assertThat(read.getPublic(job).isHot()).isFalse();
+    assertThat(service.status(company(), job).errorCode()).isEqualTo("HOT_GRANT_REVOKED");
+    assertThat(outbox("hot_post.requested")).isEqualTo(1);
   }
 
   @Test

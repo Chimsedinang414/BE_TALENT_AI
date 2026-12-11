@@ -214,10 +214,12 @@ public class HotPostWorkflowJdbcAdapter implements HotPostStore {
   @Transactional
   @CacheEvict(cacheNames = "jobSearch", allEntries = true)
   public void expireHotFlags() {
+    // Hiding/pausing only suppresses visibility. Preserve the grant so resuming an
+    // eligible job restores hot display until its original expiry, without new usage.
     jdbc.update(
         "UPDATE jobs.job_posts SET is_hot=false,updated_at=now(),version=version+1 WHERE"
             + " is_hot=true AND (hot_until<=now() OR deadline<=now() OR is_deleted=true OR"
-            + " post_status IN ('CLOSED','HIDDEN','EXPIRED'))");
+            + " post_status IN ('CLOSED','EXPIRED'))");
   }
 
   private boolean eligible(UUID job, UUID company) {
