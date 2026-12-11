@@ -45,6 +45,14 @@ public class CompanySpecification {
             VerificationStatus verificationStatus,
             CompanyStatus status,
             String q) {
+        return adminFilter(verificationStatus, status, null, q);
+    }
+
+    public static Specification<Company> adminFilter(
+            VerificationStatus verificationStatus,
+            CompanyStatus status,
+            java.util.UUID ownerUserId,
+            String q) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (verificationStatus != null) {
@@ -52,6 +60,9 @@ public class CompanySpecification {
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (ownerUserId != null) {
+                predicates.add(cb.equal(root.get("userId"), ownerUserId));
             }
             if (q != null && !q.isBlank()) {
                 String pattern = "%" + escapeLike(q.trim().toLowerCase(Locale.ROOT)) + "%";

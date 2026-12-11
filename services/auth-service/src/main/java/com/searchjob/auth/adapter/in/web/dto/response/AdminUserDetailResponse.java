@@ -1,9 +1,11 @@
 package com.searchjob.auth.adapter.in.web.dto.response;
 
+import com.searchjob.auth.application.port.in.OwnedCompanySummary;
 import com.searchjob.auth.domain.model.User;
 import com.searchjob.auth.domain.model.UserStatus;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -22,9 +24,14 @@ public record AdminUserDetailResponse(
         String lockedReason,
         UUID lockedBy,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        List<OwnedCompanySummary> ownedCompanies
 ) {
     public static AdminUserDetailResponse from(User user) {
+        return from(user, List.of());
+    }
+
+    public static AdminUserDetailResponse from(User user, List<OwnedCompanySummary> ownedCompanies) {
         return new AdminUserDetailResponse(
                 user.getId(),
                 user.getEmail(),
@@ -39,7 +46,8 @@ public record AdminUserDetailResponse(
                 user.getLockedReason(),
                 user.getLockedBy(),
                 user.getCreatedAt(),
-                user.getUpdatedAt()
+                user.getUpdatedAt(),
+                ownedCompanies != null ? List.copyOf(ownedCompanies) : List.of()
         );
     }
 }

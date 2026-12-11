@@ -39,7 +39,7 @@ try {
     if ($containerId -notmatch '^[a-f0-9]{64}$') { throw 'Unexpected Docker container identifier' }
     $ready = $false
     for ($attempt=0; $attempt -lt 30; $attempt++) {
-        & docker exec $containerId pg_isready -U hot_test -d jobs_qa *> $null
+        & docker exec $containerId pg_isready -h 127.0.0.1 -U hot_test -d jobs_qa *> $null
         if ($LASTEXITCODE -eq 0) { $ready=$true; break }
         Start-Sleep -Milliseconds 500
     }
@@ -51,7 +51,7 @@ try {
         Write-Host "Testing $service against isolated PostgreSQL; log: $log"
         # Windows PowerShell can turn native stderr warnings into terminating errors.
         $ErrorActionPreference = 'Continue'
-        & $MavenPath -q -f "services/$service/pom.xml" '-Dhot.tests.postgres=true' "-Dhot.tests.postgres.url=jdbc:postgresql://localhost:$Port/jobs_qa" '-Dspring.kafka.listener.auto-startup=false' '-Djobs.scheduling-enabled=false' '-Djobs.grpc.enabled=false' clean test *> $log
+        & $MavenPath -q -f "services/$service/pom.xml" '-Dhot.tests.postgres=true' "-Dhot.tests.postgres.url=jdbc:postgresql://localhost:$Port/jobs_qa" '-Dspring.kafka.listener.auto-startup=false' '-Djobs.auth-events-consumer-enabled=false' '-Djobs.scheduling-enabled=false' '-Djobs.grpc.enabled=false' clean test *> $log
         $testExit = $LASTEXITCODE
         $ErrorActionPreference = 'Stop'
         if ($testExit -ne 0) {

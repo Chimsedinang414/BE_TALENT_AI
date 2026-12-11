@@ -31,12 +31,17 @@ public class CompanyAndUserEventsConsumer {
         this.clock = clock;
     }
 
-    @KafkaListener(topics = "${jobs.company-events-topic:company-events}")
+    @KafkaListener(
+            id = "jobsCompanyVisibility",
+            topics = "${jobs.company-events-topic:searchjob.company.events}",
+            groupId = "${jobs.company-visibility-consumer-group:job-posting-company-visibility}")
     @CacheEvict(cacheNames = "jobSearch", allEntries = true)
     public void consumeCompanyEvent(String message) {
         JsonNode event = mapper.readTree(message);
         String eventType = event.path("event_type").asText("");
-        if (!"company.suspended".equals(eventType) && !"company.restored".equals(eventType)) {
+        if (!"company.suspended".equals(eventType)
+                && !"company.restored".equals(eventType)
+                && !"company.verification_updated".equals(eventType)) {
             return;
         }
         String rawCompanyId = event.path("payload").path("company_id").asText(null);
@@ -45,12 +50,27 @@ public class CompanyAndUserEventsConsumer {
         }
         UUID companyId = UUID.fromString(rawCompanyId);
         Instant observedAt = parseTimestamp(event.path("timestamp").asText(null));
+        JsonNode payload = event.path("payload");
+        if ("company.verification_updated".equals(eventType)) {
+            String verificationStatus = payload.path("verification_status").asText(null);
+            if (verificationStatus != null && !verificationStatus.isBlank()) {
+                companyVisibility.record(companyId, "VERIFIED".equals(verificationStatus), observedAt);
+            }
+            return;
+        }
         String status = "company.suspended".equals(eventType) ? "SUSPENDED" : "ACTIVE";
-        companyVisibility.recordStatus(companyId, status, observedAt);
+        String verificationStatus = payload.path("verification_status").asText(null);
+        if (verificationStatus != null && !verificationStatus.isBlank()) {
+            companyVisibility.record(companyId, "VERIFIED".equals(verificationStatus), status, observedAt);
+        } else {
+            companyVisibility.recordStatus(companyId, status, observedAt);
+        }
     }
 
     @KafkaListener(
+            id = "jobsAuthVisibility",
             topics = "${jobs.auth-events-topic:auth-events}",
+            groupId = "${jobs.auth-visibility-consumer-group:job-posting-auth-visibility}",
             autoStartup = "${jobs.auth-events-consumer-enabled:true}")
     @CacheEvict(cacheNames = "jobSearch", allEntries = true)
     public void consumeAuthEvent(String message) {
@@ -71,13 +91,16 @@ public class CompanyAndUserEventsConsumer {
     }
 
     private Instant parseTimestamp(String raw) {
+        Instant now = clock.instant();
         if (raw == null || raw.isBlank()) {
-            return clock.instant();
+            return now;
         }
         try {
-            return Instant.parse(raw);
+            Instant parsed = Instant.parse(raw);
+            // Clamp past event timestamps to now so outbox lag or minor clock skew cannot drop events.
+            return parsed.isAfter(now) ? parsed : now;
         } catch (Exception ignored) {
-            return clock.instant();
+            return now;
         }
     }
 }

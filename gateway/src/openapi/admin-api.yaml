@@ -417,6 +417,9 @@ paths:
         - name: status
           in: query
           schema: { type: string, enum: [ACTIVE, SUSPENDED] }
+        - name: ownerUserId
+          in: query
+          schema: { type: string, format: uuid }
         - { $ref: '#/components/parameters/Query' }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
@@ -426,6 +429,21 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CompanyPageEnvelope' }
+
+  /api/v1/admin/companies/{id}:
+    get:
+      tags: [Companies]
+      operationId: getAdminCompany
+      summary: Chi tiết công ty dành cho Admin (bao gồm công ty đang bị đình chỉ và ownerUserId)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+      responses:
+        '200':
+          description: Chi tiết công ty
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyEnvelope' }
+        '404': { description: Không tìm thấy công ty }
 
   /api/v1/admin/companies/{id}/verification:
     patch:
@@ -838,7 +856,7 @@ paths:
           schema: { type: string, format: uuid }
         - name: provider
           in: query
-          schema: { type: string, enum: [MOMO, ZALOPAY, VIETQR, CASSO] }
+          schema: { type: string, enum: [VNPAY, MOMO, ZALOPAY] }
         - name: page
           in: query
           schema: { type: integer, default: 0 }
@@ -1099,6 +1117,13 @@ components:
         lockedAt: { type: string, format: date-time, nullable: true }
         lockedReason: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
+    OwnedCompanySummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, nullable: true }
+        status: { type: string, enum: [ACTIVE, SUSPENDED], nullable: true }
+        verificationStatus: { type: string, enum: [PENDING, VERIFIED, REJECTED], nullable: true }
     AdminUserDetail:
       allOf:
         - $ref: '#/components/schemas/AdminUserSummary'
@@ -1108,6 +1133,9 @@ components:
             address: { type: string, nullable: true }
             lockedBy: { type: string, format: uuid, nullable: true }
             updatedAt: { type: string, format: date-time }
+            ownedCompanies:
+              type: array
+              items: { $ref: '#/components/schemas/OwnedCompanySummary' }
     AdminUserPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -1123,6 +1151,9 @@ components:
         ownedCompanyIds:
           type: array
           items: { type: string, format: uuid }
+        ownedCompanies:
+          type: array
+          items: { $ref: '#/components/schemas/OwnedCompanySummary' }
     UpdateUserRolesRequest:
       type: object
       required: [roles, reason]
@@ -1265,6 +1296,7 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
+        ownerUserId: { type: string, format: uuid, nullable: true }
         name: { type: string }
         verificationStatus: { type: string, enum: [PENDING, VERIFIED, REJECTED] }
         status: { type: string, enum: [ACTIVE, SUSPENDED] }

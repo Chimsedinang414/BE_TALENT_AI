@@ -3,6 +3,7 @@ package com.searchjob.company.adapter.in.web;
 import com.searchjob.company.application.port.out.CompanyCommandStore;
 import com.searchjob.company.domain.exception.CompanyException;
 import com.searchjob.company.domain.exception.FailureType;
+import com.searchjob.company.domain.model.Company;
 import io.swagger.v3.oas.annotations.Hidden;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -35,7 +36,16 @@ public class InternalCompanyController {
             @PathVariable UUID userId,
             @RequestHeader(value = "X-Service-Token", required = false) String providedToken) {
         verifyServiceToken(providedToken);
-        return new OwnedCompaniesResponse(companies.findOwnedCompanyIdsByUserId(userId));
+        List<Company> owned = companies.findOwnedCompaniesByUserId(userId);
+        List<UUID> companyIds = owned.stream().map(Company::getId).toList();
+        List<OwnedCompanySummary> summaries = owned.stream()
+                .map(c -> new OwnedCompanySummary(
+                        c.getId(),
+                        c.getName(),
+                        c.getStatus() != null ? c.getStatus().name() : null,
+                        c.getVerificationStatus() != null ? c.getVerificationStatus().name() : null))
+                .toList();
+        return new OwnedCompaniesResponse(companyIds, summaries);
     }
 
     private void verifyServiceToken(String providedToken) {
@@ -50,5 +60,7 @@ public class InternalCompanyController {
         }
     }
 
-    public record OwnedCompaniesResponse(List<UUID> companyIds) {}
+    public record OwnedCompanySummary(UUID id, String name, String status, String verificationStatus) {}
+
+    public record OwnedCompaniesResponse(List<UUID> companyIds, List<OwnedCompanySummary> companies) {}
 }

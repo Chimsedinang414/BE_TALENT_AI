@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-@Schema(description = "Xác nhận đã chuyển khoản hoàn tiền thủ công cho đơn hàng REFUND_PENDING (ví dụ VietQR)")
+@Schema(description = "Xác nhận đã chuyển khoản hoàn tiền thủ công cho đơn hàng REFUND_PENDING")
 public record CompleteManualRefundRequest(
         @NotBlank(message = "providerRefundId is required")
         @Size(max = 150, message = "providerRefundId must not exceed 150 characters")
@@ -12,6 +12,6 @@ public record CompleteManualRefundRequest(
         String providerRefundId,
 
         @Size(max = 500, message = "note must not exceed 500 characters")
-        @Schema(description = "Ghi chú đối soát của Admin/Kế toán", example = "Đã chuyển khoản hoàn lại cho khách qua VietQR")
+        @Schema(description = "Ghi chú đối soát của Admin/Kế toán", example = "Đã chuyển khoản hoàn lại cho khách")
         String note
 ) {}

@@ -54,7 +54,7 @@ class OrderControllerTest {
 
         CreateOrderRequest request = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION, "plan-basic", BigDecimal.valueOf(499000),
-                "Thanh toan goi Basic", "VIETQR",
+                "Thanh toan goi Basic", "VNPAY",
                 "http://localhost:3000/success", "http://localhost:3000/cancel");
 
         mockMvc.perform(post("/api/v1/orders")
@@ -65,19 +65,19 @@ class OrderControllerTest {
                 .andExpect(jsonPath("$.orderId").isNotEmpty())
                 .andExpect(jsonPath("$.amount").value(499000))
                 .andExpect(jsonPath("$.status").value("PENDING"))
-                .andExpect(jsonPath("$.paymentProvider").value("VIETQR"))
-                .andExpect(jsonPath("$.paymentUrl").value("https://img.vietqr.io/image/test.png"));
+                .andExpect(jsonPath("$.paymentProvider").value("VNPAY"))
+                .andExpect(jsonPath("$.paymentUrl").value("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=123456"));
     }
 
     @Test
-    @DisplayName("POST /api/v1/orders accepts CASSO confirmation for VietQR")
-    void should_create_order_with_casso_confirmation() throws Exception {
+    @DisplayName("POST /api/v1/orders accepts legacy VIETQR alias mapped to VNPAY")
+    void should_create_order_with_legacy_vietqr_alias() throws Exception {
         UUID userId = UUID.randomUUID();
         var auth = new UsernamePasswordAuthenticationToken(
                 userId, null, List.of(new SimpleGrantedAuthority("ROLE_RECRUITER")));
         CreateOrderRequest request = new CreateOrderRequest(
                 ItemType.SUBSCRIPTION, "plan-basic", BigDecimal.valueOf(499000),
-                "Thanh toan goi Basic", "CASSO",
+                "Thanh toan goi Basic", "VIETQR",
                 "http://localhost:3000/success", "http://localhost:3000/cancel");
 
         mockMvc.perform(post("/api/v1/orders")
@@ -85,8 +85,8 @@ class OrderControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.paymentProvider").value("CASSO"))
-                .andExpect(jsonPath("$.paymentUrl").value("https://img.vietqr.io/image/test.png"));
+                .andExpect(jsonPath("$.paymentProvider").value("VNPAY"))
+                .andExpect(jsonPath("$.paymentUrl").value("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=123456"));
     }
 
     @Test
@@ -184,7 +184,7 @@ class OrderControllerTest {
                 .andExpect(jsonPath("$.orderId").value(orderId.toString()))
                 .andExpect(jsonPath("$.orderCode").value(123456L))
                 .andExpect(jsonPath("$.status").value("PENDING"))
-                .andExpect(jsonPath("$.paymentUrl").value("https://img.vietqr.io/image/test.png"));
+                .andExpect(jsonPath("$.paymentUrl").value("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=123456"));
     }
 
     @Test
@@ -265,7 +265,8 @@ class OrderControllerTest {
             Order order = sampleOrder(UUID.randomUUID(), command.userId(), OrderStatus.PENDING);
             order.setItemType(command.itemType());
             order.setItemId(command.itemId());
-            order.setPaymentProvider(command.paymentMethod() != null ? command.paymentMethod() : "VIETQR");
+            String requestedProvider = command.paymentMethod() != null ? command.paymentMethod().trim().toUpperCase() : "VNPAY";
+            order.setPaymentProvider("VIETQR".equals(requestedProvider) ? "VNPAY" : requestedProvider);
             order.setAmount(command.amount());
             order.setDescription(command.description());
             return order;
@@ -301,8 +302,8 @@ class OrderControllerTest {
             Order order = new Order(
                     orderId, 123456L, userId, ItemType.SUBSCRIPTION, "plan-basic",
                     BigDecimal.valueOf(499000), "VND", "Desc", status,
-                    "https://img.vietqr.io/image/test.png", "mock-qr", Instant.now().plusSeconds(900));
-            order.setPaymentProvider("VIETQR");
+                    "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=123456", "", Instant.now().plusSeconds(900));
+            order.setPaymentProvider("VNPAY");
             order.setCreatedAt(Instant.now());
             order.setUpdatedAt(Instant.now());
             return order;

@@ -8,6 +8,7 @@ import com.searchjob.auth.adapter.in.web.dto.response.AdminUserSummaryResponse;
 import com.searchjob.auth.adapter.in.web.dto.response.ApiResult;
 import com.searchjob.auth.adapter.in.web.dto.response.LockUserResponse;
 import com.searchjob.auth.adapter.in.web.dto.response.UserActionLogResponse;
+import com.searchjob.auth.application.port.in.AdminUserDetailResult;
 import com.searchjob.auth.application.port.in.AdminUserSearchQuery;
 import com.searchjob.auth.application.port.in.AdminUserUseCases;
 import com.searchjob.auth.application.port.in.LockUserResult;
@@ -75,12 +76,12 @@ public class AdminUserController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Xem chi tiết tài khoản người dùng")
+    @Operation(summary = "Xem chi tiết tài khoản người dùng (kèm danh sách công ty sở hữu nếu là Recruiter)")
     public ResponseEntity<ApiResult<AdminUserDetailResponse>> getUserDetail(
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails admin,
             @Parameter(description = "ID người dùng") @PathVariable UUID id) {
-        User user = adminUserUseCases.getUserDetail(admin.getId(), id);
-        return ResponseEntity.ok(ApiResult.ok(AdminUserDetailResponse.from(user)));
+        AdminUserDetailResult detail = adminUserUseCases.getUserDetailWithCompanies(admin.getId(), id);
+        return ResponseEntity.ok(ApiResult.ok(AdminUserDetailResponse.from(detail.user(), detail.ownedCompanies())));
     }
 
     @PatchMapping("/{id}/lock")

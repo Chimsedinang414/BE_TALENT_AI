@@ -53,7 +53,7 @@ class RefundApplicationServiceTest {
     private InMemoryRefundPort refundPort;
     private InMemoryOutboxPort outboxPort;
     private FakeRefundGateway momoGateway;
-    private FakeRefundGateway vietqrGateway;
+    private FakeRefundGateway vnpayManualGateway;
     private RefundApplicationService refundService;
 
     @BeforeEach
@@ -63,13 +63,13 @@ class RefundApplicationServiceTest {
         refundPort = new InMemoryRefundPort();
         outboxPort = new InMemoryOutboxPort();
         momoGateway = new FakeRefundGateway("MOMO", false, false);
-        vietqrGateway = new FakeRefundGateway("VIETQR", true, false);
+        vnpayManualGateway = new FakeRefundGateway("VNPAY", true, false);
         refundService = new RefundApplicationService(
                 orderPort,
                 txnPort,
                 refundPort,
                 outboxPort,
-                new PaymentGatewayRegistry(List.of(momoGateway, vietqrGateway)),
+                new PaymentGatewayRegistry(List.of(momoGateway, vnpayManualGateway)),
                 new JacksonEventPayloadSerializerAdapter(new ObjectMapper().findAndRegisterModules()),
                 TransactionPort.direct()
         );
@@ -92,13 +92,13 @@ class RefundApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("admin refund via VietQR sets order REFUND_PENDING and allows manual completion")
-    void should_require_manual_refund_for_vietqr_and_complete_when_confirmed() {
-        Order order = savePaidOrder("VIETQR");
+    @DisplayName("admin refund sets order REFUND_PENDING when gateway requires manual transfer and allows manual completion")
+    void should_require_manual_refund_and_complete_when_confirmed() {
+        Order order = savePaidOrder("VNPAY");
         UUID adminId = UUID.randomUUID();
 
         Refund pending = refundService.refundOrderByAdmin(
-                new RefundOrderCommand(order.getId(), adminId, BigDecimal.valueOf(499000), "Hoàn tiền VietQR"));
+                new RefundOrderCommand(order.getId(), adminId, BigDecimal.valueOf(499000), "Hoàn tiền VNPAY"));
 
         assertThat(pending.getStatus()).isEqualTo(RefundStatus.MANUAL_REQUIRED);
         assertThat(orderPort.orders.get(order.getId()).getStatus()).isEqualTo(OrderStatus.REFUND_PENDING);

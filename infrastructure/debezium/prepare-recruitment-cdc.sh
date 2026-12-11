@@ -3,7 +3,7 @@ set -eu
 # Run after the owning service has created/migrated its schema. Existing data is retained.
 case "${CDC_SERVICE:?Set CDC_SERVICE to company or jobs}" in
   company) role=svc_company_cdc; schema=company; publication=company_cqrs; tables='company.companies, company.industries, company.locations' ;;
-  jobs) role=svc_jobs_cdc; schema=jobs; publication=jobs_cqrs; tables='jobs.job_posts, jobs.job_requirement_skills, jobs.job_post_locations, jobs.skills, jobs.job_categories, jobs.company_visibility' ;;
+  jobs) role=svc_jobs_cdc; schema=jobs; publication=jobs_cqrs; tables='jobs.job_posts, jobs.job_requirement_skills, jobs.job_post_locations, jobs.skills, jobs.job_categories, jobs.company_visibility, jobs.user_visibility' ;;
   *) echo 'CDC_SERVICE must be company or jobs' >&2; exit 1 ;;
 esac
 export PGPASSWORD="$POSTGRES_ADMIN_PASSWORD"

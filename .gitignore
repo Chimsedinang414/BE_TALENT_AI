@@ -113,3 +113,6 @@ infrastructure/scripts/.demo-companies-*
 
 # Locally downloaded ngrok binary
 /.tools/ngrok/
+
+# Generated synthetic CVs for k6 performance tests (regenerate via generate-synthetic-cv.js)
+/tests/performance/k6/data/synthetic-cvs/*.pdf

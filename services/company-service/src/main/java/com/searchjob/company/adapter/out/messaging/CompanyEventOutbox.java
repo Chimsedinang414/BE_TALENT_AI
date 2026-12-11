@@ -5,6 +5,7 @@ import com.searchjob.company.application.port.out.CompanyEvents;
 import com.searchjob.company.domain.model.Company;
 import jakarta.annotation.PostConstruct;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -93,6 +94,16 @@ public class CompanyEventOutbox implements CompanyEvents {
 
     private void recordLifecycleEvent(Company company, String eventType, String label) {
         try {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("company_id", company.getId().toString());
+            if (company.getUserId() != null) {
+                payload.put("user_id", company.getUserId().toString());
+            }
+            payload.put("status", company.getStatus() != null ? company.getStatus().name() : "ACTIVE");
+            payload.put(
+                    "verification_status",
+                    company.getVerificationStatus() != null ? company.getVerificationStatus().name() : "PENDING");
+
             String event = objectMapper.writeValueAsString(Map.of(
                     "event_id", UUID.randomUUID().toString(),
                     "event_type", eventType,
@@ -100,10 +111,7 @@ public class CompanyEventOutbox implements CompanyEvents {
                     "timestamp", Instant.now().toString(),
                     "source_service", "company-service",
                     "correlation_id", UUID.randomUUID().toString(),
-                    "payload", Map.of(
-                            "company_id", company.getId().toString(),
-                            "user_id", company.getUserId().toString(),
-                            "status", company.getStatus().name())));
+                    "payload", payload));
             jdbc.update("INSERT INTO company.outbox(aggregate_type, aggregate_id, event_type, payload) VALUES (?, ?, ?, CAST(? AS jsonb))",
                     "company", company.getId().toString(), eventType, event);
         } catch (Exception e) {

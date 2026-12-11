@@ -3,11 +3,9 @@ package com.searchjob.payment.application.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.payment.adapter.out.gateway.PaymentGatewayRegistry;
 import com.searchjob.payment.adapter.out.gateway.PaymentSignatureUtils;
-import com.searchjob.payment.adapter.out.gateway.casso.CassoAdapter;
-import com.searchjob.payment.adapter.out.gateway.vietqr.VietQrAdapter;
+import com.searchjob.payment.adapter.out.gateway.vnpay.VnpayAdapter;
 import com.searchjob.payment.adapter.out.messaging.JacksonEventPayloadSerializerAdapter;
-import com.searchjob.payment.config.CassoProperties;
-import com.searchjob.payment.config.VietQrProperties;
+import com.searchjob.payment.config.VnpayProperties;
 import com.searchjob.payment.application.port.out.OrderPersistencePort;
 import com.searchjob.payment.application.port.out.OutboxPersistencePort;
 import com.searchjob.payment.application.port.out.PaymentGatewayPort;
@@ -88,7 +86,7 @@ class PaymentWebhookApplicationServiceTest {
                 }
                 """;
 
-        assertThatThrownBy(() -> paymentWebhookService.processWebhook("VIETQR", payload, "{}", "127.0.0.1"))
+        assertThatThrownBy(() -> paymentWebhookService.processWebhook("VNPAY", payload, "{}", "127.0.0.1"))
                 .isInstanceOf(InvalidSignatureException.class);
 
         assertThat(webhookLogRepo.logs).hasSize(1);
@@ -116,10 +114,10 @@ class PaymentWebhookApplicationServiceTest {
                 orderId, orderCode, UUID.randomUUID(), ItemType.SUBSCRIPTION, "plan-basic",
                 BigDecimal.valueOf(100000), "VND", "Test", OrderStatus.PENDING,
                 "http://pay", "qr", Instant.now().plusSeconds(600));
-        order.setPaymentProvider("VIETQR");
+        order.setPaymentProvider("VNPAY");
         orderRepo.saveOrder(order);
 
-        paymentWebhookService.processWebhook("VIETQR", payload, "{}", "127.0.0.1");
+        paymentWebhookService.processWebhook("VNPAY", payload, "{}", "127.0.0.1");
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
         assertThat(transactionRepo.transactions).hasSize(1);
@@ -135,53 +133,49 @@ class PaymentWebhookApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("processes a signed Casso transfer for an existing VietQR order")
-    void should_process_casso_transfer_for_vietqr_order() throws Exception {
+    @DisplayName("processes a signed VNPay IPN query string end-to-end via VnpayAdapter")
+    void should_process_signed_vnpay_ipn_query_end_to_end() {
         long orderCode = 1729482103948L;
         UUID orderId = UUID.randomUUID();
         Order order = new Order(
                 orderId, orderCode, UUID.randomUUID(), ItemType.SUBSCRIPTION, "plan-basic",
                 BigDecimal.valueOf(100000), "VND", "Test", OrderStatus.PENDING,
-                "http://pay", "qr", Instant.now().plusSeconds(600));
-        order.setPaymentProvider("VIETQR");
+                "http://pay", "", Instant.now().plusSeconds(600));
+        order.setPaymentProvider("VNPAY");
         orderRepo.saveOrder(order);
 
-        String payload = """
-                {"error":0,"data":{"id":6785,"reference":"BANK-REF-01","description":"DH1729482103948","amount":100000,"accountNumber":"0123456789"}}
-                """;
-        long timestamp = System.currentTimeMillis();
-        String canonicalPayload = """
-                {"data":{"accountNumber":"0123456789","amount":100000,"description":"DH1729482103948","id":6785,"reference":"BANK-REF-01"},"error":0}
-                """.trim();
-        String signature = PaymentSignatureUtils.hmacSha512(
-                timestamp + "." + canonicalPayload, "casso-test-signing-key");
-        String headers = new ObjectMapper().writeValueAsString(
-                Map.of("X-Casso-Signature", "t=" + timestamp + ",v1=" + signature));
+        VnpayProperties vnpayProperties = new VnpayProperties();
+        vnpayProperties.setTmnCode("TALENT01");
+        vnpayProperties.setHashSecret("vnpay-test-signing-key");
+        VnpayAdapter vnpayAdapter = new VnpayAdapter(vnpayProperties, new ObjectMapper().findAndRegisterModules());
 
-        CassoProperties cassoProperties = new CassoProperties();
-        cassoProperties.setWebhookSecret("casso-test-signing-key");
-        VietQrProperties vietQrProperties = new VietQrProperties();
-        CassoAdapter cassoAdapter = new CassoAdapter(
-                cassoProperties,
-                new VietQrAdapter(vietQrProperties, new ObjectMapper().findAndRegisterModules()),
-                vietQrProperties,
-                new ObjectMapper().findAndRegisterModules());
-        PaymentWebhookApplicationService cassoWebhookService = new PaymentWebhookApplicationService(
+        Map<String, String> params = new java.util.TreeMap<>();
+        params.put("vnp_Amount", "10000000");
+        params.put("vnp_ResponseCode", "00");
+        params.put("vnp_TmnCode", "TALENT01");
+        params.put("vnp_TransactionNo", "14689012");
+        params.put("vnp_TransactionStatus", "00");
+        params.put("vnp_TxnRef", String.valueOf(orderCode));
+        String hashData = VnpayAdapter.buildSignedQueryString(params);
+        String signature = PaymentSignatureUtils.hmacSha512(hashData, "vnpay-test-signing-key");
+        String rawQuery = hashData + "&vnp_SecureHash=" + signature;
+
+        PaymentWebhookApplicationService vnpayWebhookService = new PaymentWebhookApplicationService(
                 orderRepo,
                 transactionRepo,
                 outboxRepo,
                 new WebhookAuditApplicationService(webhookLogRepo, TransactionPort.direct()),
-                new PaymentGatewayRegistry(List.of(paymentGateway, cassoAdapter)),
+                new PaymentGatewayRegistry(List.of(vnpayAdapter)),
                 new JacksonEventPayloadSerializerAdapter(new ObjectMapper().findAndRegisterModules()),
                 TransactionPort.direct()
         );
 
-        cassoWebhookService.processWebhook("CASSO", payload, headers, "127.0.0.1");
+        vnpayWebhookService.processVnpayWebhook(rawQuery, "{}", "127.0.0.1");
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
         assertThat(transactionRepo.transactions).hasSize(1);
-        assertThat(transactionRepo.transactions.get(0).getProvider()).isEqualTo("CASSO");
-        assertThat(transactionRepo.transactions.get(0).getProviderTxnId()).isEqualTo("CASSO-6785");
+        assertThat(transactionRepo.transactions.get(0).getProvider()).isEqualTo("VNPAY");
+        assertThat(transactionRepo.transactions.get(0).getProviderTxnId()).isEqualTo("14689012");
         assertThat(outboxRepo.events).hasSize(1);
         assertThat(outboxRepo.events.get(0).getEventType()).isEqualTo("payment.completed");
     }
@@ -203,10 +197,10 @@ class PaymentWebhookApplicationServiceTest {
                 UUID.randomUUID(), 123456L, UUID.randomUUID(), ItemType.SUBSCRIPTION, "plan-basic",
                 BigDecimal.valueOf(100000), "VND", "Test", OrderStatus.PAID,
                 "http://pay", "qr", Instant.now().plusSeconds(600));
-        order.setPaymentProvider("VIETQR");
+        order.setPaymentProvider("VNPAY");
         orderRepo.saveOrder(order);
 
-        paymentWebhookService.processWebhook("VIETQR", payload, "{}", "127.0.0.1");
+        paymentWebhookService.processWebhook("VNPAY", payload, "{}", "127.0.0.1");
 
         assertThat(transactionRepo.transactions).isEmpty();
         assertThat(outboxRepo.events).isEmpty();
@@ -230,10 +224,10 @@ class PaymentWebhookApplicationServiceTest {
                 UUID.randomUUID(), 123456L, UUID.randomUUID(), ItemType.SUBSCRIPTION, "plan-basic",
                 BigDecimal.valueOf(100000), "VND", "Test", OrderStatus.PENDING,
                 "http://pay", "qr", Instant.now().plusSeconds(600));
-        order.setPaymentProvider("VIETQR");
+        order.setPaymentProvider("VNPAY");
         orderRepo.saveOrder(order);
 
-        paymentWebhookService.processWebhook("VIETQR", payload, "{}", "127.0.0.1");
+        paymentWebhookService.processWebhook("VNPAY", payload, "{}", "127.0.0.1");
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.FAILED);
         assertThat(transactionRepo.transactions).hasSize(1);
@@ -289,10 +283,10 @@ class PaymentWebhookApplicationServiceTest {
                 UUID.randomUUID(), 123456L, UUID.randomUUID(), ItemType.SUBSCRIPTION, "plan-basic",
                 BigDecimal.valueOf(100000), "VND", "Test", OrderStatus.EXPIRED,
                 "http://pay", "qr", Instant.now().minusSeconds(1200));
-        order.setPaymentProvider("VIETQR");
+        order.setPaymentProvider("VNPAY");
         orderRepo.saveOrder(order);
 
-        paymentWebhookService.processWebhook("VIETQR", payload, "{}", "127.0.0.1");
+        paymentWebhookService.processWebhook("VNPAY", payload, "{}", "127.0.0.1");
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.REFUND_PENDING);
         assertThat(transactionRepo.transactions).hasSize(1);
@@ -348,17 +342,17 @@ class PaymentWebhookApplicationServiceTest {
                 300L
         );
 
-        assertThatThrownBy(() -> strictService.processWebhook("VIETQR", "{}", "{}", "192.168.1.99"))
+        assertThatThrownBy(() -> strictService.processWebhook("VNPAY", "{}", "{}", "192.168.1.99"))
                 .isInstanceOf(WebhookSecurityException.class);
 
-        assertThatThrownBy(() -> strictService.processWebhook("VIETQR", "{}", "{}", "10.10.10.10"))
+        assertThatThrownBy(() -> strictService.processWebhook("VNPAY", "{}", "{}", "10.10.10.10"))
                 .isInstanceOf(InvalidSignatureException.class)
                 .hasMessageContaining("replay tolerance window");
     }
 
     @Test
-    @DisplayName("should match provider aliases such as BANK and VIETQR successfully")
-    void should_match_provider_aliases_such_as_BANK_and_VIETQR() {
+    @DisplayName("should match legacy provider aliases such as BANK and VIETQR to VNPAY")
+    void should_match_legacy_provider_aliases_to_VNPAY() {
         String payload = """
                 {
                     "orderCode": 123456,
@@ -373,10 +367,10 @@ class PaymentWebhookApplicationServiceTest {
                 UUID.randomUUID(), 123456L, UUID.randomUUID(), ItemType.SUBSCRIPTION, "plan-basic",
                 BigDecimal.valueOf(100000), "VND", "Test", OrderStatus.PENDING,
                 "http://pay", "qr", Instant.now().plusSeconds(600));
-        order.setPaymentProvider("BANK");
+        order.setPaymentProvider("VIETQR");
         orderRepo.saveOrder(order);
 
-        paymentWebhookService.processWebhook("VIETQR", payload, "{}", "127.0.0.1");
+        paymentWebhookService.processWebhook("VNPAY", payload, "{}", "127.0.0.1");
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
         assertThat(transactionRepo.transactions).hasSize(1);
@@ -481,6 +475,6 @@ class PaymentWebhookApplicationServiceTest {
             return new PaymentLinkResult(orderCode, "http://pay", "qr", "link", "PENDING");
         }
         @Override public boolean cancelPaymentLink(Long orderCode, String cancellationReason) { return true; }
-        @Override public String getProviderName() { return "VIETQR"; }
+        @Override public String getProviderName() { return "VNPAY"; }
     }
 }

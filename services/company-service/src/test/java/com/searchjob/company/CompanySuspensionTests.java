@@ -3,8 +3,14 @@ package com.searchjob.company;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.company.adapter.in.web.InternalCompanyController;
+import com.searchjob.company.adapter.out.messaging.CompanyEventOutbox;
 import com.searchjob.company.application.dto.request.CompanySearchRequest;
 import com.searchjob.company.application.dto.request.CompanyUpsertRequest;
+import com.searchjob.company.application.dto.response.AdminCompanyPageResponse;
+import com.searchjob.company.application.dto.response.AdminCompanyResponse;
 import com.searchjob.company.application.dto.response.CompanyResponse;
 import com.searchjob.company.application.dto.response.CompanyResponseMapper;
 import com.searchjob.company.application.dto.response.CompanySearchResponse;
@@ -34,6 +40,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 class CompanySuspensionTests {
 
@@ -146,6 +153,84 @@ class CompanySuspensionTests {
                 .isEqualTo("COMPANY_NOT_SUSPENDED");
     }
 
+    @Test
+    void adminQueriesExposeOwnerUserIdAndSuspendedCompaniesWhilePublicRemainsHidden() {
+        AdminCompanyPageResponse byOwner = queryService.listAdminCompanies(
+                null, null, ownerId, null, 0, 20);
+        assertThat(byOwner.content()).singleElement().satisfies(c -> {
+            assertThat(c.id()).isEqualTo(companyId);
+            assertThat(c.ownerUserId()).isEqualTo(ownerId);
+        });
+        assertThat(queryService.listAdminCompanies(null, null, UUID.randomUUID(), null, 0, 20).content())
+                .isEmpty();
+
+        companyService.suspendCompany(companyId, adminId, "Vi phạm thông tin tuyển dụng", CTX);
+
+        AdminCompanyResponse adminDetail = queryService.getAdminById(companyId);
+        assertThat(adminDetail.ownerUserId()).isEqualTo(ownerId);
+        assertThat(adminDetail.status()).isEqualTo(CompanyStatus.SUSPENDED);
+
+        assertThatThrownBy(() -> queryService.getPublic(companyId))
+                .isInstanceOf(CompanyException.class)
+                .extracting(e -> ((CompanyException) e).getCode())
+                .isEqualTo("COMPANY_NOT_FOUND");
+    }
+
+    @Test
+    void internalOwnedByEndpointReturnsBothIdsAndCompanySummaries() {
+        InternalCompanyController controller = new InternalCompanyController(store, "internal-secret");
+
+        InternalCompanyController.OwnedCompaniesResponse response =
+                controller.getOwnedCompanies(ownerId, "internal-secret");
+
+        assertThat(response.companyIds()).containsExactly(companyId);
+        assertThat(response.companies()).singleElement().satisfies(summary -> {
+            assertThat(summary.id()).isEqualTo(companyId);
+            assertThat(summary.name()).isEqualTo("TalentAI Corp");
+            assertThat(summary.status()).isEqualTo("ACTIVE");
+            assertThat(summary.verificationStatus()).isEqualTo("VERIFIED");
+        });
+    }
+
+    @Test
+    void outboxLifecycleEventsIncludeVerificationStatus() throws Exception {
+        List<Object[]> capturedArgs = new ArrayList<>();
+        JdbcTemplate jdbc = new JdbcTemplate() {
+            @Override
+            public int update(String sql, Object... args) {
+                capturedArgs.add(args);
+                return 1;
+            }
+        };
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        CompanyEventOutbox outbox = new CompanyEventOutbox(jdbc, mapper);
+
+        Company company = new Company();
+        company.setId(companyId);
+        company.setUserId(ownerId);
+        company.setStatus(CompanyStatus.SUSPENDED);
+        company.setVerificationStatus(VerificationStatus.VERIFIED);
+        outbox.recordSuspension(company);
+
+        company.setStatus(CompanyStatus.ACTIVE);
+        company.setVerificationStatus(VerificationStatus.PENDING);
+        outbox.recordRestoration(company);
+
+        assertThat(capturedArgs).hasSize(2);
+
+        JsonNode suspendEvent = mapper.readTree((String) capturedArgs.get(0)[3]);
+        assertThat(suspendEvent.path("event_type").asText()).isEqualTo("company.suspended");
+        assertThat(suspendEvent.path("payload").path("company_id").asText()).isEqualTo(companyId.toString());
+        assertThat(suspendEvent.path("payload").path("user_id").asText()).isEqualTo(ownerId.toString());
+        assertThat(suspendEvent.path("payload").path("status").asText()).isEqualTo("SUSPENDED");
+        assertThat(suspendEvent.path("payload").path("verification_status").asText()).isEqualTo("VERIFIED");
+
+        JsonNode restoreEvent = mapper.readTree((String) capturedArgs.get(1)[3]);
+        assertThat(restoreEvent.path("event_type").asText()).isEqualTo("company.restored");
+        assertThat(restoreEvent.path("payload").path("status").asText()).isEqualTo("ACTIVE");
+        assertThat(restoreEvent.path("payload").path("verification_status").asText()).isEqualTo("PENDING");
+    }
+
     static class StubIndustryRepository implements IndustryRepository {
         @Override public Optional<Industry> findById(Long id) { return Optional.empty(); }
         @Override public List<Industry> findAll(List<String> order) { return List.of(); }
@@ -224,6 +309,28 @@ class CompanySuspensionTests {
         public PageResult<CompanyResponse> list(VerificationStatus status, PageQuery page) {
             List<CompanyResponse> items = store.byId.values().stream()
                     .map(c -> CompanyResponseMapper.from(c, 0))
+                    .toList();
+            return new PageResult<>(items, items.size(), page);
+        }
+
+        @Override
+        public Optional<AdminCompanyResponse> findAdminById(UUID id) {
+            return store.findById(id)
+                    .map(c -> AdminCompanyResponse.from(CompanyResponseMapper.from(c, 0), c.getUserId()));
+        }
+
+        @Override
+        public PageResult<AdminCompanyResponse> listAdmin(
+                VerificationStatus verificationStatus,
+                CompanyStatus status,
+                UUID ownerUserId,
+                String q,
+                PageQuery page) {
+            List<AdminCompanyResponse> items = store.byId.values().stream()
+                    .filter(c -> verificationStatus == null || c.getVerificationStatus() == verificationStatus)
+                    .filter(c -> status == null || c.getStatus() == status)
+                    .filter(c -> ownerUserId == null || ownerUserId.equals(c.getUserId()))
+                    .map(c -> AdminCompanyResponse.from(CompanyResponseMapper.from(c, 0), c.getUserId()))
                     .toList();
             return new PageResult<>(items, items.size(), page);
         }

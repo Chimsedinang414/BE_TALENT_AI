@@ -20,6 +20,26 @@ public interface CompanyQueryUseCase {
     return listForAdmin(verificationStatus, page, size);
   }
 
+  default AdminCompanyPageResponse listAdminCompanies(
+      VerificationStatus verificationStatus,
+      CompanyStatus status,
+      UUID ownerUserId,
+      String q,
+      int page,
+      int size) {
+    var result = listForAdmin(verificationStatus, status, q, page, size);
+    return new AdminCompanyPageResponse(
+        result.content().stream().map(c -> AdminCompanyResponse.from(c, null)).toList(),
+        result.page(),
+        result.size(),
+        result.totalElements(),
+        result.totalPages());
+  }
+
+  default AdminCompanyResponse getAdminById(UUID id) {
+    return AdminCompanyResponse.from(getPublic(id), null);
+  }
+
   PageResult<CompanySearchResponse> searchCompanies(CompanySearchRequest request);
 
   default List<UUID> findOwnedCompanyIds(UUID userId) {

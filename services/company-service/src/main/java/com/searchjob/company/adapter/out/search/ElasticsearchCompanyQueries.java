@@ -31,6 +31,18 @@ public final class ElasticsearchCompanyQueries implements CompanyQueries {
     return mapper.treeToValue(source.path("model"), CompanyResponse.class);
   }
 
+  private static UUID ownerId(JsonNode source) {
+    String raw = source.path("ownerId").asText("");
+    if (raw.isBlank()) {
+      return null;
+    }
+    try {
+      return UUID.fromString(raw.trim());
+    } catch (IllegalArgumentException ignored) {
+      return null;
+    }
+  }
+
   public Optional<CompanyResponse> findById(UUID id) {
     return elastic.find(id).map(this::data);
   }
@@ -53,19 +65,49 @@ public final class ElasticsearchCompanyQueries implements CompanyQueries {
 
   public PageResult<CompanyResponse> list(
       VerificationStatus verificationStatus, CompanyStatus status, String q, PageQuery page) {
+    var result = searchAdminSources(verificationStatus, status, null, q, page);
+    return new PageResult<>(
+        result.sources().stream().map(this::data).toList(), result.total(), page);
+  }
+
+  @Override
+  public Optional<AdminCompanyResponse> findAdminById(UUID id) {
+    return elastic.find(id).map(src -> AdminCompanyResponse.from(data(src), ownerId(src)));
+  }
+
+  @Override
+  public PageResult<AdminCompanyResponse> listAdmin(
+      VerificationStatus verificationStatus,
+      CompanyStatus status,
+      UUID ownerUserId,
+      String q,
+      PageQuery page) {
+    var result = searchAdminSources(verificationStatus, status, ownerUserId, q, page);
+    return new PageResult<>(
+        result.sources().stream()
+            .map(src -> AdminCompanyResponse.from(data(src), ownerId(src)))
+            .toList(),
+        result.total(),
+        page);
+  }
+
+  private ProjectionClient.Page searchAdminSources(
+      VerificationStatus verificationStatus,
+      CompanyStatus status,
+      UUID ownerUserId,
+      String q,
+      PageQuery page) {
     var filters = new ArrayList<Object>();
     filters.add(term("deleted", false));
     if (verificationStatus != null) filters.add(term("status", verificationStatus.name()));
     if (status != null) filters.add(term("operationalStatus", status.name()));
+    if (ownerUserId != null) filters.add(term("ownerId", ownerUserId.toString()));
     if (q != null && !q.isBlank()) filters.add(contains("name", q));
-    var result =
-        elastic.page(
-            bool(filters),
-            List.of(Map.of("createdAt", "desc"), Map.of("id", "desc")),
-            page.page(),
-            page.size());
-    return new PageResult<>(
-        result.sources().stream().map(this::data).toList(), result.total(), page);
+    return elastic.page(
+        bool(filters),
+        List.of(Map.of("createdAt", "desc"), Map.of("id", "desc")),
+        page.page(),
+        page.size());
   }
 
   public PageResult<CompanySearchResponse> search(CompanySearchRequest q, PageQuery page) {

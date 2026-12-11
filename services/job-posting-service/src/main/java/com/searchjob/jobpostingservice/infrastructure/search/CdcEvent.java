@@ -19,7 +19,8 @@ public record CdcEvent(String table, long lsn, JsonNode before, JsonNode after) 
             "job_post_locations",
             "skills",
             "job_categories",
-            "company_visibility")
+            "company_visibility",
+            "user_visibility")
         .contains(table)) throw new IllegalArgumentException("Unexpected CDC table");
     long lsn = e.path("source").path("lsn").asLong();
     if (lsn <= 0) throw new IllegalArgumentException("Missing WAL LSN");
@@ -30,6 +31,7 @@ public record CdcEvent(String table, long lsn, JsonNode before, JsonNode after) 
           case "skills" -> "skill_id";
           case "job_categories" -> "category_id";
           case "company_visibility" -> "company_id";
+          case "user_visibility" -> "user_id";
           default -> "job_post_id";
         };
     if (!row.hasNonNull(identity) || row.path(identity).asText().isBlank())

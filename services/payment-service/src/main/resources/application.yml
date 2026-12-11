@@ -72,20 +72,22 @@ springdoc:
     try-it-out-enabled: true
 
 payment:
-  vietqr:
-    bank-id: ${VIETQR_BANK_ID:970422}
-    account-no: ${VIETQR_ACCOUNT_NO:0123456789}
-    account-name: ${VIETQR_ACCOUNT_NAME:TALENTAI}
-    template: ${VIETQR_TEMPLATE:compact2}
-    webhook-secret: ${VIETQR_WEBHOOK_SECRET:}
-    base-url: ${VIETQR_BASE_URL:https://img.vietqr.io}
+  vnpay:
+    tmn-code: ${VNPAY_TMN_CODE:}
+    hash-secret: ${VNPAY_HASH_SECRET:}
+    pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+    api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
+    return-url: ${VNPAY_RETURN_URL:}
+    version: ${VNPAY_VERSION:2.1.0}
+    order-type: ${VNPAY_ORDER_TYPE:other}
+    locale: ${VNPAY_LOCALE:vn}
+    default-ip-addr: ${VNPAY_DEFAULT_IP_ADDR:127.0.0.1}
+    order-expiry-minutes: ${PAYMENT_ORDER_EXPIRY_MINUTES:15}
   demo-checkout:
     enabled: ${PAYMENT_DEMO_MODE:false}
     public-base-url: ${PAYMENT_PUBLIC_BASE_URL:http://localhost:8000}
     qr-image-base-url: ${PAYMENT_DEMO_QR_IMAGE_BASE_URL:https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=}
     signing-secret: ${PAYMENT_DEMO_SECRET:}
-  casso:
-    webhook-secret: ${CASSO_WEBHOOK_SECRET:}
   momo:
     partner-code: ${MOMO_PARTNER_CODE:}
     access-key: ${MOMO_ACCESS_KEY:}

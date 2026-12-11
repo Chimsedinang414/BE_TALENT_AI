@@ -22,7 +22,8 @@ public class PaymentGatewayRegistry implements PaymentGatewayResolverPort {
         for (PaymentGatewayPort gateway : gateways) {
             String name = normalize(gateway.getProviderName());
             map.put(name, gateway);
-            if ("VIETQR".equals(name)) {
+            if ("VNPAY".equals(name)) {
+                map.put("VIETQR", gateway);
                 map.put("BANK", gateway);
                 map.put("BANK_QR", gateway);
                 map.put("PAYOS", gateway);

@@ -75,7 +75,7 @@ class CompanyOrderPostgresTest {
             "BASIC",
             null,
             "Basic",
-            "VIETQR",
+            "VNPAY",
             "http://localhost/success",
             "http://localhost/cancel",
             UUID.randomUUID().toString());
@@ -90,7 +90,7 @@ class CompanyOrderPostgresTest {
     assertThat(restored.getCompanyId()).isEqualTo(company);
     assertThat(restored.getPlanSnapshot()).isEqualTo(terms);
     webhooks.processTrustedNotification(
-        "VIETQR",
+        "VNPAY",
         new PaymentWebhookNotification(
             order.getOrderCode(),
             new BigDecimal("499000"),
@@ -123,7 +123,7 @@ class CompanyOrderPostgresTest {
                         "BASIC",
                         BigDecimal.ONE,
                         "Basic",
-                        "VIETQR",
+                        "VNPAY",
                         "http://localhost/success",
                         "http://localhost/cancel",
                         null)))
@@ -141,7 +141,7 @@ class CompanyOrderPostgresTest {
             "BASIC",
             null,
             "Basic",
-            "VIETQR",
+            "VNPAY",
             "http://localhost/success",
             "http://localhost/cancel",
             UUID.randomUUID().toString());

@@ -1,7 +1,9 @@
 package com.searchjob.auth.application.service;
 
+import com.searchjob.auth.application.port.in.AdminUserDetailResult;
 import com.searchjob.auth.application.port.in.AdminUserSearchQuery;
 import com.searchjob.auth.application.port.in.LockUserResult;
+import com.searchjob.auth.application.port.in.OwnedCompanySummary;
 import com.searchjob.auth.application.port.out.AuthOutboxPersistencePort;
 import com.searchjob.auth.application.port.out.CompanyOwnershipPort;
 import com.searchjob.auth.application.port.out.RefreshTokenPersistencePort;
@@ -158,6 +160,9 @@ class AdminUserApplicationServiceTest {
         assertThat(result.user().getLockedBy()).isEqualTo(adminId);
         assertThat(result.user().getTokensValidAfter()).isEqualTo(NOW);
         assertThat(result.ownedCompanyIds()).containsExactly(companyId);
+        assertThat(result.ownedCompanies()).singleElement()
+                .extracting(OwnedCompanySummary::id)
+                .isEqualTo(companyId);
 
         assertThat(refreshTokenPort.revokedUsers).containsExactly(targetId);
         assertThat(tokenRevocationPort.revokedUserEpoch.get(targetId)).isEqualTo(NOW.getEpochSecond());
@@ -165,6 +170,43 @@ class AdminUserApplicationServiceTest {
         assertThat(actionLogPort.logs).hasSize(1);
         assertThat(actionLogPort.logs.getFirst().getAction()).isEqualTo(UserActionType.LOCK);
         assertThat(actionLogPort.logs.getFirst().getActorEmail()).isEqualTo("admin@talentai.me");
+    }
+
+    @Test
+    @DisplayName("Should include ownedCompanies on recruiter detail and fall back cleanly when company-service is unavailable")
+    void should_returnOwnedCompaniesForRecruiterDetail_withGracefulFallback() {
+        User recruiter = new User(targetId, "rec@example.com", "hash", "Recruiter", null, null, null,
+                UserStatus.ACTIVE, true, Set.of(recruiterRole), NOW, NOW);
+        userPort.save(recruiter);
+        UUID companyId = UUID.randomUUID();
+        companyOwnershipPort.ownedSummaries.put(targetId, List.of(
+                new OwnedCompanySummary(companyId, "Northstar Labs", "ACTIVE", "VERIFIED")));
+
+        AdminUserDetailResult detail = service.getUserDetailWithCompanies(adminId, targetId);
+        assertThat(detail.user().getId()).isEqualTo(targetId);
+        assertThat(detail.ownedCompanies()).singleElement().satisfies(summary -> {
+            assertThat(summary.id()).isEqualTo(companyId);
+            assertThat(summary.name()).isEqualTo("Northstar Labs");
+            assertThat(summary.status()).isEqualTo("ACTIVE");
+            assertThat(summary.verificationStatus()).isEqualTo("VERIFIED");
+        });
+
+        companyOwnershipPort.failWithUpstreamUnavailable = true;
+        AdminUserDetailResult degraded = service.getUserDetailWithCompanies(adminId, targetId);
+        assertThat(degraded.user().getId()).isEqualTo(targetId);
+        assertThat(degraded.ownedCompanies()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should skip company ownership lookup when viewing a non-recruiter user detail")
+    void should_skipOwnershipLookup_when_userIsNotRecruiter() {
+        companyOwnershipPort.failWithUpstreamUnavailable = true;
+
+        AdminUserDetailResult detail = service.getUserDetailWithCompanies(adminId, targetId);
+
+        assertThat(detail.user().getId()).isEqualTo(targetId);
+        assertThat(detail.ownedCompanies()).isEmpty();
+        assertThat(companyOwnershipPort.lookupCount).isZero();
     }
 
     @Test
@@ -569,14 +611,34 @@ class AdminUserApplicationServiceTest {
 
     static class StubCompanyOwnershipPort implements CompanyOwnershipPort {
         final Map<UUID, List<UUID>> ownedCompanies = new HashMap<>();
+        final Map<UUID, List<OwnedCompanySummary>> ownedSummaries = new HashMap<>();
         boolean failWithUpstreamUnavailable;
+        int lookupCount;
 
         @Override
         public List<UUID> getOwnedCompanyIds(UUID userId) {
+            lookupCount++;
             if (failWithUpstreamUnavailable) {
                 throw new AuthException("UPSTREAM_UNAVAILABLE", "Timeout", AuthDomainStatus.SERVICE_UNAVAILABLE);
             }
+            if (ownedSummaries.containsKey(userId)) {
+                return ownedSummaries.get(userId).stream().map(OwnedCompanySummary::id).toList();
+            }
             return ownedCompanies.getOrDefault(userId, List.of());
+        }
+
+        @Override
+        public List<OwnedCompanySummary> getOwnedCompanies(UUID userId) {
+            lookupCount++;
+            if (failWithUpstreamUnavailable) {
+                throw new AuthException("UPSTREAM_UNAVAILABLE", "Timeout", AuthDomainStatus.SERVICE_UNAVAILABLE);
+            }
+            if (ownedSummaries.containsKey(userId)) {
+                return ownedSummaries.get(userId);
+            }
+            return ownedCompanies.getOrDefault(userId, List.of()).stream()
+                    .map(id -> new OwnedCompanySummary(id, "Demo Company", "ACTIVE", "VERIFIED"))
+                    .toList();
         }
     }
 }

@@ -17,7 +17,7 @@ try {
     $env:INTERVIEW_TEST_ELASTICSEARCH_URL = "http://$searchAddress"
     Push-Location $serviceDirectory
     try {
-        & mvn '-Dtest=InterviewApiIntegrationTests,InterviewTests,InterviewCdcProjectorTests,CoreArchitectureTests' test
+        & mvn '-Dtest=InterviewApiIntegrationTests,InterviewTests,InterviewCdcProjectorTests,CoreArchitectureTests,OfferPolicyTests,StatusRequestBindingTests' '-Dspring.kafka.listener.auto-startup=false' clean test
         if ($LASTEXITCODE -ne 0) { throw 'Interview tests failed; inspect application-service/target/surefire-reports' }
     } finally { Pop-Location }
 } finally {
