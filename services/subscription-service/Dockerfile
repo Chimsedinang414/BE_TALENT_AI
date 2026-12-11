@@ -15,10 +15,13 @@ RUN --mount=type=cache,id=talentai-maven-m2,target=/root/.m2,sharing=locked \
 FROM scratch AS prebuilt
 COPY target/*.jar /workspace/target/
 
+# Select jar origin (global ARG is allowed in FROM, not in COPY --from)
+FROM ${JAR_SOURCE} AS jar-source
+
 FROM eclipse-temurin:21-jre-alpine
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 WORKDIR /app
-COPY --from=${JAR_SOURCE} /workspace/target/subscription-service-*.jar app.jar
+COPY --from=jar-source /workspace/target/subscription-service-*.jar app.jar
 RUN chown -R appuser:appgroup /app
 USER appuser
 EXPOSE 3009

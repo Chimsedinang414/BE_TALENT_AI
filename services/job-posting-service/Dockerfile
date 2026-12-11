@@ -27,6 +27,9 @@ RUN --mount=type=cache,id=talentai-maven-m2,target=/root/.m2,sharing=locked \
 FROM scratch AS prebuilt
 COPY services/job-posting-service/target/*.jar /workspace/services/job-posting-service/target/
 
+# Stage 1c: Select jar origin (global ARG is allowed in FROM, not in COPY --from)
+FROM ${JAR_SOURCE} AS jar-source
+
 # Stage 2: Production Runtime
 FROM eclipse-temurin:21-jre-alpine AS production
 
@@ -36,7 +39,7 @@ RUN addgroup -g 1001 -S appgroup && \
 
 WORKDIR /app
 
-COPY --from=${JAR_SOURCE} --chown=appuser:appgroup /workspace/services/job-posting-service/target/*.jar app.jar
+COPY --from=jar-source --chown=appuser:appgroup /workspace/services/job-posting-service/target/*.jar app.jar
 
 USER appuser
 
