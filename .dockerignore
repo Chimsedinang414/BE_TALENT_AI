@@ -27,3 +27,6 @@
 .tmp-*
 **/*.log
 npm-debug.log*
+
+# CI reuses jars built by `mvn verify` for root-context services (Dockerfile stage: prebuilt).
+!services/*/target/*.jar

@@ -1,4 +1,7 @@
 # syntax=docker/dockerfile:1
+# JAR_SOURCE=builder (default) compiles inside Docker; CI passes JAR_SOURCE=prebuilt to reuse
+# the jar already produced by `mvn verify`.
+ARG JAR_SOURCE=builder
 # Stage 1: Build with Maven & Java 21
 FROM maven:3.9-eclipse-temurin-21-alpine AS builder
 WORKDIR /app
@@ -8,12 +11,16 @@ RUN --mount=type=cache,id=talentai-maven-m2,target=/root/.m2,sharing=locked \
     --mount=type=secret,id=mvn_settings,target=/tmp/mvn-settings.xml,required=false \
     sh -c 'SETTINGS=""; [ -f /tmp/mvn-settings.xml ] && SETTINGS="-s /tmp/mvn-settings.xml"; mvn clean package -DskipTests -B -ntp $SETTINGS -Daether.connector.basic.threads=2 -Daether.transport.http.retryHandler.count=5 -Daether.transport.http.retryHandler.interval=5000 -Daether.transport.http.retryHandler.intervalMax=30000 -Daether.transport.http.retryHandler.serviceUnavailable=429,502,503,504'
 
+# Stage 1b: Prebuilt jar from the build context (CI only)
+FROM scratch AS prebuilt
+COPY target/*.jar /app/target/
+
 # Stage 2: Production JRE runtime
 FROM eclipse-temurin:21-jre-alpine AS production
 RUN addgroup -g 1001 -S appgroup && \
     adduser -S appuser -u 1001 -G appgroup
 WORKDIR /app
-COPY --from=builder --chown=appuser:appgroup /app/target/*.jar app.jar
+COPY --from=${JAR_SOURCE} --chown=appuser:appgroup /app/target/*.jar app.jar
 USER appuser
 EXPOSE 3008
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

@@ -17,3 +17,6 @@ mvnw.cmd
 **/.env
 **/.env.*
 *.log
+
+# CI reuses the jar built by `mvn verify` (Dockerfile stage: prebuilt).
+!target/*.jar
