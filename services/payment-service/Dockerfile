@@ -15,12 +15,15 @@ RUN --mount=type=cache,id=talentai-maven-m2,target=/root/.m2,sharing=locked \
 FROM scratch AS prebuilt
 COPY target/*.jar /app/target/
 
+# Stage 1c: Select jar origin (global ARG is allowed in FROM, not in COPY --from)
+FROM ${JAR_SOURCE} AS jar-source
+
 # Stage 2: Production JRE runtime
 FROM eclipse-temurin:21-jre-alpine AS production
 RUN addgroup -g 1001 -S appgroup && \
     adduser -S appuser -u 1001 -G appgroup
 WORKDIR /app
-COPY --from=${JAR_SOURCE} --chown=appuser:appgroup /app/target/*.jar app.jar
+COPY --from=jar-source --chown=appuser:appgroup /app/target/*.jar app.jar
 USER appuser
 EXPOSE 3008
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
