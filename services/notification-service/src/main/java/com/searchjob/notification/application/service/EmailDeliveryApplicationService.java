@@ -90,8 +90,8 @@ public class EmailDeliveryApplicationService implements EmailDeliveryUseCase {
         delivery.recipientEmail = notification.recipientEmail.trim();
         delivery.notificationType = notification.type;
         delivery.subject = notification.subject;
-        delivery.htmlBody = EmailChannelSender.buildEmailTemplate(
-                notification.subject, notification.body, notification.actionUrl,
+        delivery.htmlBody = EmailChannelSender.buildNotificationTemplate(
+                notification,
                 unsubscribeTokens == null ? null : unsubscribeTokens.createUrl(notification.recipientId));
         delivery.status = EmailDelivery.STATUS_PENDING;
         delivery.retryCount = 0;
@@ -187,7 +187,10 @@ public class EmailDeliveryApplicationService implements EmailDeliveryUseCase {
     private static boolean isUrgent(String type) {
         return "auth_otp_requested".equals(type)
                 || "password_changed".equals(type)
-                || "account_locked".equals(type);
+                || "account_locked".equals(type)
+                || "interview_invited".equals(type)
+                || "interview_updated".equals(type)
+                || "interview_cancelled".equals(type);
     }
 
     private void handleDeliveryFailure(EmailDelivery delivery, Exception ex) {

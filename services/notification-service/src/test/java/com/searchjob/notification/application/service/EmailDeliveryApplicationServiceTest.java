@@ -18,6 +18,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class EmailDeliveryApplicationServiceTest {
     @Test
+    void interview_mail_is_due_immediately_and_replay_does_not_enqueue_twice() {
+        FakeRepository repository = new FakeRepository();
+        var sender = org.mockito.Mockito.mock(EmailSenderPort.class);
+        var service = new EmailDeliveryApplicationService(repository, sender, null, 5, 15, null, null);
+        for (String type : List.of("interview_invited", "interview_updated", "interview_cancelled")) {
+            var notification = notification(type, type, "Interview");
+            var delivery = service.enqueueAndDispatch(notification, type);
+            assertThat(delivery.nextRetryAt).isBeforeOrEqualTo(Instant.now());
+            assertThat(service.enqueueAndDispatch(notification, type).id).isEqualTo(delivery.id);
+        }
+        assertThat(repository.deliveries).hasSize(3);
+        org.mockito.Mockito.verifyNoInteractions(sender);
+    }
+
+    @Test
     void groups_due_deliveries_by_recipient_and_type() {
         FakeRepository repository = new FakeRepository();
         List<String> sentSubjects = new ArrayList<>();

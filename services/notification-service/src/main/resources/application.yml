@@ -66,6 +66,8 @@ springdoc:
     path: /swagger-ui.html
 
 notification:
+  company-service-url: ${COMPANY_SERVICE_URL:http://company-service:3003}
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
   websocket:
     allowed-origins: ${NOTIFICATION_WS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,https://talentai.me,https://www.talentai.me}
     max-sessions-per-user: ${NOTIFICATION_WS_MAX_SESSIONS_PER_USER:8}
