@@ -71,10 +71,14 @@ application:
     elasticsearch-api-key: ${APP_ELASTICSEARCH_API_KEY:}
     applications-index: ${APP_ELASTICSEARCH_INDEX:searchjob_applications_v1}
     history-index: ${APP_ELASTICSEARCH_HISTORY_INDEX:searchjob_application_history_v1}
+    interviews-index: ${APP_ELASTICSEARCH_INTERVIEWS_INDEX:searchjob_interviews_v1}
+    interview-history-index: ${APP_ELASTICSEARCH_INTERVIEW_HISTORY_INDEX:searchjob_interview_history_v1}
     consumer-group: ${APP_CDC_CONSUMER_GROUP:application-projection-v1}
     consumer-enabled: ${APP_CDC_CONSUMER_ENABLED:true}
     applications-topic: ${APP_CDC_APPLICATIONS_TOPIC:application-cdc.application.applications}
     history-topic: ${APP_CDC_HISTORY_TOPIC:application-cdc.application.status_history}
+    interviews-topic: ${APP_CDC_INTERVIEWS_TOPIC:application-cdc.application.interviews}
+    interview-history-topic: ${APP_CDC_INTERVIEW_HISTORY_TOPIC:application-cdc.application.interview_history}
     http-timeout: ${APP_ELASTICSEARCH_TIMEOUT:PT5S}
   kafka:
     topic: ${APPLICATION_KAFKA_TOPIC:searchjob.application.events}

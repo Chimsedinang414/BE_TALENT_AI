@@ -27,8 +27,8 @@ public class OpenApiConfig {
     @Bean
     OpenAPI applicationOpenApi() {
         return new OpenAPI()
-                .info(new Info().title("TalentAI - Application Service API").version("1.0.0")
-                        .description("Candidate applications and recruiter application management. Use an Auth access token with the required role and permissions."))
+                .info(new Info().title("TalentAI - API hồ sơ ứng tuyển và phỏng vấn").version("1.0.0")
+                        .description("Quản lý hồ sơ ứng tuyển và lịch phỏng vấn. Sử dụng access token từ dịch vụ xác thực với vai trò và quyền phù hợp."))
                 .components(new Components().addSecuritySchemes("bearerAuth", new SecurityScheme()
                         .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));

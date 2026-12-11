@@ -41,6 +41,15 @@ public class JobApplication {
         updatedAt = now;
     }
 
+    public void offerDirectly(Long expectedVersion, Instant now) {
+        requireVersion(expectedVersion);
+        if (status != ApplicationStatus.submitted && status != ApplicationStatus.reviewing
+                && status != ApplicationStatus.shortlisted && status != ApplicationStatus.interview_scheduled)
+            throw new ApplicationException(ApplicationException.Kind.CONFLICT, "INVALID_TRANSITION", "Only active applications can receive a direct offer");
+        status = ApplicationStatus.offered;
+        updatedAt = now;
+    }
+
     private void requireVersion(Long expected) {
         if (!Objects.equals(version, expected))
             throw new ApplicationException(ApplicationException.Kind.CONFLICT, "STALE_VERSION", "Application changed; reload before retrying");

@@ -330,6 +330,51 @@ class ApplicationApiIntegrationTests {
                 .contains("current profile data is never substituted"));
     }
 
+    @Test void interviewWorkflowProjectsThroughRealDebeziumAndKafka() throws Exception {
+        var app = submit();
+        data(request("PATCH", path(app) + "/status", updateBody("reviewing", 0), recruiter), 200);
+        data(request("PATCH", path(app) + "/status", updateBody("shortlisted", 1), recruiter), 200);
+        String id = null;
+        try {
+            var created = request("POST", "/api/v1/recruiter/interviews", mapper.writeValueAsString(Map.of(
+                    "applicationId", app.path("id").asText(), "round", "Technical", "mode", "online",
+                    "startTime", Instant.now().plusSeconds(7200), "endTime", Instant.now().plusSeconds(10800),
+                    "meetingUrl", "https://meet.example.test/interview")), recruiter);
+            assertEquals(201, created.statusCode(), created.body());
+            var interview = mapper.readTree(created.body()); id = interview.path("id").asText();
+            String candidatePath = "/api/v1/candidate/interviews/" + id;
+            awaitInterviewCdc(candidatePath, candidate, "pending", 1);
+            var changed = request("PATCH", "/api/v1/recruiter/interviews/" + id, mapper.writeValueAsString(Map.of(
+                    "version", 1, "mode", "offline", "location", "QA office")), recruiter);
+            assertEquals(200, changed.statusCode(), changed.body());
+            var current = awaitInterviewCdc(candidatePath, candidate, "pending", 2);
+            assertEquals(2, current.path("invitationRevision").asInt());
+            var accepted = request("POST", candidatePath + "/respond", "{\"version\":2,\"invitationRevision\":2,\"response\":\"accepted\"}", candidate);
+            assertEquals(200, accepted.statusCode(), accepted.body());
+            awaitInterviewCdc("/api/v1/recruiter/interviews/" + id, recruiter, "accepted", 3);
+            assertFalse(mapper.readTree(accepted.body()).has("resultNote"));
+            assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM application.interview_history WHERE interview_id=?", Integer.class, UUID.fromString(id)));
+        } finally {
+            if (id != null) {
+                jdbc.update("DELETE FROM application.interview_history WHERE interview_id=?", UUID.fromString(id));
+                jdbc.update("DELETE FROM application.interviews WHERE id=?", UUID.fromString(id));
+            }
+        }
+    }
+
+    JsonNode awaitInterviewCdc(String path, String bearer, String invitation, long version) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (System.nanoTime() < deadline) {
+            var response = request("GET", path, null, bearer);
+            if (response.statusCode() == 200) {
+                var value = mapper.readTree(response.body());
+                if (value.path("version").asLong() == version && value.path("invitationStatus").asText().equals(invitation)) return value;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("Interview PostgreSQL/CDC/Kafka/Elasticsearch projection did not converge");
+    }
+
     @Test void submitSnapshotsAndDownloadSurviveOriginalDeletion() throws Exception {
         var app=submit(); assertEquals("submitted",app.path("status").asText()); assertEquals(0,app.path("version").asLong());
         assertEquals("Java Developer",app.path("jobSnapshot").path("title").asText());
@@ -450,7 +495,9 @@ class ApplicationApiIntegrationTests {
     @Test void recruiterStateMachineAndHistoryAreVersioned() throws Exception {
         var app=submit(); long version=0;
         for(String next:List.of("reviewing","shortlisted","interview_scheduled","offered","hired")) {
-            app=data(request("PATCH",path(app)+"/status",updateBody(next,version++),recruiter),200);
+            String body = updateBody(next, version++);
+            if (next.equals("offered")) body = body.substring(0, body.length() - 1) + ",\"directHireConfirmed\":true,\"directHireReason\":\"External interview confirmed\"}";
+            app=data(request("PATCH",path(app)+"/status",body,recruiter),200);
             assertEquals(next,app.path("status").asText()); assertEquals(version,app.path("version").asLong());
         }
         assertEquals(6,data(request("GET",path(app)+"/history",null,candidate),200).size());

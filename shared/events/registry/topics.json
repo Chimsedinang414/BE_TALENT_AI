@@ -30,7 +30,7 @@
       "replication_factor": 3,
       "retention_ms": 604800000,
       "cleanup_policy": "delete",
-      "description": "Application domain events: application.created, status_changed, withdrawn"
+      "description": "Application domain events: application.created, status_changed, withdrawn; interview.invited, rescheduled, cancelled, responded"
     },
     "payment-events": {
       "name": "searchjob.payment.events",

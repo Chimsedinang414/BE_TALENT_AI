@@ -15,7 +15,9 @@ public final class Requests {
         public Commands.Withdraw toCommand() { return new Commands.Withdraw(version, reason); }
     }
     public record UpdateStatus(@Schema(description="Trạng thái đích hợp lệ theo luồng xử lý", example="reviewing") @NotNull ApplicationStatus status, @Schema(description="Version hiện tại lấy từ API chi tiết, dùng chống cập nhật đồng thời", example="0") @NotNull @PositiveOrZero Long version,
-                               @Schema(description="Ghi chú của nhà tuyển dụng, tối đa 2000 ký tự", example="Chuyển hồ sơ sang bước xem xét.") @Size(max = 2000) String note) {
-        public Commands.UpdateStatus toCommand() { return new Commands.UpdateStatus(status, version, note); }
+                               @Schema(description="Ghi chú của nhà tuyển dụng, tối đa 2000 ký tự", example="Chuyển hồ sơ sang bước xem xét.") @Size(max = 2000) String note,
+                               @Schema(description="Explicit confirmation of the interview waiver; only for offered", defaultValue="false") Boolean directHireConfirmed,
+                               @Schema(description="Mandatory reason when bypassing the interview", maxLength=1000) @Size(max=1000) String directHireReason) {
+        public Commands.UpdateStatus toCommand() { return new Commands.UpdateStatus(status, version, note, Boolean.TRUE.equals(directHireConfirmed), directHireReason); }
     }
 }

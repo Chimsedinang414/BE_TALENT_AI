@@ -11,7 +11,7 @@ public class JpaApplicationStore implements ApplicationCommandStore {
     private final ApplicationRepository repository;
     public JpaApplicationStore(ApplicationRepository repository) { this.repository = repository; }
     public boolean existsByApplicantIdAndJobId(UUID user, UUID job) { return repository.existsByApplicantIdAndJobId(user, job); }
-    public Optional<JobApplication> findById(UUID id) { return repository.findById(id).map(ApplicationPersistenceMapper::toDomain); }
+    public Optional<JobApplication> findById(UUID id) { return repository.findForUpdate(id).map(ApplicationPersistenceMapper::toDomain); }
     public JobApplication saveAndFlush(JobApplication application) {
         var entity = application.getVersion() == null ? new JobApplicationEntity()
                 : repository.findById(application.getId()).orElseThrow(ApplicationException::notFound);

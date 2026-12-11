@@ -130,7 +130,7 @@ public class ApplicationController {
         return recruiterListUseCase.execute(new ListRecruiterApplications.Input(id, bearer, status, page, size), applicationPagePresenter);
     }
     @Tag(name="Nhà tuyển dụng")
-    @Operation(summary="Cập nhật trạng thái hồ sơ", description="Cần RECRUITER và application:update hoặc application:*, hồ sơ phải thuộc công ty của mình. Luồng: submitted → reviewing → shortlisted → interview_scheduled → offered → hired. Có thể chuyển sang rejected từ các bước trước hired. Không nhảy bước; gửi version mới nhất.")
+    @Operation(summary="Cập nhật trạng thái hồ sơ", description="Cần RECRUITER và application:update hoặc application:*, hồ sơ phải thuộc công ty của mình. Luồng: submitted → reviewing → shortlisted → interview_scheduled → offered → hired. Có thể chuyển sang rejected từ các bước trước hired. Gửi version mới nhất. Offer thông thường cần phỏng vấn completed/passed. Ngoại lệ từ hồ sơ đang xử lý sang offered cần directHireConfirmed=true và directHireReason.")
     @ApiResponse(responseCode="200", description="Thành công")
     @ApiResponse(responseCode="404", description="Tài nguyên không tồn tại hoặc không thuộc phạm vi truy cập", content=@Content(schema=@Schema(implementation=ApiErrors.ErrorBody.class)))
     @ApiResponse(responseCode="409", description="Hồ sơ trùng, version cũ hoặc chuyển trạng thái không hợp lệ", content=@Content(schema=@Schema(implementation=ApiErrors.ErrorBody.class)))
