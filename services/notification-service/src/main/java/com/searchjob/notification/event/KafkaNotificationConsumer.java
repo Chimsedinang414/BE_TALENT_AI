@@ -23,6 +23,12 @@ public class KafkaNotificationConsumer {
     private final NotificationUseCase notificationService;
     private final ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Value("${notification.frontend-url:http://localhost:3000}")
+    private String frontendUrl = "http://localhost:3000";
+
+    @Autowired(required = false)
+    private com.searchjob.notification.adapter.out.company.CompanyBrandingClient companyBranding;
+
     @Autowired
     public KafkaNotificationConsumer(NotificationUseCase notificationService, ObjectMapper objectMapper) {
         this.notificationService = notificationService;
@@ -55,6 +61,9 @@ public class KafkaNotificationConsumer {
             putEventIdIfPresent(metadata, text(root, "event_id", text(root, "eventId")));
 
             switch (eventType) {
+                case "interview.invited", "interview.rescheduled", "interview.cancelled", "interview.responded" ->
+                    new InterviewNotificationHandler(notificationService, frontendUrl,
+                            companyBranding == null ? id -> "" : companyBranding::logoUrl).handle(eventType, root);
                 case "application.created" -> {
                     // 1. Thông báo cho Ứng viên: Nộp hồ sơ thành công
                     if (!applicantId.isBlank()) {

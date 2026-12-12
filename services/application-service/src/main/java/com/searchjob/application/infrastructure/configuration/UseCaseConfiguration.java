@@ -60,8 +60,8 @@ public class UseCaseConfiguration {
     }
 
     @Bean
-    UpdateApplicationStatus updateUseCase(ApplicationCommandStore applications, ProfileGateway profiles, ApplicationAuditGateway audit, Clock clock, UnitOfWork transactions) {
-        return new UpdateApplicationStatusInteractor(applications, profiles, audit, clock, transactions);
+    UpdateApplicationStatus updateUseCase(ApplicationCommandStore applications, ProfileGateway profiles, ApplicationAuditGateway audit, Clock clock, UnitOfWork transactions, InterviewStore interviews) {
+        return new UpdateApplicationStatusInteractor(applications, profiles, audit, clock, transactions, interviews);
     }
 
     @Bean

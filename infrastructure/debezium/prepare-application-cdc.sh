@@ -10,10 +10,10 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'svc_application_cdc') 
 ALTER ROLE svc_application_cdc WITH LOGIN REPLICATION PASSWORD :'cdc_password';
 SELECT format('GRANT CONNECT ON DATABASE %I TO svc_application_cdc', current_database()) \gexec
 GRANT USAGE ON SCHEMA application TO svc_application_cdc;
-GRANT SELECT ON application.applications, application.status_history TO svc_application_cdc;
+GRANT SELECT ON application.applications, application.status_history, application.interviews, application.interview_history TO svc_application_cdc;
 ALTER TABLE application.applications REPLICA IDENTITY FULL;
 ALTER TABLE application.status_history REPLICA IDENTITY FULL;
 SELECT 'CREATE PUBLICATION application_cqrs FOR TABLE application.applications, application.status_history'
 WHERE NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'application_cqrs') \gexec
-ALTER PUBLICATION application_cqrs SET TABLE application.applications, application.status_history;
+ALTER PUBLICATION application_cqrs SET TABLE application.applications, application.status_history, application.interviews, application.interview_history;
 SQL

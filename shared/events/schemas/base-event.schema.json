@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://searchjob.platform/events/base-event.schema.json",
+  "title": "BaseEvent",
+  "description": "Base schema for all domain events in Search Job Platform",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "event_version",
+    "timestamp",
+    "source_service",
+    "correlation_id",
+    "payload"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier for this event instance"
+    },
+    "event_type": {
+      "type": "string",
+      "pattern": "^[a-z_]+\\.[a-z_]+$",
+      "description": "Event type in format: aggregate.action (e.g., job.created)"
+    },
+    "event_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+$",
+      "description": "Schema version (semver major.minor)"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp when event was created"
+    },
+    "source_service": {
+      "type": "string",
+      "enum": [
+        "auth-service",
+        "profile-service",
+        "company-service",
+        "job-posting-service",
+        "application-service",
+        "ai-matching-service",
+        "notification-service",
+        "payment-service"
+      ],
+      "description": "Service that produced this event"
+    },
+    "correlation_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Correlation ID for distributed tracing"
+    },
+    "payload": {
+      "type": "object",
+      "description": "Event-specific payload data"
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "ID of user who triggered the action"
+        },
+        "trace_id": {
+          "type": "string",
+          "description": "OpenTelemetry trace ID"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "ID of the event that caused this event"
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

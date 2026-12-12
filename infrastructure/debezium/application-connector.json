@@ -12,7 +12,7 @@
   "slot.name": "application_cqrs",
   "publication.name": "application_cqrs",
   "publication.autocreate.mode": "disabled",
-  "table.include.list": "application.applications,application.status_history",
+  "table.include.list": "application.applications,application.status_history,application.interviews,application.interview_history",
   "snapshot.mode": "initial",
   "tombstones.on.delete": "true",
   "heartbeat.interval.ms": "10000",

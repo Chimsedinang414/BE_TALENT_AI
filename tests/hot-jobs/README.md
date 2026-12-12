@@ -16,7 +16,9 @@ activates the subscription. See [API contract](../../contracts/company-subscript
 - Hot validity ends at the earlier of the original job deadline and billing-period end.
   Extending the job deadline does not extend an existing grant.
 - A granted job consumes at most one unit per period. Closing/deleting it does not
-  return the unit. Pause/resume retains the grant until its original expiry.
+  return the unit. Pausing or admin hiding suppresses hot display but retains the
+  grant until its original expiry. Returning to ACTIVE restores hot display without
+  extending the expiry or consuming another unit, unless the grant was revoked.
 - Only failed application of a grant is compensated. Transport retries never consume twice.
 - Same-plan renewal queues another period with a fresh allowance; unused units do
   not roll over. Changing plans starts immediately, revokes previous hot grants,

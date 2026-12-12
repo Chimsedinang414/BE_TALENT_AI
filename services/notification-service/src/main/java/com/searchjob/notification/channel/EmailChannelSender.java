@@ -33,13 +33,23 @@ public class EmailChannelSender implements NotificationChannelSender {
             return;
         }
 
-        String htmlContent = buildEmailTemplate(notification.subject, notification.body, notification.actionUrl);
+        String htmlContent = buildNotificationTemplate(notification, null);
         emailService.sendEmail(notification.recipientEmail, notification.subject, htmlContent);
         log.info("[EmailChannel] Dispatched email notification to: {}", notification.recipientEmail);
     }
 
     public static String buildEmailTemplate(String subject, String body, String actionUrl) {
         return buildEmailTemplate(subject, body, actionUrl, null);
+    }
+
+    public static String buildNotificationTemplate(Notification notification, String unsubscribeUrl) {
+        if (("interview_invited".equals(notification.type) || "interview_updated".equals(notification.type)
+                || "interview_cancelled".equals(notification.type))
+                && notification.metadata != null && notification.metadata.get("startTime") instanceof String start
+                && !start.isBlank() && notification.metadata.containsKey("mode")) {
+            return InterviewEmailTemplate.render(notification, unsubscribeUrl);
+        }
+        return buildEmailTemplate(notification.subject, notification.body, notification.actionUrl, unsubscribeUrl);
     }
 
     public static String buildEmailTemplate(String subject, String body, String actionUrl, String unsubscribeUrl) {
@@ -54,7 +64,7 @@ public class EmailChannelSender implements NotificationChannelSender {
         sb.append("<div class='container'>");
         sb.append("<div class='header'><h2 style='color:#0056b3;margin:0;'>TalentAI Platform</h2></div>");
         sb.append("<h3>").append(escapeHtml(subject)).append("</h3>");
-        sb.append("<p>").append(escapeHtml(body)).append("</p>");
+        sb.append("<p>").append(escapeHtml(body).replace("\n", "<br>\n")).append("</p>");
         if (actionUrl != null && !actionUrl.isBlank()) {
             sb.append("<p><a class='btn' href='").append(escapeHtml(actionUrl)).append("'>Xem chi tiết trên hệ thống</a></p>");
         }
@@ -68,14 +78,21 @@ public class EmailChannelSender implements NotificationChannelSender {
     }
 
     public static String buildDigestTemplate(java.util.List<EmailDelivery> deliveries) {
-        StringBuilder html = new StringBuilder("<!DOCTYPE html><html><head><meta charset='UTF-8'></head><body>");
-        html.append("<h2>TalentAI Platform</h2><p>Bạn có các thông báo mới:</p>");
+        boolean interviewMail = deliveries.stream().anyMatch(item -> item.notificationType != null && item.notificationType.startsWith("interview_"));
+        StringBuilder html = new StringBuilder("<!DOCTYPE html><html><head><meta charset='UTF-8'></head><body");
+        if (interviewMail) html.append(" bgcolor='#000000' style='margin:0;padding:20px;background-color:#000000;color:#ffffff;font-family:Arial,Helvetica,sans-serif'");
+        html.append("><h2>TalentAI Platform</h2><p>Bạn có các thông báo mới:</p>");
         java.util.Map<String, java.util.List<EmailDelivery>> byType = deliveries.stream().collect(
                 java.util.stream.Collectors.groupingBy(item -> item.notificationType == null ? "system" : item.notificationType,
                         java.util.LinkedHashMap::new, java.util.stream.Collectors.toList()));
         byType.forEach((type, items) -> {
             html.append("<section style='border-top:1px solid #ddd;padding:12px 0'><h3>")
-                    .append(escapeHtml(type)).append("</h3>");
+                    .append(escapeHtml(switch (type) {
+                        case "interview_invited" -> "Lời mời phỏng vấn";
+                        case "interview_updated" -> "Cập nhật lịch phỏng vấn";
+                        case "interview_cancelled" -> "Hủy lịch phỏng vấn";
+                        default -> type;
+                    })).append("</h3>");
             items.forEach(item -> html.append(item.htmlBody == null ? "" : item.htmlBody));
             html.append("</section>");
         });

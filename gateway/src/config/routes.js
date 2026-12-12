@@ -26,6 +26,7 @@ const routes = [
   { prefix: '/api/v1/admin/jobs',      target: services.jobs    },
   { prefix: '/api/v1/auth',              target: services.auth    },
   { prefix: '/api/v1/me',                target: services.auth    },
+  { prefix: '/api/v1/candidate/interviews', target: services.app    },
   { prefix: '/api/v1/candidate',         target: services.profile },
   { prefix: '/api/v1/cvs',               target: services.profile },
   { prefix: '/api/v1/cv-templates',      target: services.profile },

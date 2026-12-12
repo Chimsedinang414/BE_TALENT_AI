@@ -90,8 +90,8 @@ public class EmailDeliveryApplicationService implements EmailDeliveryUseCase {
         delivery.recipientEmail = notification.recipientEmail.trim();
         delivery.notificationType = notification.type;
         delivery.subject = notification.subject;
-        delivery.htmlBody = EmailChannelSender.buildEmailTemplate(
-                notification.subject, notification.body, notification.actionUrl,
+        delivery.htmlBody = EmailChannelSender.buildNotificationTemplate(
+                notification,
                 unsubscribeTokens == null ? null : unsubscribeTokens.createUrl(notification.recipientId));
         delivery.status = EmailDelivery.STATUS_PENDING;
         delivery.retryCount = 0;
@@ -107,7 +107,15 @@ public class EmailDeliveryApplicationService implements EmailDeliveryUseCase {
             return repository.findById(deliveryKey).orElse(delivery);
         }
 
-        // Deliveries wait for the digest window to close; the retry worker groups matching items.
+        // Persist first so a rejected task or process restart cannot lose an immediate email.
+        if (shouldDispatchImmediately(notification.type) && asyncExecutor != null) {
+            String id = delivery.id;
+            try {
+                asyncExecutor.execute(() -> processDelivery(id));
+            } catch (java.util.concurrent.RejectedExecutionException ex) {
+                log.warn("[EmailDelivery] Immediate task rejected; delivery {} remains pending for retry", id);
+            }
+        }
         return delivery;
     }
 
@@ -148,6 +156,10 @@ public class EmailDeliveryApplicationService implements EmailDeliveryUseCase {
 
         Map<String, List<EmailDelivery>> groups = new LinkedHashMap<>();
         for (EmailDelivery delivery : pending) {
+            if (shouldDispatchImmediately(delivery.notificationType)) {
+                processDelivery(delivery.id);
+                continue;
+            }
             String key = delivery.recipientId + ":" + delivery.recipientEmail.toLowerCase();
             groups.computeIfAbsent(key, ignored -> new ArrayList<>()).add(delivery);
         }
@@ -185,9 +197,17 @@ public class EmailDeliveryApplicationService implements EmailDeliveryUseCase {
     }
 
     private static boolean isUrgent(String type) {
-        return "auth_otp_requested".equals(type)
+        return shouldDispatchImmediately(type)
+                || "auth_otp_requested".equals(type)
                 || "password_changed".equals(type)
                 || "account_locked".equals(type);
+    }
+
+    private static boolean shouldDispatchImmediately(String type) {
+        return "application_submitted".equals(type)
+                || "interview_invited".equals(type)
+                || "interview_updated".equals(type)
+                || "interview_cancelled".equals(type);
     }
 
     private void handleDeliveryFailure(EmailDelivery delivery, Exception ex) {

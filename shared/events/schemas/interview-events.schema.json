@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://searchjob.platform/events/interview-events.schema.json",
+  "title": "Interview events on searchjob.application.events",
+  "allOf": [
+    { "$ref": "base-event.schema.json" },
+    {
+      "properties": {
+        "event_type": { "enum": ["interview.invited", "interview.rescheduled", "interview.cancelled", "interview.responded"] },
+        "payload": {
+          "type": "object",
+          "required": ["interview_id", "application_id", "job_id", "company_id", "applicant_id", "recruiter_id", "start_time", "end_time", "timezone", "mode", "invitation_status", "invitation_revision", "interview_version", "actor_id"],
+          "properties": {
+            "interview_id": { "type": "string", "format": "uuid" },
+            "application_id": { "type": "string", "format": "uuid" },
+            "job_id": { "type": "string", "format": "uuid" },
+            "company_id": { "type": "string", "format": "uuid" },
+            "applicant_id": { "type": "string", "format": "uuid" },
+            "recruiter_id": { "type": "string", "format": "uuid" },
+            "actor_id": { "type": "string", "format": "uuid" },
+            "applicant_email": { "type": ["string", "null"] },
+            "candidate_name": { "type": ["string", "null"] },
+            "job_title": { "type": ["string", "null"] },
+            "company_name": { "type": ["string", "null"] },
+            "start_time": { "type": "string", "format": "date-time" },
+            "end_time": { "type": "string", "format": "date-time" },
+            "timezone": { "type": "string" },
+            "mode": { "enum": ["online", "offline"] },
+            "location": { "type": ["string", "null"] },
+            "meeting_url": { "type": ["string", "null"] },
+            "round": { "type": ["string", "null"] },
+            "message": { "type": ["string", "null"] },
+            "interviewers": { "type": "array", "items": { "type": "string" } },
+            "invitation_status": { "enum": ["pending", "accepted", "declined", "draft"] },
+            "invitation_revision": { "type": "integer", "minimum": 0 },
+            "interview_version": { "type": "integer", "minimum": 0 },
+            "decline_reason": { "type": ["string", "null"] },
+            "cancel_reason": { "type": ["string", "null"] },
+            "previous_schedule": { "type": ["object", "null"], "description": "Previous Details value (camelCase fields), included for reschedule notifications; never contains assessment notes" }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}
