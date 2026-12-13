@@ -22,6 +22,7 @@ public enum NotificationType {
     ACCOUNT_LOCKED("account_locked", "Tài khoản bị khóa"),
     COMPANY_VERIFICATION("company_verification", "Xác minh doanh nghiệp"),
     REPORT_UPDATE("report_update", "Cập nhật xử lý báo cáo"),
+    CHAT_MESSAGE("chat_message", "Tin nhắn mới"),
     SYSTEM("system", "Thông báo hệ thống");
 
     private final String code;

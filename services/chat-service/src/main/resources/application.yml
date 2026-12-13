@@ -1,0 +1,74 @@
+server:
+  port: ${CHAT_SERVICE_PORT:3010}
+  compression:
+    enabled: true
+    min-response-size: 1024
+
+spring:
+  application:
+    name: chat-service
+  threads:
+    virtual:
+      enabled: true
+  data:
+    mongodb:
+      uri: ${CHAT_MONGO_URI:${CHAT_MONGO_URL:mongodb://localhost:27017/searchjob_chat}}
+      auto-index-creation: false
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+      timeout: 2s
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:${KAFKA_BROKERS:localhost:9092}}
+    consumer:
+      group-id: chat-consumer-group
+      auto-offset-reset: latest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+jwt:
+  secret: ${JWT_SECRET:dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+chat:
+  instance-id: ${CHAT_INSTANCE_ID:${HOSTNAME:chat-node-1}}
+  retention:
+    active-days: ${CHAT_ACTIVE_RETENTION_DAYS:90}
+    closed-days: ${CHAT_CLOSED_RETENTION_DAYS:7}
+  limits:
+    max-pending-recruiter-messages: ${CHAT_MAX_PENDING_RECRUITER_MESSAGES:3}
+    rate-limit-max-messages: ${CHAT_RATE_LIMIT_MAX_MESSAGES:15}
+    rate-limit-window-seconds: ${CHAT_RATE_LIMIT_WINDOW_SECONDS:10}
+    push-cooldown-seconds: ${CHAT_PUSH_COOLDOWN_SECONDS:60}
+  presence:
+    ttl-seconds: ${CHAT_PRESENCE_TTL_SECONDS:60}
+  websocket:
+    allowed-origins: ${CHAT_WS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,https://talentai.me,https://www.talentai.me}
+    max-sessions-per-user: ${CHAT_WS_MAX_SESSIONS_PER_USER:6}
+    heartbeat-ms: ${CHAT_WS_HEARTBEAT_MS:25000}
+  upstream:
+    application-service-url: ${APP_SERVICE_URL:http://localhost:3005}
+    company-service-url: ${COMPANY_SERVICE_URL:http://localhost:3003}
+    connect-timeout-ms: ${CHAT_UPSTREAM_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${CHAT_UPSTREAM_READ_TIMEOUT_MS:5000}
+  kafka:
+    application-events-topic: ${CHAT_APPLICATION_EVENTS_TOPIC:searchjob.application.events}
+    notification-commands-topic: ${CHAT_NOTIFICATION_COMMANDS_TOPIC:searchjob.notification.commands}

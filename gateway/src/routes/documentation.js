@@ -20,6 +20,7 @@ const documents = [
   { key: 'jobs', name: 'Job Posting Service' },
   { key: 'app', name: 'Application Service' },
   { key: 'ntf', name: 'Notification Service' },
+  { key: 'chat', name: 'Chat Service' },
   { key: 'pay', name: 'Payment Service' },
   { key: 'sub', name: 'Subscription Service' },
   { key: 'ai', name: 'AI Matching Service' },

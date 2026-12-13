@@ -27,6 +27,7 @@ public enum NotificationType {
     PASSWORD_CHANGED("password_changed", "Mật khẩu đã thay đổi"),
     ACCOUNT_LOCKED("account_locked", "Tài khoản bị khóa"),
     REPORT_UPDATE("report_update", "Cập nhật xử lý báo cáo"),
+    CHAT_MESSAGE("chat_message", "Tin nhắn mới"),
     SYSTEM("system", "Thông báo hệ thống");
 
     private final String code;

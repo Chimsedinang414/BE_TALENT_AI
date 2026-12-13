@@ -73,5 +73,31 @@ if (ntfDb.getCollectionInfos({ name: 'notification_templates' }).length === 0) {
 ntfDb.notification_templates.createIndex({ type: 1, channel: 1 }, { unique: true });
 
 print(' searchjob_notifications initialized successfully.');
+
+// 3. Chat Service Database (Lightweight 1-on-1 Chat with Native TTL)
+const chatDb = db.getSiblingDB('searchjob_chat');
+print('Initializing collections & TTL indexes for searchjob_chat...');
+
+if (chatDb.getCollectionInfos({ name: 'conversations' }).length === 0) {
+  chatDb.createCollection('conversations');
+}
+chatDb.conversations.createIndex({ appId: 1 }, { unique: true, name: 'conv_app_unique_idx' });
+chatDb.conversations.createIndex({ candidateId: 1, updatedAt: -1, _id: -1 }, { name: 'conv_candidate_inbox_idx' });
+chatDb.conversations.createIndex({ recruiterId: 1, updatedAt: -1, _id: -1 }, { name: 'conv_recruiter_inbox_idx' });
+chatDb.conversations.createIndex({ expireAt: 1 }, { expireAfterSeconds: 0, name: 'conv_ttl_idx' });
+
+if (chatDb.getCollectionInfos({ name: 'messages' }).length === 0) {
+  chatDb.createCollection('messages');
+}
+chatDb.messages.createIndex({ convId: 1, _id: -1 }, { name: 'msg_conv_cursor_idx' });
+chatDb.messages.createIndex({ convId: 1, senderId: 1, clientMsgId: 1 }, { unique: true, name: 'msg_idempotency_idx' });
+chatDb.messages.createIndex({ expireAt: 1 }, { expireAfterSeconds: 0, name: 'msg_ttl_idx' });
+
+if (chatDb.getCollectionInfos({ name: 'chat_blocks' }).length === 0) {
+  chatDb.createCollection('chat_blocks');
+}
+chatDb.chat_blocks.createIndex({ candidateId: 1, recruiterId: 1 }, { unique: true, name: 'block_pair_unique_idx' });
+
+print(' searchjob_chat initialized successfully.');
 print('All Cloud MongoDB setup complete!');
 

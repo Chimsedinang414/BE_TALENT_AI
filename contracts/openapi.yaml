@@ -30,6 +30,20 @@
     $ref: './report-moderation.openapi.yaml#/paths/~1api~1v1~1admin~1reports'
   /api/v1/admin/reports/{id}:
     $ref: './report-moderation.openapi.yaml#/paths/~1api~1v1~1admin~1reports~1{id}'
+  /api/v1/conversations:
+    $ref: './chat.openapi.yaml#/paths/~1api~1v1~1conversations'
+  /api/v1/conversations/unread-count:
+    $ref: './chat.openapi.yaml#/paths/~1api~1v1~1conversations~1unread-count'
+  /api/v1/conversations/{id}:
+    $ref: './chat.openapi.yaml#/paths/~1api~1v1~1conversations~1{id}'
+  /api/v1/conversations/{id}/messages:
+    $ref: './chat.openapi.yaml#/paths/~1api~1v1~1conversations~1{id}~1messages'
+  /api/v1/conversations/{id}/read:
+    $ref: './chat.openapi.yaml#/paths/~1api~1v1~1conversations~1{id}~1read'
+  /api/v1/conversations/{id}/block:
+    $ref: './chat.openapi.yaml#/paths/~1api~1v1~1conversations~1{id}~1block'
+  /api/v1/conversations/{id}/report:
+    $ref: './chat.openapi.yaml#/paths/~1api~1v1~1conversations~1{id}~1report'
   /api/v1/admin/job-categories:
     get:
       operationId: listAdminJobCategories

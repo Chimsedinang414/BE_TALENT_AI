@@ -34,4 +34,27 @@ describe('notification WebSocket proxy', () => {
     expect(socket.destroy).toHaveBeenCalledTimes(1);
     expect(upgrade).not.toHaveBeenCalled();
   });
+
+  test('routes /ws/notifications and /ws/chat independently when given a route map', () => {
+    const server = new EventEmitter();
+    const ntfUpgrade = jest.fn();
+    const chatUpgrade = jest.fn();
+    const factory = jest.fn((opts) => ({
+      upgrade: opts.target.includes('3010') ? chatUpgrade : ntfUpgrade,
+    }));
+
+    attachNotificationWebSocketProxy(server, {
+      '/ws/notifications': 'http://notification-service:3007',
+      '/ws/chat': 'http://chat-service:3010',
+    }, factory);
+
+    const chatSocket = { destroy: jest.fn() };
+    const chatReq = { url: '/ws/chat' };
+    const head = Buffer.from([]);
+    server.emit('upgrade', chatReq, chatSocket, head);
+
+    expect(chatUpgrade).toHaveBeenCalledWith(chatReq, chatSocket, head);
+    expect(ntfUpgrade).not.toHaveBeenCalled();
+    expect(chatSocket.destroy).not.toHaveBeenCalled();
+  });
 });

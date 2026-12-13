@@ -14,6 +14,7 @@ const services = {
   ntf:     process.env.NTF_SERVICE_URL     || 'http://localhost:3007',
   pay:     process.env.PAY_SERVICE_URL     || 'http://localhost:3008',
   sub:     process.env.SUB_SERVICE_URL     || 'http://localhost:3009',
+  chat:    process.env.CHAT_SERVICE_URL    || 'http://localhost:3010',
 };
 
 /**
@@ -56,6 +57,7 @@ const routes = [
   { prefix: '/api/v1/matching',          target: services.ai      },
   { prefix: '/api/v1/recommendations',   target: services.ai      },
   { prefix: '/api/v1/notifications',     target: services.ntf     },
+  { prefix: '/api/v1/conversations',     target: services.chat    },
   { prefix: '/api/v1/payments',          target: services.pay     },
   { prefix: '/api/v1/orders',            target: services.pay     },
   { prefix: '/api/v1/webhooks',          target: services.pay     },

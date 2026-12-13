@@ -52,7 +52,7 @@ test('serves local Swagger assets and fetches service specs with gateway servers
     expect(await page.text()).toContain('/docs/initializer.js');
     expect((await fetch(`${base}/docs/assets/swagger-ui-bundle.js`)).status).toBe(200);
     const initializer = await (await fetch(`${base}/docs/initializer.js`)).text();
-    expect(initializer.match(/\/docs\/openapi\//g)).toHaveLength(11);
+    expect(initializer.match(/\/docs\/openapi\//g)).toHaveLength(12);
     const adminSpec = await (await fetch(`${base}/docs/openapi/admin`)).json();
     expect(adminSpec.info.title).toBe('TalentAI Admin API');
     expect(adminSpec.paths['/api/v1/admin/users'].get.operationId).toBe('listAdminUsers');
