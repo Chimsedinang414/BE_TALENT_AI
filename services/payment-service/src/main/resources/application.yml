@@ -13,11 +13,12 @@ spring:
     password: ${PAY_DB_PASSWORD:dev_pay_password}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 15
-      minimum-idle: 5
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:15}
+      minimum-idle: ${DB_POOL_MIN_IDLE:0}
       connection-timeout: 20000
-      idle-timeout: 300000
-      max-lifetime: 1200000
+      keepalive-time: ${DB_POOL_KEEPALIVE_MS:0}
+      idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:60000}
+      max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1200000}
 
   jpa:
     hibernate:
@@ -107,15 +108,18 @@ payment:
     expiry-grace-seconds: ${PAYMENT_WEBHOOK_EXPIRY_GRACE_SECONDS:300}
     trust-proxy-headers: ${PAYMENT_WEBHOOK_TRUST_PROXY_HEADERS:true}
   outbox:
-    poll-interval-ms: ${PAYMENT_OUTBOX_POLL_INTERVAL_MS:1000}
+    poll-interval-ms: ${PAYMENT_OUTBOX_POLL_INTERVAL_MS:600000}
     max-retries: ${PAYMENT_OUTBOX_MAX_RETRIES:5}
     retention-days: ${PAYMENT_OUTBOX_RETENTION_DAYS:30}
     cleanup-interval-ms: ${PAYMENT_OUTBOX_CLEANUP_INTERVAL_MS:86400000}
+  sweeper:
+    interval-ms: ${PAYMENT_SWEEPER_INTERVAL_MS:900000}
+    initial-delay-ms: ${PAYMENT_SWEEPER_INITIAL_DELAY_MS:900000}
   idempotency:
     cleanup-interval-ms: ${PAYMENT_IDEMPOTENCY_CLEANUP_INTERVAL_MS:3600000}
   pricing:
     subscription-service-url: ${SUBSCRIPTION_SERVICE_URL:http://subscription-service:3009}
-    sync-interval-ms: ${PAYMENT_PRICING_SYNC_INTERVAL_MS:300000}
+    sync-interval-ms: ${PAYMENT_PRICING_SYNC_INTERVAL_MS:1800000}
   kafka:
     topic: ${PAYMENT_KAFKA_TOPIC:searchjob.payment.events}
     dlq-topic: ${PAYMENT_KAFKA_DLQ_TOPIC:searchjob.payment.events.DLQ}

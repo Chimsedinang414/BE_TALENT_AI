@@ -1,8 +1,11 @@
 package com.searchjob.application.infrastructure.persistence;
 
 import com.searchjob.application.domain.Interview;
+import com.searchjob.application.infrastructure.messaging.ApplicationOutboxPublisher;
 import com.searchjob.application.usecase.gateway.InterviewStore;
 import com.searchjob.application.usecase.model.InterviewModels.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
@@ -14,7 +17,19 @@ import java.util.*;
 public final class JdbcInterviewStore implements InterviewStore {
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
-    public JdbcInterviewStore(JdbcTemplate jdbc, ObjectMapper mapper) { this.jdbc = jdbc; this.mapper = mapper; }
+    private final ApplicationEventPublisher eventPublisher;
+
+    public JdbcInterviewStore(JdbcTemplate jdbc, ObjectMapper mapper) {
+        this(jdbc, mapper, null);
+    }
+
+    @Autowired
+    public JdbcInterviewStore(JdbcTemplate jdbc, ObjectMapper mapper,
+            @Autowired(required = false) ApplicationEventPublisher eventPublisher) {
+        this.jdbc = jdbc;
+        this.mapper = mapper;
+        this.eventPublisher = eventPublisher;
+    }
     public Optional<Interview> find(UUID id) {
         return jdbc.query("SELECT document::text FROM application.interviews WHERE id = ?",
                 (rs, n) -> mapper.readValue(rs.getString(1), Interview.class), id).stream().findFirst();
@@ -75,6 +90,9 @@ public final class JdbcInterviewStore implements InterviewStore {
         // Key by application so status and interview events retain ordering in the existing topic.
         jdbc.update("INSERT INTO application.outbox(aggregate_type,aggregate_id,event_type,payload) VALUES ('interview',?,?,CAST(? AS jsonb))",
                 i.applicationId().toString(), type, mapper.writeValueAsString(event));
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new ApplicationOutboxPublisher.OutboxEnqueuedEvent());
+        }
     }
     public Optional<Interview> replay(UUID actor, String key, String fingerprint) {
         lock("interview:request:" + actor + ":" + key);

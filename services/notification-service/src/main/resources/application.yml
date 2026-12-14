@@ -75,9 +75,17 @@ notification:
     topic: ${NOTIFICATION_REDIS_TOPIC:searchjob.notifications.realtime}
   email:
     digest-window-minutes: ${NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES:15}
+    retry-worker-interval-ms: ${NOTIFICATION_EMAIL_RETRY_INTERVAL_MS:600000}
+    retry-worker-initial-delay-ms: ${NOTIFICATION_EMAIL_RETRY_INITIAL_DELAY_MS:60000}
     unsubscribe-secret: ${NOTIFICATION_UNSUBSCRIBE_SECRET:${JWT_SECRET:}}
     unsubscribe-base-url: ${NOTIFICATION_UNSUBSCRIBE_BASE_URL:https://api.talentai.me}
     bounce-webhook-secret: ${NOTIFICATION_EMAIL_BOUNCE_SECRET:}
+  push:
+    retry-interval-ms: ${NOTIFICATION_PUSH_RETRY_INTERVAL_MS:600000}
+    retry-initial-delay-ms: ${NOTIFICATION_PUSH_RETRY_INITIAL_DELAY_MS:60000}
+  unread:
+    reconcile-interval-ms: ${NOTIFICATION_UNREAD_RECONCILE_INTERVAL_MS:900000}
+    reconcile-initial-delay-ms: ${NOTIFICATION_UNREAD_RECONCILE_INITIAL_DELAY_MS:900000}
 
 firebase:
   enabled: ${FIREBASE_ENABLED:false}

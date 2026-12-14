@@ -1,7 +1,10 @@
 package com.searchjob.application.infrastructure.persistence;
 
 import com.searchjob.application.domain.JobApplication;
+import com.searchjob.application.infrastructure.messaging.ApplicationOutboxPublisher;
 import com.searchjob.application.usecase.gateway.ApplicationAuditGateway;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
@@ -12,7 +15,19 @@ import java.util.*;
 public class ApplicationAudit implements ApplicationAuditGateway {
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
-    public ApplicationAudit(JdbcTemplate jdbc, ObjectMapper mapper) { this.jdbc=jdbc; this.mapper=mapper; }
+    private final ApplicationEventPublisher eventPublisher;
+
+    public ApplicationAudit(JdbcTemplate jdbc, ObjectMapper mapper) {
+        this(jdbc, mapper, null);
+    }
+
+    @Autowired
+    public ApplicationAudit(JdbcTemplate jdbc, ObjectMapper mapper,
+            @Autowired(required = false) ApplicationEventPublisher eventPublisher) {
+        this.jdbc = jdbc;
+        this.mapper = mapper;
+        this.eventPublisher = eventPublisher;
+    }
     public void record(JobApplication app, String previous, UUID actor, String note, UUID correlation, String eventType) {
         jdbc.update("""
             INSERT INTO application.status_history(id,application_id,previous_status,new_status,changed_by,note,created_at,application_version)
@@ -37,5 +52,8 @@ public class ApplicationAudit implements ApplicationAuditGateway {
                 "correlation_id", correlation.toString(), "payload", payload);
         jdbc.update("INSERT INTO application.outbox(aggregate_type,aggregate_id,event_type,payload) VALUES ('application',?,?,CAST(? AS jsonb))",
                 app.getId().toString(), eventType, mapper.writeValueAsString(event));
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new ApplicationOutboxPublisher.OutboxEnqueuedEvent());
+        }
     }
 }

@@ -135,7 +135,7 @@ services:
     networks:
       - searchjob-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3001/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3001/health || exit 1"]
       interval: 30s
       timeout: 5s
       start_period: 7m
@@ -192,7 +192,7 @@ services:
     networks:
       - searchjob-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3002/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3002/health || exit 1"]
       interval: 30s
       timeout: 5s
       start_period: 120s
@@ -510,7 +510,7 @@ services:
     networks:
       - searchjob-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3007/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3007/health || exit 1"]
       interval: 30s
       timeout: 5s
       start_period: 120s
@@ -589,7 +589,7 @@ services:
     networks:
       - searchjob-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3008/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3008/health || exit 1"]
       interval: 30s
       timeout: 5s
       start_period: 120s
@@ -692,7 +692,7 @@ services:
     networks:
       - searchjob-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3010/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3010/health || exit 1"]
       interval: 30s
       timeout: 5s
       start_period: 120s

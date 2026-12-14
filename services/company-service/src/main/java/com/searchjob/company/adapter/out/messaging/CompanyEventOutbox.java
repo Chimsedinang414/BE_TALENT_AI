@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -15,11 +17,19 @@ import org.springframework.stereotype.Component;
 public class CompanyEventOutbox implements CompanyEvents {
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
+    public CompanyEventOutbox(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+        this(jdbc, objectMapper, null);
+    }
+
+    @Autowired
     public CompanyEventOutbox(JdbcTemplate jdbc,
-                              @org.springframework.beans.factory.annotation.Autowired(required = false) ObjectMapper objectMapper) {
+                              @Autowired(required = false) ObjectMapper objectMapper,
+                              @Autowired(required = false) ApplicationEventPublisher eventPublisher) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper().findAndRegisterModules();
+        this.eventPublisher = eventPublisher;
     }
 
     @PostConstruct
@@ -61,6 +71,7 @@ public class CompanyEventOutbox implements CompanyEvents {
                             "verification_status", company.getVerificationStatus().name())));
             jdbc.update("INSERT INTO company.outbox(aggregate_type, aggregate_id, event_type, payload) VALUES (?, ?, ?, CAST(? AS jsonb))",
                     "company", company.getId().toString(), "company.verification_updated", event);
+            notifyOutboxEnqueued();
         } catch (Exception e) {
             throw new IllegalStateException("Could not save company verification event", e);
         }
@@ -77,6 +88,7 @@ public class CompanyEventOutbox implements CompanyEvents {
                     "payload", Map.of("industry_id", industryId)));
             jdbc.update("INSERT INTO company.outbox(aggregate_type, aggregate_id, event_type, payload) VALUES (?, ?, ?, CAST(? AS jsonb))",
                     "industry", industryId.toString(), "company.industry_deleted", event);
+            notifyOutboxEnqueued();
         } catch (Exception e) {
             throw new IllegalStateException("Could not save industry deletion event", e);
         }
@@ -114,8 +126,15 @@ public class CompanyEventOutbox implements CompanyEvents {
                     "payload", payload));
             jdbc.update("INSERT INTO company.outbox(aggregate_type, aggregate_id, event_type, payload) VALUES (?, ?, ?, CAST(? AS jsonb))",
                     "company", company.getId().toString(), eventType, event);
+            notifyOutboxEnqueued();
         } catch (Exception e) {
             throw new IllegalStateException("Could not save " + label + " event", e);
+        }
+    }
+
+    private void notifyOutboxEnqueued() {
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new CompanyOutboxPublisher.OutboxEnqueuedEvent());
         }
     }
 }

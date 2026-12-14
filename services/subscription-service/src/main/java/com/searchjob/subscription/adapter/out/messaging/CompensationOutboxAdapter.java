@@ -4,16 +4,26 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.subscription.application.port.out.CompensationOutboxPort;
 import com.searchjob.subscription.domain.model.SubscriptionActivationFailed;
 import com.searchjob.subscription.dto.event.SubscriptionActivationFailedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 public class CompensationOutboxAdapter implements CompensationOutboxPort {
 
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public CompensationOutboxAdapter(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
+        this(jdbcTemplate, objectMapper, null);
+    }
+
+    public CompensationOutboxAdapter(
+            JdbcTemplate jdbcTemplate,
+            ObjectMapper objectMapper,
+            ApplicationEventPublisher eventPublisher) {
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -27,6 +37,9 @@ public class CompensationOutboxAdapter implements CompensationOutboxPort {
             jdbcTemplate.update(
                     "INSERT INTO subscription.outbox(aggregate_id, event_type, payload) VALUES (?, ?, CAST(? AS jsonb))",
                     event.orderId().toString(), "subscription.activation_failed", json);
+            if (eventPublisher != null) {
+                eventPublisher.publishEvent(new SubscriptionOutboxPublisher.OutboxEnqueuedEvent());
+            }
         } catch (Exception e) {
             throw new IllegalStateException("Could not save subscription.activation_failed event to outbox", e);
         }

@@ -16,6 +16,13 @@ spring:
     url: ${APP_DB_URL:${DB_URL:jdbc:postgresql://${APP_DB_HOST:localhost}:${APP_DB_PORT:15432}/${APP_DB_NAME:searchjob_applications}?currentSchema=${APP_DB_SCHEMA:application}&sslmode=${APP_DB_SSLMODE:prefer}}}
     username: ${APP_DB_USER:${DB_USERNAME:svc_application}}
     password: ${APP_DB_PASSWORD:${DB_PASSWORD:app_db_password}}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:15}
+      minimum-idle: ${DB_POOL_MIN_IDLE:0}
+      connection-timeout: 20000
+      keepalive-time: ${DB_POOL_KEEPALIVE_MS:0}
+      idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:60000}
+      max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1200000}
   jpa:
     open-in-view: false
     hibernate:
@@ -83,4 +90,4 @@ application:
   kafka:
     topic: ${APPLICATION_KAFKA_TOPIC:searchjob.application.events}
   outbox:
-    poll-interval-ms: ${APPLICATION_OUTBOX_POLL_INTERVAL_MS:1000}
+    poll-interval-ms: ${APPLICATION_OUTBOX_POLL_INTERVAL_MS:600000}

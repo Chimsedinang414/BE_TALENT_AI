@@ -27,7 +27,9 @@ public class PendingOrderSweeperScheduler {
         this.orderUseCases = orderUseCases;
     }
 
-    @Scheduled(fixedDelayString = "${payment.sweeper.interval-ms:300000}")
+    @Scheduled(
+            fixedDelayString = "${payment.sweeper.interval-ms:900000}",
+            initialDelayString = "${payment.sweeper.initial-delay-ms:900000}")
     public void sweepExpiredOrders() {
         reconcileExpiredOrdersUseCase.reconcileExpiredPendingOrders();
     }

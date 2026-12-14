@@ -16,7 +16,7 @@ public class PricingSyncScheduler {
         this.pricingUseCase = pricingUseCase;
     }
 
-    @Scheduled(fixedDelayString = "${payment.pricing.sync-interval-ms:300000}")
+    @Scheduled(fixedDelayString = "${payment.pricing.sync-interval-ms:1800000}")
     public void syncCatalog() {
         pricingUseCase.syncPlansFromCatalog();
     }

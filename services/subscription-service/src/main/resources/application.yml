@@ -13,11 +13,12 @@ spring:
     password: ${SUB_DB_PASSWORD:dev_sub_password}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 15
-      minimum-idle: 5
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:15}
+      minimum-idle: ${DB_POOL_MIN_IDLE:0}
       connection-timeout: 20000
-      idle-timeout: 300000
-      max-lifetime: 1200000
+      keepalive-time: ${DB_POOL_KEEPALIVE_MS:0}
+      idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:60000}
+      max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1200000}
 
   jpa:
     hibernate:
@@ -73,7 +74,7 @@ subscription:
     subscription-topic: ${SUBSCRIPTION_KAFKA_TOPIC:searchjob.subscription.events}
     subscription-dlq-topic: ${SUBSCRIPTION_KAFKA_DLQ_TOPIC:searchjob.subscription.events.DLQ}
   outbox:
-    poll-interval-ms: ${SUBSCRIPTION_OUTBOX_POLL_INTERVAL_MS:1000}
+    poll-interval-ms: ${SUBSCRIPTION_OUTBOX_POLL_INTERVAL_MS:600000}
     max-retries: ${SUBSCRIPTION_OUTBOX_MAX_RETRIES:5}
     retention-days: ${SUBSCRIPTION_OUTBOX_RETENTION_DAYS:30}
   scheduling:
