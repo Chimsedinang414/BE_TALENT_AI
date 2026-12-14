@@ -1,0 +1,87 @@
+# TalentAI: IT/software occupation synonyms, version 1.
+# Equivalent rules for a search-time Elasticsearch synonym_graph filter.
+# All aliases are lowercase and accent-folded to match JobSearchText.fold().
+# Each non-comment line is one group; commas separate equivalent job titles.
+# Keep occupations distinct from skills, seniority, industries and related roles.
+# Loading this resource alone does not enable synonyms in Elasticsearch.
+
+# General software and web development
+developer, lap trinh vien
+software developer, lap trinh vien phan mem
+software engineer, ky su phan mem
+web developer, lap trinh vien web, lap trinh vien website
+web application developer, lap trinh vien ung dung web
+frontend developer, front end developer, front-end developer, lap trinh vien frontend, lap trinh vien front end, lap trinh vien giao dien web
+backend developer, back end developer, back-end developer, lap trinh vien backend, lap trinh vien back end
+fullstack developer, full stack developer, full-stack developer, lap trinh vien fullstack, lap trinh vien full stack
+
+# Mobile, games and embedded software
+mobile developer, mobile application developer, mobile app developer, lap trinh vien di dong, lap trinh vien ung dung di dong
+android developer, lap trinh vien android
+ios developer, lap trinh vien ios
+flutter developer, lap trinh vien flutter
+react native developer, lap trinh vien react native
+game developer, lap trinh vien game, lap trinh vien tro choi
+unity developer, lap trinh vien unity
+unreal engine developer, lap trinh vien unreal engine
+embedded software engineer, ky su phan mem nhung
+embedded software developer, lap trinh vien phan mem nhung
+firmware engineer, ky su firmware
+
+# Language and framework specific job titles; bare skills are not aliases
+java developer, lap trinh vien java
+python developer, lap trinh vien python
+javascript developer, lap trinh vien javascript
+typescript developer, lap trinh vien typescript
+php developer, lap trinh vien php
+golang developer, go developer, lap trinh vien golang, lap trinh vien ngon ngu go
+ruby developer, lap trinh vien ruby
+rust developer, lap trinh vien rust
+react developer, reactjs developer, react js developer, lap trinh vien react, lap trinh vien reactjs
+angular developer, lap trinh vien angular
+vue developer, vuejs developer, vue js developer, lap trinh vien vue, lap trinh vien vuejs
+nodejs developer, node js developer, lap trinh vien nodejs, lap trinh vien node js
+
+# Testing: manual testing, automation, QA and QC remain separate groups
+software tester, nhan vien kiem thu phan mem
+manual tester, manual software tester, nhan vien kiem thu thu cong
+automation test engineer, test automation engineer, ky su kiem thu tu dong
+software development engineer in test, sdet, ky su phat trien phan mem kiem thu
+software quality assurance engineer, software qa engineer, ky su dam bao chat luong phan mem
+software quality control engineer, software qc engineer, ky su kiem soat chat luong phan mem
+performance test engineer, performance testing engineer, ky su kiem thu hieu nang
+
+# Delivery, platforms and reliability
+devops engineer, ky su devops
+devsecops engineer, ky su devsecops
+site reliability engineer, sre engineer, ky su dam bao do tin cay he thong
+platform engineer, ky su nen tang
+cloud engineer, ky su dien toan dam may
+build engineer, software build engineer, ky su build phan mem
+release engineer, software release engineer, ky su phat hanh phan mem
+
+# Architecture: software, solutions and cloud architecture are distinct
+software architect, kien truc su phan mem
+solution architect, solutions architect, kien truc su giai phap
+cloud architect, kien truc su dien toan dam may
+
+# Data and AI: related disciplines are not interchangeable
+data engineer, ky su du lieu
+data analyst, chuyen vien phan tich du lieu
+data scientist, nha khoa hoc du lieu
+analytics engineer, ky su phan tich du lieu
+machine learning engineer, ml engineer, ky su hoc may
+ai engineer, artificial intelligence engineer, ky su tri tue nhan tao
+mlops engineer, ky su mlops
+computer vision engineer, ky su thi giac may tinh
+natural language processing engineer, nlp engineer, ky su xu ly ngon ngu tu nhien
+
+# Software security and technical writing
+application security engineer, appsec engineer, ky su bao mat ung dung
+software security engineer, ky su bao mat phan mem
+software technical writer, technical writer for software, chuyen vien viet tai lieu ky thuat phan mem
+
+# Analysis and engineering management
+software business analyst, chuyen vien phan tich nghiep vu phan mem
+systems analyst, system analyst, chuyen vien phan tich he thong
+software engineering manager, software development manager, quan ly phat trien phan mem
