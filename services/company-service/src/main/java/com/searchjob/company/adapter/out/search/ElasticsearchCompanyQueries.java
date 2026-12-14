@@ -21,26 +21,17 @@ import tools.jackson.databind.*;
 public final class ElasticsearchCompanyQueries implements CompanyQueries {
   private final ProjectionClient elastic;
   private final ObjectMapper mapper;
+  private final AdminCompanyPostgresReader adminReader;
 
-  public ElasticsearchCompanyQueries(ProjectionClient elastic, ObjectMapper mapper) {
+  public ElasticsearchCompanyQueries(
+      ProjectionClient elastic, ObjectMapper mapper, AdminCompanyPostgresReader adminReader) {
     this.elastic = elastic;
     this.mapper = mapper;
+    this.adminReader = adminReader;
   }
 
   private CompanyResponse data(JsonNode source) {
     return mapper.treeToValue(source.path("model"), CompanyResponse.class);
-  }
-
-  private static UUID ownerId(JsonNode source) {
-    String raw = source.path("ownerId").asText("");
-    if (raw.isBlank()) {
-      return null;
-    }
-    try {
-      return UUID.fromString(raw.trim());
-    } catch (IllegalArgumentException ignored) {
-      return null;
-    }
   }
 
   public Optional<CompanyResponse> findById(UUID id) {
@@ -72,7 +63,7 @@ public final class ElasticsearchCompanyQueries implements CompanyQueries {
 
   @Override
   public Optional<AdminCompanyResponse> findAdminById(UUID id) {
-    return elastic.find(id).map(src -> AdminCompanyResponse.from(data(src), ownerId(src)));
+    return adminReader.findAdminById(id);
   }
 
   @Override
@@ -82,13 +73,7 @@ public final class ElasticsearchCompanyQueries implements CompanyQueries {
       UUID ownerUserId,
       String q,
       PageQuery page) {
-    var result = searchAdminSources(verificationStatus, status, ownerUserId, q, page);
-    return new PageResult<>(
-        result.sources().stream()
-            .map(src -> AdminCompanyResponse.from(data(src), ownerId(src)))
-            .toList(),
-        result.total(),
-        page);
+    return adminReader.listAdmin(verificationStatus, status, ownerUserId, q, page);
   }
 
   private ProjectionClient.Page searchAdminSources(

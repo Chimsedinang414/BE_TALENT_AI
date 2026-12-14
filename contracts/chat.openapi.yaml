@@ -23,7 +23,7 @@ info:
       candidate note, and message count) to `company-service` report moderation.
     - **Realtime STOMP WebSocket**: Connect to `/ws/chat` with `Authorization: Bearer <jwt>` in the
       STOMP `CONNECT` frame, subscribe to `/user/queue/chat`, and publish ephemeral typing events to
-      `/app/chat.typing` (throttled to 1 event per 3s; zero DB/Redis persistence).
+      `/app/chat.typing` (throttled to 1 event per 2s; zero DB/Redis persistence).
 security:
   - bearerAuth: []
 paths:
@@ -88,6 +88,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/conversations/unread-count:
     get:
       operationId: getChatUnreadCount
@@ -313,7 +315,7 @@ components:
         maxLength: 64
   responses:
     BadRequest:
-      description: Validation failed or closed conversation (`VALIDATION_FAILED`, `CONVERSATION_CLOSED`, `APPLICATION_CLOSED`)
+      description: Validation failed, message exceeds limit, or closed conversation (`VALIDATION_FAILED`, `MESSAGE_TOO_LONG`, `CONVERSATION_CLOSED`, `APPLICATION_CLOSED`)
       content:
         application/json:
           schema:
@@ -344,6 +346,12 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     TooManyRequests:
       description: Rate limit exceeded or awaiting candidate's first reply (`CHAT_RATE_LIMITED`, `CHAT_AWAITING_CANDIDATE_REPLY`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailable:
+      description: Upstream dependency temporarily unavailable (`UPSTREAM_UNAVAILABLE`)
       content:
         application/json:
           schema:

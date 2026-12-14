@@ -16,6 +16,7 @@ import com.searchjob.chat.domain.port.out.CompanyReportPort.SubmissionResult;
 import com.searchjob.chat.domain.port.out.MessageRepositoryPort.PersistMessageResult;
 import com.searchjob.chat.domain.port.out.OfflinePushNotificationPort.OfflinePushRequest;
 import com.searchjob.chat.domain.port.out.RealtimeChatPort.RealtimeChatEvent;
+import com.searchjob.chat.domain.port.out.RealtimeChatPort.RealtimeMessagePayload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -285,7 +286,9 @@ public class ChatApplicationService implements ConversationUseCase {
         RealtimeChatEvent newMsgEvent = new RealtimeChatEvent(
                 "MESSAGE_CREATED",
                 conversation.id(),
-                Map.of("message", persisted.message(), "conversationStatus", conversation.status().name()),
+                Map.of(
+                        "message", RealtimeMessagePayload.from(persisted.message()),
+                        "conversationStatus", conversation.status().name()),
                 now);
         ports.realtime().publishEventToUser(recipientId, newMsgEvent);
 

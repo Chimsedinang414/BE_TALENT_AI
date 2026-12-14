@@ -24,6 +24,8 @@ import com.searchjob.chat.domain.port.out.MessageRepositoryPort;
 import com.searchjob.chat.domain.port.out.MessageRepositoryPort.PersistMessageResult;
 import com.searchjob.chat.domain.port.out.OfflinePushNotificationPort;
 import com.searchjob.chat.domain.port.out.RealtimeChatPort;
+import com.searchjob.chat.domain.port.out.RealtimeChatPort.RealtimeChatEvent;
+import com.searchjob.chat.domain.port.out.RealtimeChatPort.RealtimeMessagePayload;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -111,6 +113,14 @@ class ChatApplicationServiceTest {
         assertThat(result.conversation().conversation().candidateUnreadCount()).isEqualTo(1);
         assertThat(result.conversation().conversation().expireAt()).isEqualTo(FIXED_NOW.plus(Duration.ofDays(90)));
         verify(offlinePush).notifyOfflineRecipientIfAllowed(any());
+
+        ArgumentCaptor<RealtimeChatEvent> eventCaptor = ArgumentCaptor.forClass(RealtimeChatEvent.class);
+        verify(realtime).publishEventToUser(eq(CANDIDATE_ID), eventCaptor.capture());
+        assertThat(eventCaptor.getValue().eventType()).isEqualTo("MESSAGE_CREATED");
+        assertThat(eventCaptor.getValue().payload()).isInstanceOf(Map.class);
+        Map<?, ?> eventPayload = (Map<?, ?>) eventCaptor.getValue().payload();
+        assertThat(eventPayload.get("message")).isInstanceOf(RealtimeMessagePayload.class);
+        assertThat(eventPayload.get("conversationStatus")).isEqualTo("PENDING_REPLY");
     }
 
     @Test

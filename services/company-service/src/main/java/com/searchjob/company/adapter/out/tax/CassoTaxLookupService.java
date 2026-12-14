@@ -12,14 +12,17 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 @Service
@@ -31,6 +34,19 @@ public class CassoTaxLookupService implements TaxLookup {
     private static final Pattern TAX_CODE_PATTERN = Pattern.compile("^[0-9]{10}(-[0-9]{3}|[0-9]{3})?$");
     private static final Pattern HOUSEHOLD_PATTERN = Pattern.compile("^[0-9]{12}$");
 
+    private static final List<String> INACTIVE_STATUS_KEYWORDS = List.of(
+            "ngừng",
+            "ngưng",
+            "giải thể",
+            "chấm dứt",
+            "đóng mã",
+            "thu hồi",
+            "inactive",
+            "closed",
+            "suspended",
+            "dissolved"
+    );
+
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
     private final String cassoApiUrl;
@@ -39,19 +55,33 @@ public class CassoTaxLookupService implements TaxLookup {
     private volatile String cachedAccessToken;
     private volatile long cachedAccessTokenExpiresAtMillis;
 
+    @Autowired
     public CassoTaxLookupService(
-            @org.springframework.beans.factory.annotation.Autowired(required = false) ObjectMapper objectMapper,
+            @Autowired(required = false) ObjectMapper objectMapper,
             @Value("${casso.api.url:https://openapi.casso.vn/idkit/v1}") String cassoApiUrl,
             @Value("${casso.app.id:${CASSO_APP_ID:}}") String cassoAppId,
             @Value("${casso.app.secret:${CASSO_APP_SECRET:}}") String cassoAppSecret) {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(4000);
-        factory.setReadTimeout(4000);
-        this.restTemplate = new RestTemplate(factory);
+        this(defaultRestTemplate(), objectMapper, cassoApiUrl, cassoAppId, cassoAppSecret);
+    }
+
+    CassoTaxLookupService(
+            RestTemplate restTemplate,
+            ObjectMapper objectMapper,
+            String cassoApiUrl,
+            String cassoAppId,
+            String cassoAppSecret) {
+        this.restTemplate = restTemplate;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper().findAndRegisterModules();
         this.cassoApiUrl = cassoApiUrl.endsWith("/") ? cassoApiUrl.substring(0, cassoApiUrl.length() - 1) : cassoApiUrl;
         this.cassoAppId = cassoAppId;
         this.cassoAppSecret = cassoAppSecret;
+    }
+
+    private static RestTemplate defaultRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(4000);
+        factory.setReadTimeout(4000);
+        return new RestTemplate(factory);
     }
 
     public BusinessTaxInfoResponse lookupBusiness(String rawTaxCode) {
@@ -77,8 +107,7 @@ public class CassoTaxLookupService implements TaxLookup {
         String requestUrl = cassoApiUrl + "/business/" + normalized;
 
         try {
-            HttpEntity<Void> entity = new HttpEntity<>(bearerHeaders());
-            ResponseEntity<String> response = restTemplate.exchange(requestUrl, HttpMethod.GET, entity, String.class);
+            ResponseEntity<String> response = exchangeWithAuthRetry(requestUrl);
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 JsonNode root = objectMapper.readTree(response.getBody());
@@ -90,6 +119,13 @@ public class CassoTaxLookupService implements TaxLookup {
 
                 return parseBusinessData(normalized, isBranch, data);
             }
+        } catch (HttpClientErrorException.NotFound e) {
+            throw CompanyException.notFound(
+                    "TAX_CODE_NOT_FOUND",
+                    "Không tìm thấy thông tin doanh nghiệp với mã số thuế " + normalized
+            );
+        } catch (CompanyException e) {
+            throw e;
         } catch (Exception e) {
             log.warn("Casso IDKit lookup failed for taxCode {} ({}: {})",
                     normalized, e.getClass().getSimpleName(), e.getMessage());
@@ -117,8 +153,7 @@ public class CassoTaxLookupService implements TaxLookup {
 
         try {
             String requestUrl = cassoApiUrl + "/business/" + normalized + "/industries";
-            ResponseEntity<String> response = restTemplate.exchange(
-                    requestUrl, HttpMethod.GET, new HttpEntity<>(bearerHeaders()), String.class);
+            ResponseEntity<String> response = exchangeWithAuthRetry(requestUrl);
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 JsonNode root = objectMapper.readTree(response.getBody());
                 JsonNode data = root.has("data") ? root.get("data") : root;
@@ -142,6 +177,13 @@ public class CassoTaxLookupService implements TaxLookup {
                 }
                 return industries;
             }
+        } catch (HttpClientErrorException.NotFound e) {
+            throw CompanyException.notFound(
+                    "TAX_CODE_NOT_FOUND",
+                    "Không tìm thấy thông tin ngành nghề cho mã số thuế " + normalized
+            );
+        } catch (CompanyException e) {
+            throw e;
         } catch (Exception e) {
             log.warn("Casso industry lookup failed for taxCode {} ({}: {})",
                     normalized, e.getClass().getSimpleName(), e.getMessage());
@@ -182,12 +224,18 @@ public class CassoTaxLookupService implements TaxLookup {
         String requestUrl = cassoApiUrl.replace("/idkit/v1", "") + "/idkit/v1/household/" + normalized;
 
         try {
-            HttpEntity<Void> entity = new HttpEntity<>(bearerHeaders());
-            ResponseEntity<String> response = restTemplate.exchange(requestUrl, HttpMethod.GET, entity, String.class);
+            ResponseEntity<String> response = exchangeWithAuthRetry(requestUrl);
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 JsonNode root = objectMapper.readTree(response.getBody());
-                JsonNode data = root.has("data") ? root.get("data") : root;
+                JsonNode data = root.has("data")
+                        ? root.get("data")
+                        : root.has("household")
+                                ? root.get("household")
+                                : root.has("business")
+                                        ? root.get("business")
+                                        : root;
+                String status = data.path("status").asText("Đang hoạt động");
 
                 return new HouseholdBusinessResponse(
                         normalized,
@@ -195,10 +243,17 @@ public class CassoTaxLookupService implements TaxLookup {
                         data.path("ownerName").asText(data.path("representative").asText("Chủ hộ kinh doanh")),
                         data.path("address").asText("Địa chỉ đăng ký kinh doanh"),
                         data.path("taxDepartment").asText("Chi cục Thuế khu vực"),
-                        data.path("status").asText("Đang hoạt động"),
-                        data.path("isActive").asBoolean(true)
+                        status,
+                        resolveIsActive(data, status)
                 );
             }
+        } catch (HttpClientErrorException.NotFound e) {
+            throw CompanyException.notFound(
+                    "HOUSEHOLD_NOT_FOUND",
+                    "Không tìm thấy thông tin hộ kinh doanh với mã số " + normalized
+            );
+        } catch (CompanyException e) {
+            throw e;
         } catch (Exception e) {
             log.warn("Casso IDKit lookup failed for household-business {} ({})",
                     normalized, e.getMessage());
@@ -215,16 +270,30 @@ public class CassoTaxLookupService implements TaxLookup {
                 && cassoAppSecret != null && !cassoAppSecret.isBlank();
     }
 
-    private HttpHeaders bearerHeaders() {
+    private ResponseEntity<String> exchangeWithAuthRetry(String requestUrl) {
+        try {
+            return restTemplate.exchange(requestUrl, HttpMethod.GET, new HttpEntity<>(bearerHeaders(false)), String.class);
+        } catch (HttpClientErrorException.Unauthorized unauthorized) {
+            invalidateAccessToken();
+            return restTemplate.exchange(requestUrl, HttpMethod.GET, new HttpEntity<>(bearerHeaders(true)), String.class);
+        }
+    }
+
+    private HttpHeaders bearerHeaders(boolean forceRefresh) {
         HttpHeaders headers = new HttpHeaders();
         headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
-        headers.setBearerAuth(getAccessToken());
+        headers.setBearerAuth(getAccessToken(forceRefresh));
         return headers;
     }
 
-    private synchronized String getAccessToken() {
+    private synchronized void invalidateAccessToken() {
+        cachedAccessToken = null;
+        cachedAccessTokenExpiresAtMillis = 0L;
+    }
+
+    private synchronized String getAccessToken(boolean forceRefresh) {
         long now = System.currentTimeMillis();
-        if (cachedAccessToken != null && cachedAccessTokenExpiresAtMillis > now + 60_000L) {
+        if (!forceRefresh && cachedAccessToken != null && cachedAccessTokenExpiresAtMillis > now + 60_000L) {
             return cachedAccessToken;
         }
 
@@ -296,7 +365,7 @@ public class CassoTaxLookupService implements TaxLookup {
         String address = data.path("address").asText("Địa chỉ chưa cập nhật");
         String taxDepartment = data.path("taxDepartment").asText(data.path("managingDepartment").asText("Cơ quan thuế quản lý"));
         String status = data.path("status").asText("Đang hoạt động (đã được cấp GCN ĐKT)");
-        boolean isActive = data.path("isActive").asBoolean(true);
+        boolean isActive = resolveIsActive(data, status);
         String representative = data.path("representative").asText(data.path("legalRepresentative").asText(null));
         String foundedDate = data.path("foundedDate").asText(data.path("registrationDate").asText(null));
 
@@ -334,6 +403,22 @@ public class CassoTaxLookupService implements TaxLookup {
                 mainIndustry,
                 industries
         );
+    }
+
+    private static boolean resolveIsActive(JsonNode data, String status) {
+        if (data.has("isActive") && !data.get("isActive").isNull()) {
+            return data.get("isActive").asBoolean();
+        }
+        if (status == null || status.isBlank()) {
+            return true;
+        }
+        String normalizedStatus = status.toLowerCase(Locale.ROOT);
+        for (String keyword : INACTIVE_STATUS_KEYWORDS) {
+            if (normalizedStatus.contains(keyword)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private BusinessTaxInfoResponse generateFallbackBusinessInfo(String taxCode, boolean isBranch) {

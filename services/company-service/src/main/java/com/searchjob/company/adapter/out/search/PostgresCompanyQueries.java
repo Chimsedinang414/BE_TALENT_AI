@@ -23,12 +23,17 @@ public class PostgresCompanyQueries implements CompanyQueries {
   private final CompanyRepository entities;
   private final CompanyProjectionSource source;
   private final ObjectMapper mapper;
+  private final AdminCompanyPostgresReader adminReader;
 
   public PostgresCompanyQueries(
-      CompanyRepository entities, CompanyProjectionSource source, ObjectMapper mapper) {
+      CompanyRepository entities,
+      CompanyProjectionSource source,
+      ObjectMapper mapper,
+      AdminCompanyPostgresReader adminReader) {
     this.entities = entities;
     this.source = source;
     this.mapper = mapper;
+    this.adminReader = adminReader;
   }
 
   public Optional<CompanyResponse> findById(UUID id) {
@@ -57,9 +62,7 @@ public class PostgresCompanyQueries implements CompanyQueries {
 
   @Override
   public Optional<AdminCompanyResponse> findAdminById(UUID id) {
-    return entities
-        .findById(id)
-        .flatMap(e -> findById(e.getId()).map(r -> AdminCompanyResponse.from(r, e.getUserId())));
+    return adminReader.findAdminById(id);
   }
 
   @Override
@@ -69,16 +72,7 @@ public class PostgresCompanyQueries implements CompanyQueries {
       UUID ownerUserId,
       String q,
       PageQuery page) {
-    var result =
-        entities.findAll(
-            CompanySpecification.adminFilter(verificationStatus, status, ownerUserId, q),
-            PageMapping.pageable(page));
-    return new PageResult<>(
-        result.getContent().stream()
-            .map(e -> AdminCompanyResponse.from(findById(e.getId()).orElseThrow(), e.getUserId()))
-            .toList(),
-        result.getTotalElements(),
-        page);
+    return adminReader.listAdmin(verificationStatus, status, ownerUserId, q, page);
   }
 
   public PageResult<CompanySearchResponse> search(CompanySearchRequest request, PageQuery page) {
