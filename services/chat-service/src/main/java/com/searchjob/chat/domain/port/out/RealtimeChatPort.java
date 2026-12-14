@@ -1,5 +1,8 @@
 package com.searchjob.chat.domain.port.out;
 
+import com.searchjob.chat.domain.model.ChatMessage;
+import com.searchjob.chat.domain.model.MessageType;
+
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Set;
@@ -24,4 +27,28 @@ public interface RealtimeChatPort {
             Object payload,
             Instant timestamp
     ) {}
+
+    /**
+     * Wire-safe message projection aligned with REST {@code MessageResponse} (omits internal TTL {@code expireAt}).
+     */
+    record RealtimeMessagePayload(
+            String id,
+            String conversationId,
+            String senderId,
+            String clientMessageId,
+            MessageType type,
+            String content,
+            Instant createdAt
+    ) {
+        public static RealtimeMessagePayload from(ChatMessage message) {
+            return new RealtimeMessagePayload(
+                    message.id(),
+                    message.conversationId(),
+                    message.senderId(),
+                    message.clientMessageId(),
+                    message.type(),
+                    message.content(),
+                    message.createdAt());
+        }
+    }
 }

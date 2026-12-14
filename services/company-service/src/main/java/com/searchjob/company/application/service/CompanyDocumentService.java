@@ -15,6 +15,7 @@ import com.searchjob.company.domain.model.Company;
 import com.searchjob.company.domain.model.CompanyDocument;
 import com.searchjob.company.domain.model.CompanyDocumentType;
 import com.searchjob.company.domain.model.DocumentVerificationStatus;
+import com.searchjob.company.domain.model.VerificationStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -85,6 +86,12 @@ public class CompanyDocumentService implements CompanyDocumentUseCase {
         document.setStatus(DocumentVerificationStatus.PENDING);
 
         CompanyDocument saved = documentRepository.save(document);
+
+        if (company.getVerificationStatus() == VerificationStatus.UNVERIFIED
+                || company.getVerificationStatus() == VerificationStatus.REJECTED) {
+            company.setVerificationStatus(VerificationStatus.PENDING);
+            companyRepository.saveAndFlush(company);
+        }
 
         auditLogService.record(
                 userId,

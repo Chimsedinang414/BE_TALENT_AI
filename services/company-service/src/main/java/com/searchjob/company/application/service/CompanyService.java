@@ -125,15 +125,15 @@ public class CompanyService implements CompanyCommandUseCase {
       throw new CompanyException(
           FailureType.BAD_REQUEST, "VALIDATION_FAILED", "Decision must be VERIFIED or REJECTED");
     }
-    Company company = find(companyId);
+    Company company = findForUpdate(companyId);
     if (company.isSuspended()) {
       throw new CompanyException(
           FailureType.CONFLICT,
           "COMPANY_SUSPENDED",
           "Suspended company must be restored before verification decision");
     }
-    if (company.getVerificationStatus() != VerificationStatus.PENDING) {
-      throw invalidTransition();
+    if (company.getVerificationStatus() == status) {
+      return response(company);
     }
     company.setVerificationStatus(status);
     Company saved = companies.saveAndFlush(company);
@@ -145,8 +145,7 @@ public class CompanyService implements CompanyCommandUseCase {
   public CompanyResponse suspendCompany(UUID companyId, UUID adminId, String reason, RequestContext context) {
     String normalizedReason = normalizeReason(reason);
     Objects.requireNonNull(auditLogWriter, "Audit logging is required for company moderation");
-    Company company = companies.findByIdForUpdate(companyId)
-        .orElseThrow(() -> CompanyException.notFound("COMPANY_NOT_FOUND", "Company not found"));
+    Company company = findForUpdate(companyId);
     if (company.isSuspended()) {
       throw new CompanyException(
           FailureType.CONFLICT, "COMPANY_ALREADY_SUSPENDED", "Company is already suspended");
@@ -171,8 +170,7 @@ public class CompanyService implements CompanyCommandUseCase {
   public CompanyResponse restoreCompany(UUID companyId, UUID adminId, String reason, RequestContext context) {
     String normalizedReason = normalizeReason(reason);
     Objects.requireNonNull(auditLogWriter, "Audit logging is required for company moderation");
-    Company company = companies.findByIdForUpdate(companyId)
-        .orElseThrow(() -> CompanyException.notFound("COMPANY_NOT_FOUND", "Company not found"));
+    Company company = findForUpdate(companyId);
     if (!company.isSuspended()) {
       throw new CompanyException(
           FailureType.CONFLICT, "COMPANY_NOT_SUSPENDED", "Company is not suspended");
@@ -217,9 +215,9 @@ public class CompanyService implements CompanyCommandUseCase {
             () -> CompanyException.notFound("COMPANY_NOT_FOUND", "Company profile not found"));
   }
 
-  private Company find(UUID id) {
+  private Company findForUpdate(UUID id) {
     return companies
-        .findById(id)
+        .findByIdForUpdate(id)
         .orElseThrow(() -> CompanyException.notFound("COMPANY_NOT_FOUND", "Company not found"));
   }
 

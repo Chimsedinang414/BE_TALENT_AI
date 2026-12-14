@@ -246,7 +246,7 @@ class CompanyApiTests {
     }
 
     @Test
-    void verificationRequiresSubmissionAndAdminAndResetsOnLegalIdentityChange() throws Exception {
+    void verificationSupportsFlexibleAdminDecisionsIdempotencyAndResetsOnLegalIdentityChange() throws Exception {
         String recruiter = token(UUID.randomUUID(), "RECRUITER");
         String id = create(recruiter, "TAX-VERIFY");
         String path = "/api/v1/admin/companies/" + id + "/verification";
@@ -254,9 +254,10 @@ class CompanyApiTests {
         mvc.perform(patch(path).header("Authorization", recruiter)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"VERIFIED\"}"))
                 .andExpect(status().isForbidden());
+        // Admin can reject or verify even before recruiter explicitly submits verification.
         mvc.perform(patch(path).header("Authorization", admin)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"VERIFIED\"}"))
-                .andExpect(status().isConflict());
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"REJECTED\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationStatus").value("REJECTED"));
         mvc.perform(post(OWN + "/verification").header("Authorization", recruiter))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationStatus").value("PENDING"));
         mvc.perform(post(OWN + "/verification").header("Authorization", recruiter))
@@ -264,6 +265,10 @@ class CompanyApiTests {
         mvc.perform(patch(path).header("Authorization", admin)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PENDING\"}"))
                 .andExpect(status().isBadRequest());
+        mvc.perform(patch(path).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"VERIFIED\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationStatus").value("VERIFIED"));
+        // Repeating the same admin verification decision is idempotent.
         mvc.perform(patch(path).header("Authorization", admin)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"VERIFIED\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationStatus").value("VERIFIED"));
@@ -280,11 +285,10 @@ class CompanyApiTests {
         mvc.perform(put(OWN).header("Authorization", recruiter)
                         .contentType(MediaType.APPLICATION_JSON).content(profile("TAX-VERIFY")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationStatus").value("UNVERIFIED"));
-        mvc.perform(post(OWN + "/verification").header("Authorization", recruiter))
-                .andExpect(status().isOk());
+        // Admin can directly verify an UNVERIFIED company as well.
         mvc.perform(patch(path).header("Authorization", admin)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"VERIFIED\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationStatus").value("VERIFIED"));
         mvc.perform(put(OWN).header("Authorization", recruiter)
                         .contentType(MediaType.APPLICATION_JSON).content(profile("TAX-VERIFY-NEW")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationStatus").value("UNVERIFIED"));
