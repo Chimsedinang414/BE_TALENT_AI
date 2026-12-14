@@ -51,6 +51,7 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD:?Set MONGO_ADMIN_PASSWORD in .env}
       PROFILE_DB_PASSWORD: ${PROFILE_DB_PASSWORD:?Set PROFILE_DB_PASSWORD in .env}
       NTF_DB_PASSWORD: ${NTF_DB_PASSWORD:?Set NTF_DB_PASSWORD in .env}
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD:-}
     volumes:
       - mongodb_data:/data/db
       - ./infrastructure/scripts/db-init:/docker-entrypoint-initdb.d:ro

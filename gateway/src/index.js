@@ -27,6 +27,7 @@ const attachNotificationWebSocketProxy = require('./middleware/notificationWebSo
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const NOTIFICATION_SERVICE_URL = process.env.NTF_SERVICE_URL || 'http://localhost:3007';
+const CHAT_SERVICE_URL = process.env.CHAT_SERVICE_URL || 'http://localhost:3010';
 const MAX_BODY_BYTES = parseInt(process.env.GATEWAY_MAX_BODY_BYTES || String(10 * 1024 * 1024), 10);
 
 // Trust 1 reverse-proxy hop (Nginx / Cloudflare / ALB) so rate limiter uses real client IP
@@ -208,7 +209,10 @@ if (require.main === module) {
   const server = http.createServer(app);
   // Keep upgraded WebSocket connections open; application heartbeats own liveness.
   server.timeout = 0;
-  attachNotificationWebSocketProxy(server, NOTIFICATION_SERVICE_URL);
+  attachNotificationWebSocketProxy(server, {
+    '/ws/notifications': NOTIFICATION_SERVICE_URL,
+    '/ws/chat': CHAT_SERVICE_URL,
+  });
 
   server.listen(PORT, () => {
     console.log(JSON.stringify({
