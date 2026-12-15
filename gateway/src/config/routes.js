@@ -15,6 +15,7 @@ const services = {
   pay:     process.env.PAY_SERVICE_URL     || 'http://localhost:3008',
   sub:     process.env.SUB_SERVICE_URL     || 'http://localhost:3009',
   chat:    process.env.CHAT_SERVICE_URL    || 'http://localhost:3010',
+  blog:    process.env.BLOG_SERVICE_URL    || 'http://localhost:3011',
 };
 
 /**
@@ -25,6 +26,8 @@ const routes = [
   { prefix: '/api/v1/admin/users',     target: services.auth    },
   { prefix: '/api/v1/admin/companies', target: services.company },
   { prefix: '/api/v1/admin/jobs',      target: services.jobs    },
+  { prefix: '/api/v1/admin/blog',        target: services.blog    },
+  { prefix: '/api/v1/blog',              target: services.blog    },
   { prefix: '/api/v1/auth',              target: services.auth    },
   { prefix: '/api/v1/me',                target: services.auth    },
   { prefix: '/api/v1/candidate/interviews', target: services.app    },

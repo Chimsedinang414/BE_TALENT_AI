@@ -66,4 +66,16 @@ describe('Gateway route ordering', () => {
     expect(route).toBeDefined();
     expect(route.target).toBe(services.chat);
   });
+
+  test.each([
+    '/api/v1/blog/posts',
+    '/api/v1/blog/posts/chuan-bi-phong-van',
+    '/api/v1/blog/categories',
+    '/api/v1/admin/blog/posts/post-id/publish',
+    '/api/v1/admin/blog/categories',
+    '/api/v1/admin/blog/media',
+  ])('routes %s to blog-service', (path) => {
+    const route = routes.find((r) => path === r.prefix || path.startsWith(`${r.prefix}/`));
+    expect(route?.target).toBe(services.blog);
+  });
 });
