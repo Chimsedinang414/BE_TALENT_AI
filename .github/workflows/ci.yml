@@ -89,6 +89,10 @@ jobs:
             chat-service:
               - 'services/chat-service/**'
               - 'shared/**'
+            blog-service:
+              - 'services/blog-service/**'
+              - 'contracts/blog.openapi.yaml'
+              - 'infrastructure/scripts/db-init/V008__blog_schema_and_indexes.js'
             ci-config:
               - '.github/workflows/ci.yml'
               - 'docker-compose.yml'
@@ -124,6 +128,7 @@ jobs:
             ["payment-service"]="services/payment-service"
             ["subscription-service"]="services/subscription-service"
             ["chat-service"]="services/chat-service"
+            ["blog-service"]="services/blog-service"
           )
 
           declare -A CHANGED=(
@@ -136,11 +141,12 @@ jobs:
             ["payment-service"]="${{ steps.filter.outputs.payment-service }}"
             ["subscription-service"]="${{ steps.filter.outputs.subscription-service }}"
             ["chat-service"]="${{ steps.filter.outputs.chat-service }}"
+            ["blog-service"]="${{ steps.filter.outputs.blog-service }}"
           )
 
           INCLUDE_JSON="["
           FIRST=true
-          for SVC in auth-service profile-service company-service job-posting-service application-service notification-service payment-service subscription-service chat-service; do
+          for SVC in auth-service profile-service company-service job-posting-service application-service notification-service payment-service subscription-service chat-service blog-service; do
             if [[ "$FORCE_ALL" == "true" ]] || [[ "${CHANGED[$SVC]}" == "true" ]]; then
               if [[ "$FIRST" == "false" ]]; then
                 INCLUDE_JSON+=","

@@ -1,5 +1,6 @@
 package com.searchjob.chat.adapter.out.persistence.document;
 
+import com.searchjob.chat.domain.model.InterviewUpdate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
@@ -29,6 +30,8 @@ public class MessageDocument {
 
     @Field("content")
     public String content;
+
+    public InterviewUpdate interview;
 
     @Field("createdAt")
     public Instant createdAt;

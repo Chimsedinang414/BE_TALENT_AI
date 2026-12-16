@@ -8,6 +8,10 @@ import com.searchjob.chat.domain.model.ApplicationContext;
 import com.searchjob.chat.domain.model.ChatMessage;
 import com.searchjob.chat.domain.model.Conversation;
 import com.searchjob.chat.domain.model.CursorPage;
+import com.searchjob.chat.domain.model.ConversationStatus;
+import com.searchjob.chat.domain.model.InterviewUpdate;
+import com.searchjob.chat.domain.model.MessageType;
+import com.searchjob.chat.domain.model.TimeOrderedIdGenerator;
 import com.searchjob.chat.domain.model.UnreadSummary;
 import com.searchjob.chat.domain.port.in.ConversationUseCase;
 import com.searchjob.chat.domain.port.out.ChatBlockRepositoryPort;
@@ -23,6 +27,8 @@ import org.springframework.dao.DuplicateKeyException;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -103,6 +109,44 @@ public class ChatApplicationService implements ConversationUseCase {
     @Override
     public UnreadSummary getUnreadSummary(String userId) {
         return ports.conversations().countUnreadByUser(userId);
+    }
+
+    @Override
+    public void postInterviewUpdate(InterviewEvent event) {
+        Conversation chat = ports.conversations().findByApplicationId(event.applicationId()).orElse(null);
+        Instant now = clock.instant();
+        if (chat == null || chat.status() == ConversationStatus.CLOSED || !chat.expireAt().isAfter(now)
+                || !chat.companyId().equals(event.companyId()) || !chat.jobId().equals(event.jobId())
+                || !chat.recruiterId().equals(event.recruiterId()) || !chat.candidateId().equals(event.candidateId())
+                || ports.blocks().isBlocked(chat.candidateId(), chat.recruiterId())) {
+            return;
+        }
+
+        InterviewUpdate update = event.update();
+        String key = "iv:" + update.interviewId() + ":" + update.version();
+        ChatMessage message = new ChatMessage(TimeOrderedIdGenerator.nextId(), chat.id(), "system", key,
+                MessageType.SYSTEM, interviewText(update), now, now.plus(policy.activeRetention()), update);
+        ChatMessage stored = ports.messages().saveIdempotent(message).message();
+        boolean response = update.eventType().equals("interview.responded");
+        if (!ports.conversations().recordInterviewMessage(stored, response)) return;
+
+        var live = new RealtimeChatEvent("MESSAGE_CREATED", chat.id(),
+                Map.of("message", RealtimeMessagePayload.from(stored), "conversationStatus", chat.status().name()), now);
+        ports.realtime().publishEventToUser(chat.recruiterId(), live);
+        ports.realtime().publishEventToUser(chat.candidateId(), live);
+    }
+
+    private static String interviewText(InterviewUpdate update) {
+        String title = switch (update.eventType()) {
+            case "interview.invited" -> "Lời mời phỏng vấn";
+            case "interview.cancelled" -> "Đã hủy lịch phỏng vấn";
+            case "interview.responded" -> update.status().equals("accepted")
+                    ? "Ứng viên đã xác nhận lịch phỏng vấn" : "Ứng viên đã từ chối lịch phỏng vấn";
+            default -> "Đã cập nhật lịch phỏng vấn";
+        };
+        var format = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.of(update.timezone()));
+        return title + " · " + format.format(update.startTime()) + " – " + format.format(update.endTime())
+                + " (" + update.timezone() + ")" + (update.mode().equals("online") ? " · Trực tuyến" : " · Trực tiếp");
     }
 
     @Override

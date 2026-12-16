@@ -1,0 +1,455 @@
+openapi: 3.0.3
+info:
+  title: TalentAI Blog API
+  version: 1.0.0
+servers:
+  - url: /
+paths:
+  /api/v1/blog/posts:
+    get:
+      operationId: listPublishedPosts
+      tags: [Blog]
+      summary: List published posts, newest first
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: category
+          in: query
+          description: Category slug. An unknown category returns an empty page.
+          schema: { type: string, maxLength: 160, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' }
+      responses:
+        '200':
+          description: A page of published posts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicPostPage' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/blog/posts/{slug}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getPublishedPost
+      tags: [Blog]
+      summary: Read a published post by its slug
+      responses:
+        '200':
+          description: Published post with rendered content
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicPostDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/blog/categories:
+    get:
+      operationId: listBlogCategories
+      tags: [Blog]
+      summary: List category filters
+      responses:
+        '200':
+          description: Categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Category' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/admin/blog/posts:
+    get:
+      operationId: listAdminBlogPosts
+      tags: [Admin Blog]
+      summary: List posts across all publication states
+      security: &adminSecurity
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/PostStatus' }
+      responses:
+        '200':
+          description: A page of posts for admins
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPostPage' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createBlogPost
+      tags: [Admin Blog]
+      summary: Create a draft
+      security: *adminSecurity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePost' }
+      responses:
+        '201':
+          description: Draft created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPostDetail' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/blog/posts/{id}:
+    parameters: &idParameter
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getAdminBlogPost
+      tags: [Admin Blog]
+      summary: Read an editable post and its action history
+      security: *adminSecurity
+      responses:
+        '200': { $ref: '#/components/responses/AdminPost' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateBlogPost
+      tags: [Admin Blog]
+      summary: Edit a post, including content already published
+      description: Omitted fields are preserved. Send null for categoryId or coverImageId to clear the reference.
+      security: *adminSecurity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdatePost' }
+      responses: &postWriteResponses
+        '200': { $ref: '#/components/responses/AdminPost' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/blog/posts/{id}/publish:
+    parameters: *idParameter
+    post:
+      operationId: publishBlogPost
+      tags: [Admin Blog]
+      summary: Publish a draft or republish a hidden post
+      security: *adminSecurity
+      requestBody: &versionBody
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Version' }
+      responses: *postWriteResponses
+  /api/v1/admin/blog/posts/{id}/hide:
+    parameters: *idParameter
+    post:
+      operationId: hideBlogPost
+      tags: [Admin Blog]
+      summary: Remove a published post from public view
+      security: *adminSecurity
+      requestBody: *versionBody
+      responses: *postWriteResponses
+  /api/v1/admin/blog/categories:
+    get:
+      operationId: listAdminBlogCategories
+      tags: [Admin Blog]
+      summary: List categories with versions and actor details
+      security: *adminSecurity
+      responses:
+        '200':
+          description: Categories for admins
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AdminCategory' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createBlogCategory
+      tags: [Admin Blog]
+      summary: Create a category
+      security: *adminSecurity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCategory' }
+      responses:
+        '201':
+          description: Category created
+          content: &adminCategory
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCategory' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/admin/blog/categories/{id}:
+    parameters: *idParameter
+    patch:
+      operationId: updateBlogCategory
+      tags: [Admin Blog]
+      summary: Rename a category while retaining its slug
+      security: *adminSecurity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCategory' }
+      responses:
+        '200':
+          description: Category updated
+          content: *adminCategory
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/blog/media:
+    post:
+      operationId: uploadBlogCover
+      tags: [Admin Blog]
+      summary: Upload a JPEG, PNG, or WebP cover
+      security: *adminSecurity
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Uploaded image. Set coverImageId to the returned id when saving a post.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CoverImage' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413':
+          description: Upload exceeds the size limit
+          content: &errorContent
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '502':
+          description: Cloudinary upload failed or Cloudinary is not configured
+          content: *errorContent
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The admin API requires the ADMIN role.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, default: 1, minimum: 1, maximum: 10000 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
+  responses:
+    Invalid:
+      description: Invalid request or missing publication requirements
+      content: *errorContent
+    Unauthorized:
+      description: Missing, invalid, expired, or revoked access token
+      content: *errorContent
+    Forbidden:
+      description: Admin role required
+      content: *errorContent
+    NotFound:
+      description: Resource not found
+      content: *errorContent
+    Conflict:
+      description: VERSION_CONFLICT, SLUG_ALREADY_EXISTS, SLUG_LOCKED, or INVALID_POST_STATUS
+      content: *errorContent
+    AdminPost:
+      description: Post and action history for admins
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AdminPostDetail' }
+  schemas:
+    PostStatus:
+      type: string
+      enum: [DRAFT, PUBLISHED, HIDDEN]
+    Version:
+      type: object
+      required: [version]
+      properties:
+        version: &version { type: integer, format: int64, minimum: 0 }
+    CreatePost:
+      type: object
+      required: [title]
+      properties:
+        title: &title { type: string, minLength: 1, maxLength: 200 }
+        slug: &slug { type: string, maxLength: 160, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' }
+        excerpt: &excerpt { type: string, maxLength: 500 }
+        contentMarkdown: &markdown { type: string, maxLength: 100000 }
+        categoryId: &nullableId { type: string, format: uuid, nullable: true }
+        coverImageId: *nullableId
+    UpdatePost:
+      type: object
+      required: [version]
+      properties:
+        version: *version
+        title: *title
+        slug: *slug
+        excerpt: *excerpt
+        contentMarkdown: *markdown
+        categoryId: *nullableId
+        coverImageId: *nullableId
+    CreateCategory:
+      type: object
+      required: [name]
+      properties:
+        name: &categoryName { type: string, minLength: 1, maxLength: 100 }
+    UpdateCategory:
+      type: object
+      required: [version, name]
+      properties:
+        version: *version
+        name: *categoryName
+    CoverImage:
+      type: object
+      nullable: true
+      required: [id, url, width, height]
+      properties:
+        id: &uuid { type: string, format: uuid }
+        url: { type: string, format: uri }
+        width: { type: integer, minimum: 1 }
+        height: { type: integer, minimum: 1 }
+    Category:
+      type: object
+      nullable: true
+      required: [id, name, slug]
+      properties:
+        id: *uuid
+        name: *categoryName
+        slug: *slug
+    AdminCategory:
+      type: object
+      required: [id, name, slug, version, createdBy, updatedBy, createdAt, updatedAt]
+      properties:
+        id: *uuid
+        name: *categoryName
+        slug: *slug
+        version: *version
+        createdBy: *uuid
+        updatedBy: *uuid
+        createdAt: &dateTime { type: string, format: date-time }
+        updatedAt: *dateTime
+    PublicPost:
+      type: object
+      required: [id, title, slug, excerpt, coverImage, category, firstPublishedAt]
+      properties:
+        id: *uuid
+        title: *title
+        slug: *slug
+        excerpt: { type: string, nullable: true }
+        coverImage: { $ref: '#/components/schemas/CoverImage' }
+        category: { $ref: '#/components/schemas/Category' }
+        firstPublishedAt: *dateTime
+    PublicPostDetail:
+      allOf:
+        - $ref: '#/components/schemas/PublicPost'
+        - type: object
+          required: [contentHtml]
+          properties:
+            contentHtml: &html { type: string }
+    AdminPost:
+      type: object
+      required: [id, title, slug, excerpt, coverImage, category, status, version, firstPublishedAt, updatedAt]
+      properties:
+        id: *uuid
+        title: *title
+        slug: *slug
+        excerpt: { type: string, nullable: true }
+        coverImage: { $ref: '#/components/schemas/CoverImage' }
+        category: { $ref: '#/components/schemas/Category' }
+        firstPublishedAt: { type: string, format: date-time, nullable: true }
+        status: { $ref: '#/components/schemas/PostStatus' }
+        version: *version
+        updatedAt: *dateTime
+    AdminPostDetail:
+      allOf:
+        - $ref: '#/components/schemas/AdminPost'
+        - type: object
+          required: [contentMarkdown, contentHtml, coverImageId, categoryId, createdBy, createdAt, updatedBy, history]
+          properties:
+            contentMarkdown: *markdown
+            contentHtml: *html
+            coverImageId: *nullableId
+            categoryId: *nullableId
+            createdBy: *uuid
+            createdAt: *dateTime
+            updatedBy: *uuid
+            history:
+              type: array
+              items:
+                type: object
+                required: [action, actorId, occurredAt, version, fromStatus, toStatus]
+                properties:
+                  action: { type: string, enum: [CREATED, UPDATED, PUBLISHED, HIDDEN] }
+                  actorId: *uuid
+                  occurredAt: *dateTime
+                  version: *version
+                  fromStatus: { type: string, nullable: true, enum: [DRAFT, PUBLISHED, HIDDEN, null] }
+                  toStatus: { $ref: '#/components/schemas/PostStatus' }
+    Pagination:
+      type: object
+      required: [page, pageSize, totalItems, totalPages]
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        totalItems: { type: integer, format: int64 }
+        totalPages: { type: integer }
+    PublicPostPage:
+      type: object
+      required: [items, meta]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PublicPost' }
+        meta: { $ref: '#/components/schemas/Pagination' }
+    AdminPostPage:
+      type: object
+      required: [items, meta]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminPost' }
+        meta: { $ref: '#/components/schemas/Pagination' }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, timestamp]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            timestamp: *dateTime
+            fieldErrors:
+              type: array
+              items:
+                type: object
+                required: [field, code, message]
+                properties:
+                  field: { type: string }
+                  code: { type: string }
+                  message: { type: string }

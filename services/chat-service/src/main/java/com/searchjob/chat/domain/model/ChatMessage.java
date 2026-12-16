@@ -13,7 +13,8 @@ public record ChatMessage(
         MessageType type,
         String content,
         Instant createdAt,
-        Instant expireAt
+        Instant expireAt,
+        InterviewUpdate interview
 ) {
     public static final int MAX_CONTENT_LENGTH = 2000;
 
@@ -32,7 +33,8 @@ public record ChatMessage(
                 MessageType.TEXT,
                 sanitizedContent,
                 now,
-                expireAt
+                expireAt,
+                null
         );
     }
 }

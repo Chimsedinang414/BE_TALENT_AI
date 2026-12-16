@@ -4,6 +4,26 @@
   "version": "0.3.0"
   "description": "REST contract for recruiter CRUD, lifecycle, public search, saved jobs and catalogs. Company subscription allowances support durable hot-post activation; mobile ZaloPay checkout and company subscription/order APIs are documented separately. Admin job categories support optional company industry parents and industry-deletion events. All time values are ISO-8601 UTC. An Authorization header, if supplied on public routes, must still contain a valid access token."
 "paths":
+  /api/v1/blog/posts:
+    $ref: './blog.openapi.yaml#/paths/~1api~1v1~1blog~1posts'
+  /api/v1/blog/posts/{slug}:
+    $ref: './blog.openapi.yaml#/paths/~1api~1v1~1blog~1posts~1{slug}'
+  /api/v1/blog/categories:
+    $ref: './blog.openapi.yaml#/paths/~1api~1v1~1blog~1categories'
+  /api/v1/admin/blog/posts:
+    $ref: './blog.openapi.yaml#/paths/~1api~1v1~1admin~1blog~1posts'
+  /api/v1/admin/blog/posts/{id}:
+    $ref: './blog.openapi.yaml#/paths/~1api~1v1~1admin~1blog~1posts~1{id}'
+  /api/v1/admin/blog/posts/{id}/publish:
+    $ref: './blog.openapi.yaml#/paths/~1api~1v1~1admin~1blog~1posts~1{id}~1publish'
+  /api/v1/admin/blog/posts/{id}/hide:
+    $ref: './blog.openapi.yaml#/paths/~1api~1v1~1admin~1blog~1posts~1{id}~1hide'
+  /api/v1/admin/blog/categories:
+    $ref: './blog.openapi.yaml#/paths/~1api~1v1~1admin~1blog~1categories'
+  /api/v1/admin/blog/categories/{id}:
+    $ref: './blog.openapi.yaml#/paths/~1api~1v1~1admin~1blog~1categories~1{id}'
+  /api/v1/admin/blog/media:
+    $ref: './blog.openapi.yaml#/paths/~1api~1v1~1admin~1blog~1media'
   /api/v1/recruiter/dashboard/summary:
     $ref: './recruiter-dashboard.openapi.yaml#/paths/~1api~1v1~1recruiter~1dashboard~1summary'
   /api/v1/recruiter/dashboard/application-trends:

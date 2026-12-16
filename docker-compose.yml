@@ -38,6 +38,7 @@ services:
       - PAY_SERVICE_URL=http://payment-service:3008
       - SUB_SERVICE_URL=http://subscription-service:3009
       - CHAT_SERVICE_URL=http://chat-service:3010
+      - BLOG_SERVICE_URL=${BLOG_SERVICE_URL:-http://blog-service:3011}
       - JWT_SECRET=${JWT_SECRET}
       - GATEWAY_RATE_LIMIT_WINDOW_MS=${GATEWAY_RATE_LIMIT_WINDOW_MS:-60000}
       - GATEWAY_RATE_LIMIT_MAX=${GATEWAY_RATE_LIMIT_MAX:-100}
@@ -696,6 +697,32 @@ services:
       interval: 30s
       timeout: 5s
       start_period: 120s
+      retries: 5
+
+  blog-service:
+    image: ${REGISTRY:-ghcr.io/chimsedinang414}/searchjob-blog-service:${IMAGE_TAG:-latest}
+    build:
+      context: ./services/blog-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    expose:
+      - "3011"
+    environment:
+      BLOG_MONGO_URI: ${BLOG_MONGO_URI:-mongodb://svc_blog:${BLOG_DB_PASSWORD:-}@mongodb:27017/searchjob_blog?authSource=searchjob_blog}
+      JWT_SECRET: ${JWT_SECRET}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      BLOG_CLOUDINARY_FOLDER: ${BLOG_CLOUDINARY_FOLDER:-searchjob/blog/covers}
+      BLOG_MEDIA_MAX_FILE_SIZE: ${BLOG_MEDIA_MAX_FILE_SIZE:-5MB}
+      BLOG_MEDIA_MAX_REQUEST_SIZE: ${BLOG_MEDIA_MAX_REQUEST_SIZE:-6MB}
+    networks:
+      - searchjob-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3011/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
       retries: 5
 
 networks:

@@ -503,6 +503,23 @@ components:
           nullable: true
         hasMore:
           type: boolean
+    InterviewUpdate:
+      type: object
+      description: Snapshot of a published interview. Use the highest version per interviewId for current status.
+      required: [interviewId, version, invitationRevision, eventType, status, startTime, endTime, timezone, mode]
+      properties:
+        interviewId: { type: string, format: uuid }
+        version: { type: integer, format: int64 }
+        invitationRevision: { type: integer, format: int64 }
+        eventType: { type: string, enum: [interview.invited, interview.rescheduled, interview.responded, interview.cancelled] }
+        status: { type: string, enum: [pending, accepted, declined, cancelled] }
+        startTime: { type: string, format: date-time }
+        endTime: { type: string, format: date-time }
+        timezone: { type: string }
+        mode: { type: string, enum: [online, offline] }
+        location: { type: string, nullable: true }
+        meetingUrl: { type: string, nullable: true }
+        round: { type: string, nullable: true }
     MessageResponse:
       type: object
       required:
@@ -529,6 +546,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        interview:
+          $ref: '#/components/schemas/InterviewUpdate'
     MessagePageResponse:
       type: object
       required:

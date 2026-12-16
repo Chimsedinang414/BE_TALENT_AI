@@ -1,0 +1,30 @@
+server:
+  port: ${BLOG_SERVICE_PORT:3011}
+
+spring:
+  application:
+    name: blog-service
+  data:
+    mongodb:
+      uri: ${BLOG_MONGO_URI:mongodb://localhost:27017/searchjob_blog}
+      auto-index-creation: false
+  servlet:
+    multipart:
+      max-file-size: ${BLOG_MEDIA_MAX_FILE_SIZE:5MB}
+      max-request-size: ${BLOG_MEDIA_MAX_REQUEST_SIZE:6MB}
+
+jwt:
+  secret: ${JWT_SECRET}
+
+blog:
+  cloudinary:
+    cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+    api-key: ${CLOUDINARY_API_KEY:}
+    api-secret: ${CLOUDINARY_API_SECRET:}
+    folder: ${BLOG_CLOUDINARY_FOLDER:searchjob/blog/covers}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

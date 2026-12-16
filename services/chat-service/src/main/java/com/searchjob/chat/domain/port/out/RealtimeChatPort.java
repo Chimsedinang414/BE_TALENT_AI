@@ -1,5 +1,7 @@
 package com.searchjob.chat.domain.port.out;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.searchjob.chat.domain.model.InterviewUpdate;
 import com.searchjob.chat.domain.model.ChatMessage;
 import com.searchjob.chat.domain.model.MessageType;
 
@@ -38,7 +40,9 @@ public interface RealtimeChatPort {
             String clientMessageId,
             MessageType type,
             String content,
-            Instant createdAt
+            Instant createdAt,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            InterviewUpdate interview
     ) {
         public static RealtimeMessagePayload from(ChatMessage message) {
             return new RealtimeMessagePayload(
@@ -48,7 +52,8 @@ public interface RealtimeChatPort {
                     message.clientMessageId(),
                     message.type(),
                     message.content(),
-                    message.createdAt());
+                    message.createdAt(),
+                    message.interview());
         }
     }
 }
