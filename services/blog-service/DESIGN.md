@@ -5,6 +5,7 @@
 ## Kiến trúc
 
 - Dùng Java 21, Spring Boot 3, Spring MVC, Spring Security, Spring Data MongoDB, Spring Boot Actuator và Springdoc. Tổ chức mã theo Controller, Service, Repository, Document và DTO.
+- `controller` nhận HTTP và chuyển dữ liệu đầu vào cho `service`. `service` giữ nghiệp vụ bài viết, chuyên mục, Markdown và ảnh bìa. `repository` thực hiện truy vấn MongoDB trên các lớp trong `document`. `integration.cloudinary` gọi Cloudinary, còn `security` xử lý JWT và quyền truy cập.
 - API Gateway chuyển tiếp `/api/v1/blog` và `/api/v1/admin/blog`. Frontend hiện tại gọi qua BFF và Gateway. Đề xuất cổng local `3011`, cấu hình qua `BLOG_SERVICE_PORT` và `BLOG_SERVICE_URL`.
 - Blog xác minh chữ ký và thời hạn JWT do `auth-service` cấp. Tất cả API quản trị yêu cầu `ROLE_ADMIN`. Gateway tiếp tục áp dụng kiểm tra token bị thu hồi và kiểm tra quyền admin hiện có. Compose giữ cổng service trong mạng nội bộ, còn client truy cập qua Gateway. Các API đọc công khai phục vụ khách không đăng nhập.
 - MongoDB dùng database `searchjob_blog` với tài khoản riêng `svc_blog`. Khai báo collection, validator và index bằng migration có phiên bản theo cơ chế hiện có. Cloudinary lưu ảnh trong thư mục riêng của blog. Bản đầu xử lý bài và chuyên mục trực tiếp qua MongoDB.
