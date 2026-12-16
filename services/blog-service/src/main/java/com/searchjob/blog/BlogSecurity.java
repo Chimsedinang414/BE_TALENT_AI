@@ -49,8 +49,8 @@ class BlogSecurity {
                                 writeError(mapper, response, 403, "FORBIDDEN", "Admin role required.")))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/blog/**", "/actuator/health").permitAll()
-                        .requestMatchers(HttpMethod.HEAD, "/api/v1/blog/**", "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/blog/**", "/health", "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/v1/blog/**", "/health", "/actuator/health").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/v1/admin/blog/**").hasRole("ADMIN")
                         .anyRequest().denyAll())

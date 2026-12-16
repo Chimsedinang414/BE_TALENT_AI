@@ -57,6 +57,7 @@ services:
       - mongodb_data:/data/db
       - ./infrastructure/scripts/db-init:/docker-entrypoint-initdb.d:ro
       - ./infrastructure/scripts/db-init:/migrations:ro
+      - ./infrastructure/scripts/apply-mongo-migrations.sh:/usr/local/bin/apply-mongo-migrations.sh:ro
     deploy:
       resources:
         limits:

@@ -91,3 +91,6 @@ application:
     topic: ${APPLICATION_KAFKA_TOPIC:searchjob.application.events}
   outbox:
     poll-interval-ms: ${APPLICATION_OUTBOX_POLL_INTERVAL_MS:600000}
+    retry-initial-delay-ms: ${APPLICATION_OUTBOX_RETRY_INITIAL_DELAY_MS:2000}
+    retry-max-delay-ms: ${APPLICATION_OUTBOX_RETRY_MAX_DELAY_MS:30000}
+    max-fast-retry-attempts: ${APPLICATION_OUTBOX_MAX_FAST_RETRY_ATTEMPTS:5}

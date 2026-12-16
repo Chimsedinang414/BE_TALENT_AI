@@ -708,7 +708,7 @@ services:
     expose:
       - "3011"
     environment:
-      BLOG_MONGO_URI: ${BLOG_MONGO_URI:-mongodb://svc_blog:${BLOG_DB_PASSWORD:-}@mongodb:27017/searchjob_blog?authSource=searchjob_blog}
+      BLOG_MONGO_URI: ${BLOG_MONGO_URI:-${BLOG_MONGO_URL:-mongodb://svc_blog:${BLOG_DB_PASSWORD:-}@mongodb:27017/searchjob_blog?authSource=searchjob_blog}}
       JWT_SECRET: ${JWT_SECRET}
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
@@ -716,10 +716,14 @@ services:
       BLOG_CLOUDINARY_FOLDER: ${BLOG_CLOUDINARY_FOLDER:-searchjob/blog/covers}
       BLOG_MEDIA_MAX_FILE_SIZE: ${BLOG_MEDIA_MAX_FILE_SIZE:-5MB}
       BLOG_MEDIA_MAX_REQUEST_SIZE: ${BLOG_MEDIA_MAX_REQUEST_SIZE:-6MB}
+    deploy:
+      resources:
+        limits:
+          memory: 384M
     networks:
       - searchjob-network
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3011/actuator/health"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3011/health || exit 1"]
       interval: 30s
       timeout: 5s
       start_period: 30s
