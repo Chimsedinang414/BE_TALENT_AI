@@ -1,5 +1,6 @@
 package com.searchjob.chat.domain.port.out;
 
+import com.searchjob.chat.domain.model.ChatMessage;
 import com.searchjob.chat.domain.model.Conversation;
 import com.searchjob.chat.domain.model.CursorPage;
 import com.searchjob.chat.domain.model.UnreadSummary;
@@ -12,6 +13,8 @@ import java.util.Optional;
 public interface ConversationRepositoryPort {
 
     Conversation save(Conversation conversation);
+
+    boolean recordInterviewMessage(ChatMessage message, boolean candidateResponse);
 
     Optional<Conversation> findById(String conversationId);
 

@@ -1,5 +1,13 @@
 # Chat Service (`chat-service`)
 
+### Lịch phỏng vấn trong hội thoại
+
+Khi đã có hội thoại cho hồ sơ ứng tuyển, Chat Service nhận sự kiện từ `searchjob.application.events` và lưu tin `type=system`, `senderId=system`. Lời mời, cập nhật, phản hồi và hủy lịch đều dùng `MESSAGE_CREATED` cho cả hai bên. Chỉ người nhận thay đổi được tăng số chưa đọc. Tin này không mở khóa trạng thái chờ phản hồi và không phát thêm push ngoài thông báo phỏng vấn hiện có.
+
+REST và WebSocket cùng trả trường tùy chọn `interview`. Dùng `content` làm văn bản dự phòng. Để hiển thị thẻ, nhóm theo `interviewId`, lấy `version` cao nhất và hiển thị giờ theo `timezone`. Khi phản hồi, dùng `invitationRevision` của lời mời hiện hành. Tin cũ là ảnh chụp lịch tại thời điểm phát sự kiện.
+
+Bản nháp, hội thoại đã đóng, hết hạn, bị chặn hoặc sai người tham gia không nhận tin. Không tự tạo hội thoại hoặc đồng bộ ngược các sự kiện đã xử lý.
+
 Microservice nhắn tin Realtime 1-1 nhẹ tài nguyên giữa **Nhà tuyển dụng** (chủ sở hữu doanh nghiệp) và **Ứng viên** trên nền tảng TalentAI, hỗ trợ đồng thời Web và Mobile.
 
 ## 1. Đặc điểm Kiến trúc & Tối ưu Hiệu năng

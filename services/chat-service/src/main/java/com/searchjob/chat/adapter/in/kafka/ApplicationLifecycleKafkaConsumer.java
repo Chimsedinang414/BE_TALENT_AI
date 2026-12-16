@@ -39,6 +39,10 @@ public class ApplicationLifecycleKafkaConsumer {
                 return;
             }
 
+            if (eventType.startsWith("interview.")) {
+                InterviewEventReader.read(root, eventType, payload).ifPresent(chatUseCase::postInterviewUpdate);
+                return;
+            }
             if ("application.withdrawn".equalsIgnoreCase(eventType)) {
                 chatUseCase.closeConversationByApplicationId(applicationId);
                 return;

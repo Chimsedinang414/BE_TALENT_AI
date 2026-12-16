@@ -1,5 +1,6 @@
 package com.searchjob.chat.domain.port.in;
 
+import com.searchjob.chat.domain.model.InterviewUpdate;
 import com.searchjob.chat.domain.model.ChatMessage;
 import com.searchjob.chat.domain.model.Conversation;
 import com.searchjob.chat.domain.model.CursorPage;
@@ -20,6 +21,11 @@ public interface ConversationUseCase {
     UnreadSummary getUnreadSummary(String userId);
 
     ChatMessage sendMessage(SendMessageCommand command);
+
+    record InterviewEvent(String applicationId, String companyId, String jobId, String recruiterId,
+                          String candidateId, InterviewUpdate update) {}
+
+    void postInterviewUpdate(InterviewEvent event);
 
     CursorPage<ChatMessage> listMessages(ListMessagesQuery query);
 

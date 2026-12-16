@@ -103,6 +103,7 @@ final class ChatPersistenceMapper {
         doc.clientMsgId = domain.clientMessageId();
         doc.type = domain.type().wireValue();
         doc.content = domain.content();
+        doc.interview = domain.interview();
         doc.createdAt = domain.createdAt();
         doc.expireAt = domain.expireAt();
         return doc;
@@ -117,6 +118,7 @@ final class ChatPersistenceMapper {
                 MessageType.fromWireValue(doc.type),
                 doc.content,
                 doc.createdAt,
-                doc.expireAt);
+                doc.expireAt,
+                doc.interview);
     }
 }
