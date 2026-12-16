@@ -3,7 +3,10 @@ package com.searchjob.chat.adapter.out.persistence;
 import com.searchjob.chat.adapter.out.persistence.document.ConversationDocument;
 import com.searchjob.chat.domain.exception.ChatDomainException;
 import com.searchjob.chat.domain.exception.ChatErrorCode;
+import com.searchjob.chat.domain.model.ChatMessage;
 import com.searchjob.chat.domain.model.Conversation;
+import com.searchjob.chat.domain.model.LastMessagePreview;
+import org.springframework.data.mongodb.core.query.Update;
 import com.searchjob.chat.domain.model.CursorPage;
 import com.searchjob.chat.domain.model.UnreadSummary;
 import com.searchjob.chat.domain.port.out.ConversationRepositoryPort;
@@ -35,6 +38,24 @@ public class ConversationMongoAdapter implements ConversationRepositoryPort {
     public Conversation save(Conversation conversation) {
         ConversationDocument saved = mongo.save(ChatPersistenceMapper.toDocument(conversation));
         return ChatPersistenceMapper.toDomain(saved);
+    }
+
+    @Override
+    public boolean recordInterviewMessage(ChatMessage message, boolean candidateResponse) {
+        // A Kafka retry can finish a failed inbox update without double-counting a delivered message.
+        Criteria newer = new Criteria().orOperator(Criteria.where("lastMsg.id").exists(false),
+                Criteria.where("lastMsg.id").lt(message.id()));
+        Query query = Query.query(Criteria.where("_id").is(message.conversationId())
+                .and("status").ne("CLOSED").andOperator(newer));
+        var last = new ConversationDocument.LastMsgSubDocument();
+        last.id = message.id();
+        last.senderId = message.senderId();
+        last.preview = LastMessagePreview.fromMessage(message).preview();
+        last.at = message.createdAt();
+        Update update = new Update().set("lastMsg", last).set("updatedAt", message.createdAt())
+                .set("expireAt", message.expireAt())
+                .inc(candidateResponse ? "recruiterUnread" : "candidateUnread", 1);
+        return mongo.updateFirst(query, update, ConversationDocument.class).getModifiedCount() == 1;
     }
 
     @Override

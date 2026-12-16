@@ -1,5 +1,7 @@
 package com.searchjob.chat.adapter.in.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.searchjob.chat.domain.model.InterviewUpdate;
 import com.searchjob.chat.domain.model.ChatMessage;
 import com.searchjob.chat.domain.model.Conversation;
 import com.searchjob.chat.domain.model.ConversationSnapshot;
@@ -119,7 +121,9 @@ public final class ChatWebDtos {
             String clientMessageId,
             MessageType type,
             String content,
-            Instant createdAt
+            Instant createdAt,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            InterviewUpdate interview
     ) {
         public static MessageResponse from(ChatMessage msg) {
             return new MessageResponse(
@@ -129,7 +133,8 @@ public final class ChatWebDtos {
                     msg.clientMessageId(),
                     msg.type(),
                     msg.content(),
-                    msg.createdAt());
+                    msg.createdAt(),
+                    msg.interview());
         }
     }
 
