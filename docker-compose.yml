@@ -721,7 +721,7 @@ services:
     expose:
       - "3011"
     environment:
-      JAVA_TOOL_OPTIONS: -XX:+ExitOnOutOfMemoryError
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       BLOG_MONGO_URI: ${BLOG_MONGO_URI:-${BLOG_MONGO_URL:-mongodb://svc_blog:${BLOG_DB_PASSWORD:-}@mongodb:27017/searchjob_blog?authSource=searchjob_blog}}
       JWT_SECRET: ${JWT_SECRET}
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
