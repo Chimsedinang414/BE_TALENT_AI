@@ -13,6 +13,7 @@ public class NotificationDevice {
     public String id;
     public String recipientId;
     public String token;
+    public String installationId;
     public String platform;
     public Instant createdAt;
     public Instant updatedAt;

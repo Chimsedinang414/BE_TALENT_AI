@@ -238,12 +238,13 @@ public class NotificationApplicationService implements NotificationUseCase {
             emailDeliveryUseCase.enqueueAndDispatch(saved,
                     eventKey != null ? eventKey + ":" + saved.type : saved.id);
         }
-        if (channelPreferences.push() && pushNotifications != null) {
+        if (channelPreferences.push() && pushNotifications != null && targetChannel != NotificationChannel.EMAIL
+                && !NotificationType.AUTH_OTP_REQUESTED.getCode().equals(saved.type)) {
             try {
                 pushNotifications.enqueue(saved,
                         eventKey != null ? eventKey + ":" + saved.type : saved.id);
             } catch (RuntimeException ex) {
-                log.warn("[Push] Could not enqueue notification {} for recipient {}", saved.id, saved.recipientId, ex);
+                log.warn("[Push] Could not enqueue notification {} error={}", saved.id, ex.getClass().getSimpleName());
             }
         }
 
