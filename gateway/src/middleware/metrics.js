@@ -4,6 +4,7 @@ const requestCounts = new Map();
 let durationSumMs = 0;
 let durationCount = 0;
 let activityLogDropped = 0;
+let inFlightRequests = 0;
 
 /**
  * Increment the dropped activity-log counter when the bulk queue reaches capacity (G5).
@@ -20,6 +21,10 @@ function getActivityLogDropped() {
   return activityLogDropped;
 }
 
+function getInFlightRequests() {
+  return inFlightRequests;
+}
+
 /**
  * Record HTTP request metrics for Prometheus scraping.
  */
@@ -29,7 +34,18 @@ function metricsMiddleware(req, res, next) {
   }
 
   const startNs = process.hrtime.bigint();
+  inFlightRequests += 1;
+  let released = false;
+  const releaseInFlight = () => {
+    if (!released) {
+      released = true;
+      inFlightRequests = Math.max(0, inFlightRequests - 1);
+    }
+  };
+
+  res.on('close', releaseInFlight);
   res.on('finish', () => {
+    releaseInFlight();
     const durationMs = Number(process.hrtime.bigint() - startNs) / 1e6;
     const method = req.method || 'UNKNOWN';
     const status = String(res.statusCode || 0);
@@ -46,7 +62,7 @@ function metricsMiddleware(req, res, next) {
 /**
  * Render Prometheus text exposition format metrics.
  */
-function renderPrometheusMetrics(circuitStates = {}) {
+function renderPrometheusMetrics(circuitStates = {}, activeSnapshot = null) {
   const lines = [
     '# HELP gateway_http_requests_total Total HTTP requests handled by API Gateway',
     '# TYPE gateway_http_requests_total counter',
@@ -78,7 +94,22 @@ function renderPrometheusMetrics(circuitStates = {}) {
     '# HELP activity_log_dropped Total gateway activity logs dropped because the bulk queue was full',
     '# TYPE activity_log_dropped counter',
     `activity_log_dropped ${activityLogDropped}`,
+    '# HELP gateway_in_flight_requests Current number of HTTP requests being processed by API Gateway',
+    '# TYPE gateway_in_flight_requests gauge',
+    `gateway_in_flight_requests ${inFlightRequests}`,
   );
+
+  if (activeSnapshot && activeSnapshot.enabled && activeSnapshot.windows) {
+    lines.push(
+      '# HELP gateway_active_users Distinct active callers observed within sliding time windows',
+      '# TYPE gateway_active_users gauge',
+    );
+    for (const [windowLabel, counts] of Object.entries(activeSnapshot.windows)) {
+      lines.push(`gateway_active_users{window="${windowLabel}",type="authenticated"} ${counts.authenticated}`);
+      lines.push(`gateway_active_users{window="${windowLabel}",type="guest"} ${counts.guests}`);
+      lines.push(`gateway_active_users{window="${windowLabel}",type="total"} ${counts.total}`);
+    }
+  }
 
   return `${lines.join('\n')}\n`;
 }
@@ -88,4 +119,5 @@ module.exports = {
   renderPrometheusMetrics,
   incrementActivityLogDropped,
   getActivityLogDropped,
+  getInFlightRequests,
 };
