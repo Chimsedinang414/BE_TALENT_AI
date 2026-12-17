@@ -114,7 +114,7 @@ public class JobProjectionSource {
                 "SELECT job_post_id FROM jobs.job_posts WHERE category_id=?",
                 UUID.class,
                 Long.parseLong(id)));
-    if (event.table().equals("company_visibility"))
+    if (event.table().equals("company_visibility") && !event.isCompanyVisibilityUnchanged())
       for (String id : event.values("company_id"))
         ids.addAll(
             jdbc.queryForList(

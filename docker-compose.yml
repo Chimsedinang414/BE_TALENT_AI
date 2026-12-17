@@ -89,7 +89,7 @@ services:
       - "127.0.0.1:${AUTH_SERVICE_PORT:-3001}:3001"
     environment:
       # JVM Memory Optimization — giới hạn heap + metaspace phù hợp VPS 8GB RAM
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
       - EXPOSE_ACTUATOR=${EXPOSE_ACTUATOR:-false}
@@ -155,7 +155,7 @@ services:
     ports:
       - "127.0.0.1:${PROFILE_SERVICE_PORT:-3002}:3002"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
       - EXPOSE_ACTUATOR=${EXPOSE_ACTUATOR:-false}
@@ -215,7 +215,7 @@ services:
       - APP_INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-}
       - JOBS_SERVICE_URL=http://job-posting-service:3004
       - REPORT_MODERATION_SERVICE_TOKEN=${REPORT_MODERATION_SERVICE_TOKEN:-}
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${COMPANY_DB_URL:-jdbc:postgresql://postgres:5432/${COMPANY_DB_NAME:-searchjob_company}?currentSchema=${COMPANY_DB_SCHEMA:-company}&sslmode=disable}
@@ -275,7 +275,7 @@ services:
     environment:
       - REPORT_MODERATION_SERVICE_TOKEN=${REPORT_MODERATION_SERVICE_TOKEN:-}
       # Tăng heap cho jobs-service vì xử lý search + Elasticsearch nhiều hơn
-      - JAVA_TOOL_OPTIONS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${JOBS_DB_URL:-jdbc:postgresql://postgres:5432/${JOBS_DB_NAME:-searchjob_jobs}?currentSchema=${JOBS_DB_SCHEMA:-jobs}&sslmode=disable}
@@ -337,7 +337,7 @@ services:
     ports:
       - "127.0.0.1:${APP_SERVICE_PORT:-3005}:3005"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${APP_DB_URL:-jdbc:postgresql://postgres:5432/${APP_DB_NAME:-searchjob_applications}?currentSchema=${APP_DB_SCHEMA:-application}&sslmode=disable}
@@ -360,7 +360,15 @@ services:
       - APP_ELASTICSEARCH_URL=${APP_ELASTICSEARCH_URL:-http://elasticsearch:9200}
       - APP_ELASTICSEARCH_INDEX=${APP_ELASTICSEARCH_INDEX:-searchjob_applications_v1}
       - APP_ELASTICSEARCH_HISTORY_INDEX=${APP_ELASTICSEARCH_HISTORY_INDEX:-searchjob_application_history_v1}
+      - APP_ELASTICSEARCH_INTERVIEWS_INDEX=${APP_ELASTICSEARCH_INTERVIEWS_INDEX:-searchjob_interviews_v1}
+      - APP_ELASTICSEARCH_INTERVIEW_HISTORY_INDEX=${APP_ELASTICSEARCH_INTERVIEW_HISTORY_INDEX:-searchjob_interview_history_v1}
       - APP_ELASTICSEARCH_API_KEY=${APP_ELASTICSEARCH_API_KEY:-}
+      - APP_CDC_CONSUMER_GROUP=${APP_CDC_CONSUMER_GROUP:-application-projection-v1}
+      - APP_CDC_CONSUMER_ENABLED=${APP_CDC_CONSUMER_ENABLED:-true}
+      - APP_CDC_APPLICATIONS_TOPIC=${APP_CDC_APPLICATIONS_TOPIC:-application-cdc.application.applications}
+      - APP_CDC_HISTORY_TOPIC=${APP_CDC_HISTORY_TOPIC:-application-cdc.application.status_history}
+      - APP_CDC_INTERVIEWS_TOPIC=${APP_CDC_INTERVIEWS_TOPIC:-application-cdc.application.interviews}
+      - APP_CDC_INTERVIEW_HISTORY_TOPIC=${APP_CDC_INTERVIEW_HISTORY_TOPIC:-application-cdc.application.interview_history}
       # Redis Cache
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
@@ -472,7 +480,7 @@ services:
     expose:
       - "3007"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (MongoDB Atlas hoặc container mongodb nội bộ)
       - SPRING_DATA_MONGODB_URI=${NTF_MONGO_URI:-${NTF_MONGO_URL:-mongodb://${NTF_DB_USER:-svc_notification}:${NTF_DB_PASSWORD:-}@mongodb:27017/${NTF_DB_NAME:-searchjob_notifications}?authSource=${NTF_DB_NAME:-searchjob_notifications}}}
@@ -532,7 +540,7 @@ services:
     environment:
       - COMPANY_SERVICE_URL=http://company-service:3003
       - APP_INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-}
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
       - EXPOSE_ACTUATOR=${EXPOSE_ACTUATOR:-false}
@@ -611,9 +619,9 @@ services:
     environment:
       - COMPANY_SERVICE_URL=http://company-service:3003
       - APP_INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-}
-      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       # subscription-service dùng JAVA_OPTS riêng trong Dockerfile — override tại đây
-      - JAVA_OPTS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
+      - JAVA_OPTS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
       - EXPOSE_ACTUATOR=${EXPOSE_ACTUATOR:-false}
@@ -664,7 +672,7 @@ services:
       - "3010"
     environment:
       # Lightweight JVM profile: Virtual Threads + no mail/firebase SDKs -> fits comfortably within 384M container
-      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       - CHAT_SERVICE_PORT=3010
       - CHAT_INSTANCE_ID=${CHAT_INSTANCE_ID:-chat-node-1}
@@ -708,6 +716,7 @@ services:
     expose:
       - "3011"
     environment:
+      JAVA_TOOL_OPTIONS: -XX:+ExitOnOutOfMemoryError
       BLOG_MONGO_URI: ${BLOG_MONGO_URI:-${BLOG_MONGO_URL:-mongodb://svc_blog:${BLOG_DB_PASSWORD:-}@mongodb:27017/searchjob_blog?authSource=searchjob_blog}}
       JWT_SECRET: ${JWT_SECRET}
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}

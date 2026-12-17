@@ -26,11 +26,14 @@ import com.searchjob.jobpostingservice.infrastructure.client.CompanyClient;
 import com.searchjob.jobpostingservice.infrastructure.messaging.CompanyAndUserEventsConsumer;
 import com.searchjob.jobpostingservice.infrastructure.messaging.IndustryEventConsumer;
 import com.searchjob.jobpostingservice.infrastructure.persistence.CompanyVisibilityService;
+import com.searchjob.jobpostingservice.infrastructure.persistence.adapter.JobMaintenancePersistenceAdapter;
 import com.searchjob.jobpostingservice.infrastructure.search.CdcEvent;
+import com.searchjob.jobpostingservice.infrastructure.search.JobProjectionSource;
 import com.sun.net.httpserver.HttpServer;
 import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -291,6 +294,91 @@ class CompanyAndUserVisibilityTests {
                 """.formatted(userId), mapper);
         assertThat(userEvent.table()).isEqualTo("user_visibility");
         assertThat(userEvent.values("user_id")).containsExactly(userId.toString());
+    }
+
+    @Test
+    void should_skipCompanyVisibilityReindex_when_onlyCheckedAtChanges() {
+        ObjectMapper mapper = new ObjectMapper();
+        UUID companyId = UUID.randomUUID();
+        AtomicInteger queryCount = new AtomicInteger();
+        JdbcTemplate jdbc = new JdbcTemplate() {
+            @Override
+            public <T> List<T> queryForList(String sql, Class<T> elementType, Object... args) {
+                queryCount.incrementAndGet();
+                return List.of();
+            }
+        };
+        JobProjectionSource source = new JobProjectionSource(null, jdbc);
+
+        CdcEvent timestampOnly = CdcEvent.parse("""
+                {"op":"u","source":{"schema":"jobs","table":"company_visibility","lsn":20001},
+                 "before":{"company_id":"%s","eligible":true,"company_status":"ACTIVE","checked_at":"2026-12-17T00:00:00Z"},
+                 "after":{"company_id":"%s","eligible":true,"company_status":"ACTIVE","checked_at":"2026-12-17T00:15:00Z"}}
+                """.formatted(companyId, companyId), mapper);
+        assertThat(timestampOnly.isCompanyVisibilityUnchanged()).isTrue();
+        assertThat(source.affected(timestampOnly)).isEmpty();
+        assertThat(queryCount.get()).isZero();
+    }
+
+    @Test
+    void should_reindexCompanyJobs_when_companyVisibilityChangesOrRowInsertedOrDeleted() {
+        ObjectMapper mapper = new ObjectMapper();
+        UUID companyId = UUID.randomUUID();
+        UUID jobId = UUID.randomUUID();
+        AtomicInteger queryCount = new AtomicInteger();
+        JdbcTemplate jdbc = new JdbcTemplate() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <T> List<T> queryForList(String sql, Class<T> elementType, Object... args) {
+                queryCount.incrementAndGet();
+                return (List<T>) List.of(jobId);
+            }
+        };
+        JobProjectionSource source = new JobProjectionSource(null, jdbc);
+
+        CdcEvent statusChanged = CdcEvent.parse("""
+                {"op":"u","source":{"schema":"jobs","table":"company_visibility","lsn":20002},
+                 "before":{"company_id":"%s","eligible":true,"company_status":"ACTIVE","checked_at":"2026-12-17T00:00:00Z"},
+                 "after":{"company_id":"%s","eligible":true,"company_status":"SUSPENDED","checked_at":"2026-12-17T00:15:00Z"}}
+                """.formatted(companyId, companyId), mapper);
+        CdcEvent eligibilityChanged = CdcEvent.parse("""
+                {"op":"u","source":{"schema":"jobs","table":"company_visibility","lsn":20003},
+                 "before":{"company_id":"%s","eligible":true,"company_status":"ACTIVE"},
+                 "after":{"company_id":"%s","eligible":false,"company_status":"ACTIVE"}}
+                """.formatted(companyId, companyId), mapper);
+        CdcEvent inserted = CdcEvent.parse("""
+                {"op":"c","source":{"schema":"jobs","table":"company_visibility","lsn":20004},
+                 "after":{"company_id":"%s","eligible":true,"company_status":"ACTIVE"}}
+                """.formatted(companyId), mapper);
+        CdcEvent deleted = CdcEvent.parse("""
+                {"op":"d","source":{"schema":"jobs","table":"company_visibility","lsn":20005},
+                 "before":{"company_id":"%s","eligible":true,"company_status":"ACTIVE"}}
+                """.formatted(companyId), mapper);
+
+        for (CdcEvent event : List.of(statusChanged, eligibilityChanged, inserted, deleted)) {
+            assertThat(event.isCompanyVisibilityUnchanged()).isFalse();
+            assertThat(source.affected(event)).containsExactly(jobId);
+        }
+        assertThat(queryCount.get()).isEqualTo(4);
+    }
+
+    @Test
+    void should_useConfiguredStaleThreshold_when_queryingCompaniesToRefresh() {
+        List<Object[]> capturedArgs = new ArrayList<>();
+        JdbcTemplate jdbc = new JdbcTemplate() {
+            @Override
+            public <T> List<T> query(String sql, org.springframework.jdbc.core.RowMapper<T> rowMapper, Object... args) {
+                capturedArgs.add(args);
+                return List.of();
+            }
+        };
+
+        var adapter = new JobMaintenancePersistenceAdapter(jdbc, 900_000L);
+        adapter.companiesToRefresh(NOW);
+
+        assertThat(capturedArgs).hasSize(1);
+        assertThat(capturedArgs.get(0)[0]).isEqualTo(Timestamp.from(NOW));
+        assertThat(capturedArgs.get(0)[1]).isEqualTo(Timestamp.from(NOW.minusMillis(900_000L)));
     }
 
     @Test
