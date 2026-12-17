@@ -41,6 +41,7 @@ public class JobGrpcService extends JobServiceGrpc.JobServiceImplBase {
               .setIsAccepting(result.accepting())
               .setCompanyId(result.companyId().toString())
               .setExpiresAt(result.expiresAt())
+              .setRecruiterId(result.recruiterId() == null ? "" : result.recruiterId().toString())
               .build();
         });
   }

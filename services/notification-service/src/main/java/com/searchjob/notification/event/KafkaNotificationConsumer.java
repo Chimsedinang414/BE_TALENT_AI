@@ -2,6 +2,7 @@ package com.searchjob.notification.event;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.notification.adapter.out.auth.RecruiterEmailClient;
 import com.searchjob.notification.domain.port.in.NotificationUseCase;
 import com.searchjob.notification.dto.CreateNotificationRequest;
 import com.searchjob.notification.entity.NotificationChannel;
@@ -28,6 +29,9 @@ public class KafkaNotificationConsumer {
 
     @Autowired(required = false)
     private com.searchjob.notification.adapter.out.company.CompanyBrandingClient companyBranding;
+
+    @Autowired
+    private RecruiterEmailClient recruiterEmails;
 
     @Autowired
     public KafkaNotificationConsumer(NotificationUseCase notificationService, ObjectMapper objectMapper) {
@@ -79,15 +83,20 @@ public class KafkaNotificationConsumer {
                         ));
                     }
                     // 2. Thông báo cho Nhà tuyển dụng: Có ứng viên ứng tuyển mới
-                    if (!recruiterId.isBlank()) {
+                    if (!recruiterId.isBlank() && !recruiterId.equals(applicantId)) {
+                        String name = text(payload, "applicant_name").strip();
+                        String applicant = name.isBlank() ? "Một ứng viên" : name;
+                        if (recruiterEmail.isBlank() && recruiterEmails != null) {
+                            recruiterEmail = recruiterEmails.lookup(recruiterId);
+                        }
                         notificationService.create(new CreateNotificationRequest(
                                 recruiterId,
                                 recruiterEmail,
                                 NotificationType.RECRUITER_NEW_APPLICATION.getCode(),
-                                NotificationChannel.IN_APP_AND_EMAIL.getCode(),
+                                (recruiterEmail.isBlank() ? NotificationChannel.IN_APP : NotificationChannel.IN_APP_AND_EMAIL).getCode(),
                                 "Có ứng viên ứng tuyển mới",
-                                "Vừa có ứng viên mới nộp hồ sơ ứng tuyển vào vị trí " + jobTitle + ".",
-                                "/recruiter/applications/" + applicationId,
+                                applicant + " vừa nộp hồ sơ ứng tuyển vào vị trí " + jobTitle + ".",
+                                frontendUrl.replaceAll("/+$", "") + "/recruiter/candidates/" + applicationId,
                                 metadata
                         ));
                     }
@@ -109,7 +118,7 @@ public class KafkaNotificationConsumer {
                     }
                 }
                 case "application.withdrawn" -> {
-                    if (!recruiterId.isBlank()) {
+                    if (!recruiterId.isBlank() && !recruiterId.equals(applicantId)) {
                         notificationService.create(new CreateNotificationRequest(
                                 recruiterId,
                                 recruiterEmail,
@@ -117,7 +126,7 @@ public class KafkaNotificationConsumer {
                                 NotificationChannel.IN_APP.getCode(),
                                 "Ứng viên rút hồ sơ",
                                 "Ứng viên đã chủ động rút đơn ứng tuyển vị trí " + jobTitle + ".",
-                                "/recruiter/applications/" + applicationId,
+                                "/recruiter/candidates/" + applicationId,
                                 metadata
                         ));
                     }

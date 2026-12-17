@@ -116,6 +116,7 @@ class JobGrpcIntegrationTests {
         assertTrue(server.isRunning()); assertEquals(200,publicStatus());
         assertTrue(status().getIsAccepting()); assertEquals("active",status().getStatus());
         assertEquals(COMPANY.toString(),status().getCompanyId());
+        assertEquals(USER.toString(),status().getRecruiterId());
         assertEquals(0,COMPANY_CALLS.get());
         var snapshot = snapshot();
         assertEquals("Contract Java Job",snapshot.getTitle()); assertEquals("Contract Company",snapshot.getCompanyName());

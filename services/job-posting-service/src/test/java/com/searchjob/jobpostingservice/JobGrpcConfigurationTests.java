@@ -43,6 +43,21 @@ class JobGrpcConfigurationTests {
 
   @Test
   @SuppressWarnings("unchecked")
+    void statusReturnsCreatorSeparatelyFromCompany() {
+        var queries = mock(com.searchjob.jobpostingservice.application.usecase.JobEligibilityUseCase.class);
+        UUID job = UUID.randomUUID(), company = UUID.randomUUID(), creator = UUID.randomUUID();
+        when(queries.status(job)).thenReturn(new com.searchjob.jobpostingservice.application.result.JobStatusResult(
+                job, "active", true, company, "", creator));
+        StreamObserver<GetJobStatusResponse> observer = mock(StreamObserver.class);
+        new JobGrpcService(mock(JobQueryService.class), queries)
+                .getJobStatus(GetJobStatusRequest.newBuilder().setJobId(job.toString()).build(), observer);
+        verify(observer).onNext(argThat(result -> result.getCompanyId().equals(company.toString())
+                && result.getRecruiterId().equals(creator.toString())));
+        verify(observer).onCompleted();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
   void databaseOutageIsUnavailableWithoutLeakingDetails() {
     var queries =
         mock(com.searchjob.jobpostingservice.application.usecase.JobEligibilityUseCase.class);

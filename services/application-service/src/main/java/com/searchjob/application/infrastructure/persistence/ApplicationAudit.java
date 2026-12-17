@@ -41,7 +41,14 @@ public class ApplicationAudit implements ApplicationAuditGateway {
         Map<String, Object> job = app.getJobSnapshot();
         if (applicant != null) payload.put("applicant_email", applicant.get("email"));
         if (job != null) payload.put("job_title", job.get("title"));
-        if (eventType.equals("application.created")) payload.put("status", "submitted");
+        if (eventType.equals("application.created")) {
+            payload.put("status", "submitted");
+            String recruiter = app.getNotificationRecruiterId();
+            if (recruiter != null && !recruiter.isBlank()) payload.put("recruiter_id", recruiter);
+            if (applicant != null && applicant.get("fullName") instanceof String name && !name.isBlank()) {
+                payload.put("applicant_name", name.strip());
+            }
+        }
         else if (eventType.equals("application.withdrawn")) { if (note != null) payload.put("reason", note); }
         else {
             payload.put("previous_status", previous); payload.put("new_status", app.getStatus().name());

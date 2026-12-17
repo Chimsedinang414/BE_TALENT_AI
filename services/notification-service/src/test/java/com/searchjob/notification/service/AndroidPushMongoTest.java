@@ -267,6 +267,30 @@ class AndroidPushMongoTest {
         verify(firebase, times(2)).send(any(Message.class));
     }
 
+    @Test
+    void replayedSubmissionCreatesOneWebEntryPerUserAndOnlyTargetsRegisteredRecruiter() throws Exception {
+        register("recruiter", "recruiter-device", INSTALL);
+        register("other", "unrelated-device", null);
+        var repository = new MongoRepositoryFactory(mongo).getRepository(NotificationRepository.class);
+        var service = new NotificationApplicationService(new NotificationMongoAdapter(repository, mongo),
+                null, preferences, null, null, push);
+        var consumer = new KafkaNotificationConsumer(service, new ObjectMapper());
+        String event = """
+                {"event_type":"application.created","event_id":"submission-1","payload":{
+                  "application_id":"app-1","job_id":"job-1","recruiter_id":"recruiter",
+                  "applicant_id":"candidate","applicant_name":"An","job_title":"Java"}}
+                """;
+        consumer.handleApplicationEvents(event);
+        consumer.handleApplicationEvents(event);
+        await().untilAsserted(() -> assertThat(only().status).isEqualTo(PushDelivery.SENT));
+        assertThat(service.getUnreadCount("candidate")).isOne();
+        assertThat(service.getUnreadCount("recruiter")).isOne();
+        assertThat(service.getUnreadCount("other")).isZero();
+        assertThat(only().type).isEqualTo("recruiter_new_application");
+        assertThat(only().data).containsEntry("applicationId", "app-1").containsEntry("jobId", "job-1");
+        verify(firebase).send(argThat(message -> "recruiter-device".equals(ReflectionTestUtils.getField(message, "token"))));
+    }
+
     private Notification event() {
         var item = new Notification();
         item.id = "notification";

@@ -49,8 +49,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(
-        controllers = AdminUserController.class,
+        controllers = {AdminUserController.class, RecruiterEmailController.class},
         properties = {
+                "NOTIFICATION_LOOKUP_TOKEN=test-notification-directory-key-12345",
                 "jwt.secret=dGVzdF9qd3Rfc2VjcmV0X2tleV90YWxlbnRfYWlfcGxhdGZvcm1fMjAyNg==",
                 "jwt.access-token-expiration-ms=900000",
                 "jwt.refresh-token-expiration-ms=604800000"
@@ -179,6 +180,24 @@ class AdminUserControllerTest {
                 user.extractRoleNames(),
                 Set.of()
         );
+    }
+
+    @Test
+    void onlyNotificationServiceCanReadActiveRecruiterEmail() throws Exception {
+        UUID id = UUID.randomUUID();
+        User user = new User(id, "jobs@example.test", "unused", "Recruiter", null, null, null,
+                UserStatus.ACTIVE, true, Set.of(new Role(2L, RoleName.RECRUITER, "Recruiter", Set.of())),
+                Instant.now(), Instant.now());
+        String path = "/internal/notifications/recruiters/" + id + "/email";
+        mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(path).header("Authorization", bearerFor(user)).header("X-Service-Token", "invalid"))
+                .andExpect(status().isForbidden());
+        String key = "test-notification-directory-key-12345";
+        mockMvc.perform(get(path).header("X-Service-Token", key))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("jobs@example.test"))
+                .andExpect(jsonPath("$.userId").value(id.toString())).andExpect(jsonPath("$.password").doesNotExist());
+        user.updateRoles(Set.of(new Role(1L, RoleName.CANDIDATE, "Candidate", Set.of())), Instant.now());
+        mockMvc.perform(get(path).header("X-Service-Token", key)).andExpect(status().isNotFound());
     }
 
     @Test
