@@ -126,6 +126,9 @@ test('allows a matching request to outlive a shorter default proxy timeout', asy
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('scored');
   } finally {
+    if (customProxy && typeof customProxy.destroyUpstreamAgents === 'function') {
+      customProxy.destroyUpstreamAgents();
+    }
     if (gateway) {
       gateway.closeAllConnections();
       await new Promise(resolve => gateway.close(resolve));
@@ -133,4 +136,60 @@ test('allows a matching request to outlive a shorter default proxy timeout', asy
     upstream.closeAllConnections();
     await new Promise(resolve => upstream.close(resolve));
   }
+});
+
+test('reuses upstream keep-alive TCP connections across sequential requests (G1)', async () => {
+  let upstreamConnections = 0;
+  const upstream = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ ok: true, connection: req.headers.connection }));
+  });
+  upstream.on('connection', () => {
+    upstreamConnections += 1;
+  });
+
+  let gateway;
+  try {
+    await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+    const app = express();
+    app.use('/api/v1/jobs', createProxy(`http://127.0.0.1:${upstream.address().port}`));
+    gateway = app.listen(0, '127.0.0.1');
+    await new Promise(resolve => gateway.once('listening', resolve));
+
+    for (let i = 0; i < 5; i += 1) {
+      const response = await fetch(`http://127.0.0.1:${gateway.address().port}/api/v1/jobs`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ ok: true, connection: 'keep-alive' });
+    }
+
+    expect(upstreamConnections).toBe(1);
+    expect(createProxy.getUpstreamAgents().enabled).toBe(true);
+  } finally {
+    createProxy.destroyUpstreamAgents();
+    if (gateway) {
+      gateway.closeAllConnections();
+      await new Promise(resolve => gateway.close(resolve));
+    }
+    upstream.closeAllConnections();
+    await new Promise(resolve => upstream.close(resolve));
+  }
+});
+
+test('disables shared keep-alive agent when GATEWAY_UPSTREAM_KEEPALIVE=false (G1 rollback)', () => {
+  const prev = process.env.GATEWAY_UPSTREAM_KEEPALIVE;
+  process.env.GATEWAY_UPSTREAM_KEEPALIVE = 'false';
+  let rolledBackProxy;
+  jest.isolateModules(() => { rolledBackProxy = require('./proxy'); });
+  if (prev === undefined) delete process.env.GATEWAY_UPSTREAM_KEEPALIVE;
+  else process.env.GATEWAY_UPSTREAM_KEEPALIVE = prev;
+
+  expect(rolledBackProxy.getUpstreamAgents()).toMatchObject({
+    enabled: false,
+    http: null,
+    https: null,
+  });
+});
+
+afterAll(() => {
+  createProxy.destroyUpstreamAgents();
 });

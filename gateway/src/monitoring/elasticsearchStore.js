@@ -66,16 +66,19 @@ class MonitoringElasticsearchStore {
     this.initPromise = null;
   }
 
-  async request(method, path, body) {
-    const headers = { 'Content-Type': 'application/json' };
+  async request(method, path, body, options = {}) {
+    const headers = { 'Content-Type': options.contentType || 'application/json' };
     if (this.apiKey) {
       headers.Authorization = `ApiKey ${this.apiKey}`;
     }
+    const serializedBody = body === undefined || body === null
+      ? undefined
+      : (options.rawBody ? body : JSON.stringify(body));
     try {
       const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method,
         headers,
-        body: body === undefined || body === null ? undefined : JSON.stringify(body),
+        body: serializedBody,
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       const text = await response.text();
@@ -127,6 +130,44 @@ class MonitoringElasticsearchStore {
     const res = await this.request('PUT', `/${this.alertsIndex}/_doc/${encodeURIComponent(doc.id)}`, doc);
     if (res.status < 200 || res.status >= 300) {
       throw createStoreError('Failed to index anomaly alert');
+    }
+  }
+
+  /**
+   * Persist a batch of system logs and/or anomaly alerts via Elasticsearch _bulk NDJSON API (G5).
+   *
+   * @param {Array<{ kind: 'log'|'alert', doc: object }>} entries
+   */
+  async bulkIndex(entries) {
+    if (!Array.isArray(entries) || entries.length === 0) {
+      return;
+    }
+    await this.ensureIndices();
+
+    const lines = [];
+    for (const entry of entries) {
+      const indexName = entry.kind === 'alert' ? this.alertsIndex : this.logsIndex;
+      const action = { index: { _index: indexName } };
+      if (entry.doc && entry.doc.id) {
+        action.index._id = String(entry.doc.id);
+      }
+      lines.push(JSON.stringify(action));
+      lines.push(JSON.stringify(entry.doc));
+    }
+    const ndjson = `${lines.join('\n')}\n`;
+
+    const res = await this.request('POST', '/_bulk', ndjson, {
+      contentType: 'application/x-ndjson',
+      rawBody: true,
+    });
+    if (res.status < 200 || res.status >= 300) {
+      throw createStoreError(`Elasticsearch bulk index failed with HTTP ${res.status}`);
+    }
+    if (res.body && res.body.errors) {
+      const failedCount = Array.isArray(res.body.items)
+        ? res.body.items.filter((item) => item?.index?.error).length
+        : 1;
+      throw createStoreError(`Elasticsearch bulk index reported ${failedCount} failed item(s)`);
     }
   }
 

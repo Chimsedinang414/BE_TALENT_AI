@@ -13,9 +13,10 @@ const jwtVerify = require('./middleware/jwtVerify');
 const tokenBlacklist = require('./middleware/tokenBlacklist');
 const adminAuth = require('./middleware/adminAuth');
 const { getRedisClient } = require('./middleware/tokenBlacklist');
-const { createRateLimiter } = require('./middleware/redisRateLimit');
+const { createMultiRuleRateLimiter } = require('./middleware/redisRateLimit');
 const { metricsMiddleware, renderPrometheusMetrics } = require('./middleware/metrics');
-const { getCircuitBreakerStates } = require('./middleware/proxy');
+const { getCircuitBreakerStates, destroyUpstreamAgents } = require('./middleware/proxy');
+const { createResponseCompression } = require('./middleware/responseCompression');
 const { MonitoringElasticsearchStore } = require('./monitoring/elasticsearchStore');
 const { createActivityMonitor } = require('./middleware/activityMonitor');
 const { createAdminMonitoringRouter } = require('./routes/adminMonitoring');
@@ -61,13 +62,15 @@ app.use(morgan(':method :url :status :response-time ms — corr=:correlation-id'
   skip: (req) => req.path === '/health' || req.path === '/health/ready' || req.path === '/metrics',
 }));
 
-// ---- Correlation ID, Metrics & Activity Monitor ----
+// ---- Correlation ID, Compression, Metrics & Activity Monitor ----
 const monitoringStore = new MonitoringElasticsearchStore();
 const monitoringCaptureEnabled = process.env.GATEWAY_MONITORING_ENABLED === 'true'
   || (process.env.GATEWAY_MONITORING_ENABLED !== 'false' && process.env.NODE_ENV !== 'test');
+const activityMonitor = createActivityMonitor({ store: monitoringStore, enabled: monitoringCaptureEnabled });
 app.use(correlationId);
+app.use(createResponseCompression());
 app.use(metricsMiddleware);
-app.use(createActivityMonitor({ store: monitoringStore, enabled: monitoringCaptureEnabled }));
+app.use(activityMonitor);
 
 // ---- Payload Size Guard ----
 app.use((req, res, next) => {
@@ -87,51 +90,64 @@ app.use((req, res, next) => {
 // ---- JWT Signature & Expiration Verification ----
 app.use('/api/', jwtVerify);
 
-// ---- Rate Limiting (Redis-backed with in-memory fallback) ----
-const isWebhookRequest = (req) => {
-  const url = req.originalUrl || req.path || '';
-  return url === '/api/v1/webhooks' || url.startsWith('/api/v1/webhooks/');
+// ---- Rate Limiting (Redis Lua multi-bucket atomic with in-memory fallback, G6) ----
+const normalizeRequestPath = (req) => {
+  const raw = req.originalUrl || req.path || '';
+  const queryIdx = raw.indexOf('?');
+  return queryIdx >= 0 ? raw.slice(0, queryIdx) : raw;
+};
+
+const matchesPrefix = (path, prefix) => path === prefix || path.startsWith(`${prefix}/`);
+
+const AUTH_SENSITIVE_PREFIXES = [
+  '/api/v1/auth/login',
+  '/api/v1/auth/register',
+  '/api/v1/auth/forgot-password',
+  '/api/v1/auth/verify-otp',
+  '/api/v1/auth/reset-password',
+];
+
+const isWebhookRequest = (req) => matchesPrefix(normalizeRequestPath(req), '/api/v1/webhooks');
+const isAdminRequest = (req) => matchesPrefix(normalizeRequestPath(req), '/api/v1/admin');
+const isAuthSensitiveRequest = (req) => {
+  const path = normalizeRequestPath(req);
+  return AUTH_SENSITIVE_PREFIXES.some((prefix) => matchesPrefix(path, prefix));
 };
 
 const windowMs = parseInt(process.env.GATEWAY_RATE_LIMIT_WINDOW_MS || '60000', 10);
 
-const limiter = createRateLimiter({
-  prefix: 'rl:api',
-  windowMs,
-  max: parseInt(process.env.GATEWAY_RATE_LIMIT_MAX || '100', 10),
-  message: 'Quá nhiều request, vui lòng thử lại sau',
-  skip: isWebhookRequest,
-});
+const apiRateLimiter = createMultiRuleRateLimiter([
+  {
+    prefix: 'rl:webhook',
+    windowMs,
+    max: parseInt(process.env.GATEWAY_WEBHOOK_RATE_LIMIT_MAX || '1000', 10),
+    message: 'Quá nhiều webhook request, vui lòng thử lại sau',
+    match: isWebhookRequest,
+  },
+  {
+    prefix: 'rl:admin',
+    windowMs,
+    max: parseInt(process.env.GATEWAY_ADMIN_RATE_LIMIT_MAX || '60', 10),
+    message: 'Quá nhiều yêu cầu quản trị, vui lòng thử lại sau',
+    match: isAdminRequest,
+  },
+  {
+    prefix: 'rl:auth',
+    windowMs,
+    max: parseInt(process.env.GATEWAY_AUTH_RATE_LIMIT_MAX || '20', 10),
+    message: 'Quá nhiều yêu cầu xác thực, vui lòng thử lại sau',
+    match: isAuthSensitiveRequest,
+  },
+  {
+    prefix: 'rl:api',
+    windowMs,
+    max: parseInt(process.env.GATEWAY_RATE_LIMIT_MAX || '100', 10),
+    message: 'Quá nhiều request, vui lòng thử lại sau',
+    skip: isWebhookRequest,
+  },
+]);
 
-const authLimiter = createRateLimiter({
-  prefix: 'rl:auth',
-  windowMs,
-  max: parseInt(process.env.GATEWAY_AUTH_RATE_LIMIT_MAX || '20', 10),
-  message: 'Quá nhiều yêu cầu xác thực, vui lòng thử lại sau',
-});
-
-const webhookLimiter = createRateLimiter({
-  prefix: 'rl:webhook',
-  windowMs,
-  max: parseInt(process.env.GATEWAY_WEBHOOK_RATE_LIMIT_MAX || '1000', 10),
-  message: 'Quá nhiều webhook request, vui lòng thử lại sau',
-});
-
-const adminLimiter = createRateLimiter({
-  prefix: 'rl:admin',
-  windowMs,
-  max: parseInt(process.env.GATEWAY_ADMIN_RATE_LIMIT_MAX || '60', 10),
-  message: 'Quá nhiều yêu cầu quản trị, vui lòng thử lại sau',
-});
-
-app.use('/api/v1/webhooks', webhookLimiter);
-app.use('/api/v1/admin', adminLimiter);
-app.use('/api/v1/auth/login', authLimiter);
-app.use('/api/v1/auth/register', authLimiter);
-app.use('/api/v1/auth/forgot-password', authLimiter);
-app.use('/api/v1/auth/verify-otp', authLimiter);
-app.use('/api/v1/auth/reset-password', authLimiter);
-app.use('/api/', limiter);
+app.use('/api/', apiRateLimiter);
 
 // ============================================================
 // Health Checks & Prometheus Metrics
@@ -254,6 +270,8 @@ if (require.main === module) {
     if (retentionTimer) clearInterval(retentionTimer);
     console.log(JSON.stringify({ level: 'info', message: 'SIGTERM received — shutting down gracefully' }));
     const { closeRedisConnection } = require('./middleware/tokenBlacklist');
+    await activityMonitor.shutdown();
+    destroyUpstreamAgents();
     await closeRedisConnection();
     server.close(() => process.exit(0));
   });

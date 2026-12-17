@@ -46,26 +46,28 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String jwt = extractJwtFromRequest(request);
 
-            if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)) {
-                Claims claims = tokenProvider.getClaimsFromToken(jwt);
-                UUID userId = UUID.fromString(claims.getSubject());
-                User user = userPort.findById(userId).orElse(null);
-                Date issuedAt = claims.getIssuedAt();
-                Instant issuedAtInstant = issuedAt != null ? issuedAt.toInstant() : null;
+            if (StringUtils.hasText(jwt)) {
+                Claims claims = tokenProvider.parseClaimsIfValid(jwt).orElse(null);
+                if (claims != null) {
+                    UUID userId = UUID.fromString(claims.getSubject());
+                    User user = userPort.findById(userId).orElse(null);
+                    Date issuedAt = claims.getIssuedAt();
+                    Instant issuedAtInstant = issuedAt != null ? issuedAt.toInstant() : null;
 
-                if (user != null
-                        && user.getStatus() == UserStatus.ACTIVE
-                        && !user.isTokenRevoked(issuedAtInstant)) {
-                    CustomUserDetails userDetails = CustomUserDetails.build(user);
-                    UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(
-                            userDetails,
-                            null,
-                            userDetails.getAuthorities()
-                        );
-                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    if (user != null
+                            && user.getStatus() == UserStatus.ACTIVE
+                            && !user.isTokenRevoked(issuedAtInstant)) {
+                        CustomUserDetails userDetails = CustomUserDetails.build(user);
+                        UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(
+                                userDetails,
+                                null,
+                                userDetails.getAuthorities()
+                            );
+                        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                    }
                 }
             }
         } catch (Exception ex) {

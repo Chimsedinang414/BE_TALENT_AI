@@ -9,19 +9,24 @@ spring:
     import: optional:file:../../.env[.properties]
   application:
     name: auth-service
+  threads:
+    virtual:
+      enabled: ${SPRING_THREADS_VIRTUAL_ENABLED:true}
   datasource:
     url: ${AUTH_DB_URL:jdbc:postgresql://${AUTH_DB_HOST:localhost}:${AUTH_DB_PORT:5432}/${AUTH_DB_NAME:searchjob_auth}?currentSchema=${AUTH_DB_SCHEMA:auth}&sslmode=${AUTH_DB_SSLMODE:prefer}}
     username: ${AUTH_DB_USER:svc_auth}
     password: ${AUTH_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: ${DB_POOL_MAX_SIZE:15}
-      minimum-idle: ${DB_POOL_MIN_IDLE:0}
-      connection-timeout: 20000
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:8}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:5000}
+      leak-detection-threshold: ${DB_POOL_LEAK_DETECTION_MS:30000}
       keepalive-time: ${DB_POOL_KEEPALIVE_MS:0}
       idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:60000}
       max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1200000}
   jpa:
+    open-in-view: ${JPA_OPEN_IN_VIEW:false}
     hibernate:
       ddl-auto: validate
     show-sql: false

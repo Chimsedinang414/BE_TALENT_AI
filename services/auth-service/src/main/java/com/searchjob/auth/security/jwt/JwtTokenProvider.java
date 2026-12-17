@@ -20,6 +20,7 @@ public class JwtTokenProvider {
     private static final Logger log = LoggerFactory.getLogger(JwtTokenProvider.class);
 
     private final SecretKey key;
+    private final JwtParser jwtParser;
     private final long accessTokenExpirationMs;
     private final long refreshTokenExpirationMs;
 
@@ -45,6 +46,8 @@ public class JwtTokenProvider {
         }
 
         this.key = Keys.hmacShaKeyFor(keyBytes);
+        // Thread-safe reusable parser (A1 / C5) avoids rebuilding Jwts.parser() per request.
+        this.jwtParser = Jwts.parser().verifyWith(this.key).build();
         this.accessTokenExpirationMs = accessTokenExpirationMs;
         this.refreshTokenExpirationMs = refreshTokenExpirationMs;
     }
@@ -104,29 +107,33 @@ public class JwtTokenProvider {
             .compact();
     }
 
-    public boolean validateToken(String token) {
+    /**
+     * Validate signature/expiration and return Claims in a single HMAC pass (A1).
+     */
+    public Optional<Claims> parseClaimsIfValid(String token) {
+        if (token == null || token.isBlank()) {
+            return Optional.empty();
+        }
         try {
-            Jwts.parser()
-                .verifyWith(key)
-                .build()
-                .parseSignedClaims(token);
-            return true;
-        } catch (SecurityException | MalformedJwtException e) {
+            return Optional.of(jwtParser.parseSignedClaims(token).getPayload());
+        } catch (io.jsonwebtoken.security.SecurityException | MalformedJwtException e) {
             log.warn("Invalid JWT signature or format: {}", e.getMessage());
         } catch (ExpiredJwtException e) {
             log.warn("Expired JWT token: {}", e.getMessage());
         } catch (UnsupportedJwtException e) {
             log.warn("Unsupported JWT token: {}", e.getMessage());
-        } catch (IllegalArgumentException e) {
-            log.warn("JWT claims string is empty: {}", e.getMessage());
+        } catch (JwtException | IllegalArgumentException e) {
+            log.warn("Invalid JWT token: {}", e.getMessage());
         }
-        return false;
+        return Optional.empty();
+    }
+
+    public boolean validateToken(String token) {
+        return parseClaimsIfValid(token).isPresent();
     }
 
     public Claims getClaimsFromToken(String token) {
-        return Jwts.parser()
-            .verifyWith(key)
-            .build()
+        return jwtParser
             .parseSignedClaims(token)
             .getPayload();
     }

@@ -94,4 +94,23 @@ class JwtTokenProviderTest {
         Claims claimsWithoutAvatar = jwtTokenProvider.getClaimsFromToken(withoutAvatar);
         assertThat(claimsWithoutAvatar.containsKey("avatarUrl")).isFalse();
     }
+
+    @Test
+    @DisplayName("Should validate and parse claims in a single pass and return empty for invalid tokens (A1)")
+    void should_parse_claims_if_valid_in_single_pass() {
+        UUID userId = UUID.randomUUID();
+        String validToken = jwtTokenProvider.generateAccessToken(
+                userId, "single@example.com", "Single Pass", Set.of("CANDIDATE"), Set.of());
+
+        assertThat(jwtTokenProvider.parseClaimsIfValid(validToken))
+                .isPresent()
+                .get()
+                .extracting(Claims::getSubject)
+                .isEqualTo(userId.toString());
+
+        assertThat(jwtTokenProvider.parseClaimsIfValid(validToken + "tampered")).isEmpty();
+        assertThat(jwtTokenProvider.parseClaimsIfValid("not.a.jwt")).isEmpty();
+        assertThat(jwtTokenProvider.parseClaimsIfValid("")).isEmpty();
+        assertThat(jwtTokenProvider.parseClaimsIfValid(null)).isEmpty();
+    }
 }

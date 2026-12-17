@@ -1,6 +1,9 @@
 spring:
   application:
     name: company-service
+  threads:
+    virtual:
+      enabled: ${SPRING_THREADS_VIRTUAL_ENABLED:true}
   kafka:
     bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
     producer:
@@ -18,9 +21,10 @@ spring:
     password: ${COMPANY_DB_PASSWORD:<CHANGE_ME>}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: ${DB_POOL_MAX_SIZE:15}
-      minimum-idle: ${DB_POOL_MIN_IDLE:0}
-      connection-timeout: 20000
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:8}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:5000}
+      leak-detection-threshold: ${DB_POOL_LEAK_DETECTION_MS:30000}
       keepalive-time: ${DB_POOL_KEEPALIVE_MS:0}
       idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:60000}
       max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1200000}

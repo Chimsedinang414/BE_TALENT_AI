@@ -4,6 +4,9 @@ server:
 spring:
   application:
     name: blog-service
+  threads:
+    virtual:
+      enabled: ${SPRING_THREADS_VIRTUAL_ENABLED:true}
   data:
     mongodb:
       uri: ${BLOG_MONGO_URI:mongodb://localhost:27017/searchjob_blog}

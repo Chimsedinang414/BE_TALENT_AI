@@ -130,6 +130,77 @@ function decodeJwtPayload(token) {
 }
 
 /**
+ * Fetch blacklist and revocation values from Redis using a single MGET round-trip
+ * when supported and enabled, falling back to sequential GET only for rollback
+ * (GATEWAY_BLACKLIST_MGET_ENABLED=false) or minimal test mocks.
+ *
+ * @param {object} client
+ * @param {{ jti?: string, sub?: string }} payload
+ * @returns {Promise<{ tokenBlacklisted: string|null, revokedEpochRaw: string|null, userBlacklisted: string|null }>}
+ */
+async function fetchBlacklistEntries(client, payload) {
+  const useMget = process.env.GATEWAY_BLACKLIST_MGET_ENABLED !== 'false';
+  const keys = [];
+  let tokenIdx = -1;
+  let revokedIdx = -1;
+  let userIdx = -1;
+
+  if (payload.jti) {
+    tokenIdx = keys.length;
+    keys.push(`blacklist:token:${payload.jti}`);
+  }
+  if (payload.sub) {
+    revokedIdx = keys.length;
+    keys.push(`revoked:user:${payload.sub}`);
+    userIdx = keys.length;
+    keys.push(`blacklist:user:${payload.sub}`);
+  }
+
+  if (keys.length === 0) {
+    return { tokenBlacklisted: null, revokedEpochRaw: null, userBlacklisted: null };
+  }
+
+  if (useMget && (typeof client.mGet === 'function' || typeof client.mget === 'function')) {
+    const values = typeof client.mGet === 'function'
+      ? await client.mGet(keys)
+      : await client.mget(keys);
+    if (!Array.isArray(values) || values.length !== keys.length) {
+      throw new Error('Unexpected Redis MGET response shape');
+    }
+    return {
+      tokenBlacklisted: tokenIdx >= 0 ? values[tokenIdx] : null,
+      revokedEpochRaw: revokedIdx >= 0 ? values[revokedIdx] : null,
+      userBlacklisted: userIdx >= 0 ? values[userIdx] : null,
+    };
+  }
+
+  // Sequential fallback (rollback mode or legacy mock without mGet)
+  const tokenBlacklisted = payload.jti ? await client.get(`blacklist:token:${payload.jti}`) : null;
+  if (tokenBlacklisted) {
+    return { tokenBlacklisted, revokedEpochRaw: null, userBlacklisted: null };
+  }
+  const revokedEpochRaw = payload.sub ? await client.get(`revoked:user:${payload.sub}`) : null;
+  const userBlacklisted = payload.sub ? await client.get(`blacklist:user:${payload.sub}`) : null;
+  return { tokenBlacklisted, revokedEpochRaw, userBlacklisted };
+}
+
+/**
+ * Resolve JWT payload by reusing req.jwtPayload set by jwtVerify (G3),
+ * falling back to lightweight base64url decoding only when unavailable.
+ *
+ * @param {import('express').Request} req
+ * @param {string} token
+ * @returns {{ jti?: string, sub?: string, iat?: number } | null}
+ */
+function resolveJwtPayload(req, token) {
+  const reuseVerifiedPayload = process.env.GATEWAY_REUSE_JWT_PAYLOAD !== 'false';
+  if (reuseVerifiedPayload && req.jwtPayload && typeof req.jwtPayload === 'object') {
+    return req.jwtPayload;
+  }
+  return decodeJwtPayload(token);
+}
+
+/**
  * Express middleware: check if the bearer token is blacklisted.
  *
  * Design decisions:
@@ -155,9 +226,13 @@ async function tokenBlacklist(req, res, next) {
     return next();
   }
 
-  const payload = decodeJwtPayload(token);
+  const payload = resolveJwtPayload(req, token);
   if (!payload) {
     // Let downstream service handle malformed tokens
+    return next();
+  }
+
+  if (!payload.jti && !payload.sub) {
     return next();
   }
 
@@ -167,50 +242,45 @@ async function tokenBlacklist(req, res, next) {
       return rejectTokenStatusUnavailable(req, res, 'redis-client-unavailable');
     }
 
+    const { tokenBlacklisted, revokedEpochRaw, userBlacklisted } = await fetchBlacklistEntries(client, payload);
+
     // Check token-level blacklist (logout)
-    if (payload.jti) {
-      const tokenBlacklisted = await client.get(`blacklist:token:${payload.jti}`);
-      if (tokenBlacklisted) {
-        return res.status(401).json({
-          error: {
-            code: 'SESSION_EXPIRED',
-            message: 'Phiên đăng nhập đã hết hạn hoặc đã bị thu hồi',
-            timestamp: new Date().toISOString(),
-          },
-        });
-      }
+    if (tokenBlacklisted) {
+      return res.status(401).json({
+        error: {
+          code: 'SESSION_EXPIRED',
+          message: 'Phiên đăng nhập đã hết hạn hoặc đã bị thu hồi',
+          timestamp: new Date().toISOString(),
+        },
+      });
     }
 
     // Check timestamp-based session revocation (lock / role change)
-    if (payload.sub) {
-      const revokedEpochRaw = await client.get(`revoked:user:${payload.sub}`);
-      if (revokedEpochRaw !== null && revokedEpochRaw !== undefined) {
-        const revokedEpoch = Number(revokedEpochRaw);
-        if (!Number.isNaN(revokedEpoch) && (typeof payload.iat !== 'number' || payload.iat <= revokedEpoch)) {
-          return res.status(401).json({
-            error: {
-              code: 'TOKEN_REVOKED',
-              message: 'Phiên đăng nhập đã bị thu hồi',
-              timestamp: new Date().toISOString(),
-            },
-          });
-        }
-      }
-
-      // Legacy user-level blacklist check (account locked/disabled)
-      const userBlacklisted = await client.get(`blacklist:user:${payload.sub}`);
-      if (userBlacklisted) {
+    if (revokedEpochRaw !== null && revokedEpochRaw !== undefined) {
+      const revokedEpoch = Number(revokedEpochRaw);
+      if (!Number.isNaN(revokedEpoch) && (typeof payload.iat !== 'number' || payload.iat <= revokedEpoch)) {
         return res.status(401).json({
           error: {
-            code: 'SESSION_EXPIRED',
-            message: 'Tài khoản đã bị khóa hoặc phiên đăng nhập không hợp lệ',
+            code: 'TOKEN_REVOKED',
+            message: 'Phiên đăng nhập đã bị thu hồi',
             timestamp: new Date().toISOString(),
           },
         });
       }
     }
 
-    next();
+    // Legacy user-level blacklist check (account locked/disabled)
+    if (userBlacklisted) {
+      return res.status(401).json({
+        error: {
+          code: 'SESSION_EXPIRED',
+          message: 'Tài khoản đã bị khóa hoặc phiên đăng nhập không hợp lệ',
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+
+    return next();
   } catch (err) {
     console.error(JSON.stringify({
       level: 'error',

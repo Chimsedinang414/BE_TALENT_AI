@@ -60,10 +60,12 @@ public class SubscriptionCompensationConsumer {
                     ACTIVATION_FAILED_EVENT, orderId, orderCode);
             refundService.compensateFailedSubscription(orderId, orderCode, reason);
         } catch (JsonProcessingException e) {
-            log.error("Malformed subscription event JSON: {}", messagePayload, e);
+            log.error("Malformed subscription event JSON (payloadLength={})",
+                    messagePayload != null ? messagePayload.length() : 0, e);
             throw new IllegalArgumentException("Malformed subscription event payload", e);
         } catch (RuntimeException e) {
-            log.error("Failed to process subscription event: {}", messagePayload, e);
+            log.error("Failed to process subscription event (payloadLength={})",
+                    messagePayload != null ? messagePayload.length() : 0, e);
             throw e;
         }
     }

@@ -4,6 +4,9 @@ server:
 spring:
   application:
     name: notification-service
+  threads:
+    virtual:
+      enabled: ${SPRING_THREADS_VIRTUAL_ENABLED:true}
   data:
     mongodb:
       uri: ${NTF_MONGO_URI:${NTF_MONGO_URL:mongodb://localhost:27017/searchjob_notifications}}

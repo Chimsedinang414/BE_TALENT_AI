@@ -2,6 +2,7 @@ package com.searchjob.jobpostingservice.infrastructure.security;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -21,7 +22,7 @@ import java.util.ArrayList;
 
 @Component
 public class JwtAuthenticator {
-    private final SecretKey key;
+    private final JwtParser jwtParser;
 
     public JwtAuthenticator(@Value("${jwt.secret}") String secret) {
         if (secret == null || secret.isBlank()) {
@@ -34,12 +35,13 @@ public class JwtAuthenticator {
         } catch (RuntimeException exception) {
             bytes = secret.getBytes(StandardCharsets.UTF_8);
         }
-        // Match auth-service's existing key derivation for shared access tokens.
-        key = Keys.hmacShaKeyFor(bytes.length < 32 ? Arrays.copyOf(bytes, 32) : bytes);
+        // Match auth-service's existing key derivation and cache thread-safe JwtParser (C5).
+        SecretKey key = Keys.hmacShaKeyFor(bytes.length < 32 ? Arrays.copyOf(bytes, 32) : bytes);
+        this.jwtParser = Jwts.parser().verifyWith(key).build();
     }
 
     public Authentication authenticate(String token) {
-        Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+        Claims claims = jwtParser.parseSignedClaims(token).getPayload();
         if (claims.getSubject() == null || claims.getExpiration() == null
                 || !(claims.get("roles") instanceof Collection<?> roles)
                 || roles.isEmpty() || roles.stream().anyMatch(role -> !(role instanceof String))) {

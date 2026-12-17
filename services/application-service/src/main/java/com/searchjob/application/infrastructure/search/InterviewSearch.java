@@ -57,9 +57,12 @@ public final class InterviewSearch implements InterviewQueries {
                 (long) (f.page() - 1) * f.pageSize(), f.pageSize());
         return new Page(result.items().stream().map(n -> mapper.treeToValue(n.path("document"), Interview.class)).toList(), result.total(), f.page(), f.pageSize());
     }
+    // Explicit upper bound within Elasticsearch max_result_window to prevent unbounded heap loads (4.2 E2).
+    private static final int MAX_UNPAGED_RESULTS = 1000;
+
     public List<Interview> applicationInterviews(Caller caller, UUID id) {
         var result = page(index, filters(caller, new Filter(id, null, null, null, null, null, 1, 100)),
-                List.of(Map.of("startTime", "asc"), Map.of("id", "asc")), 0, Integer.MAX_VALUE);
+                List.of(Map.of("startTime", "asc"), Map.of("id", "asc")), 0, MAX_UNPAGED_RESULTS);
         return result.items().stream().map(n -> mapper.treeToValue(n.path("document"), Interview.class)).toList();
     }
     private Object filters(Caller caller, Filter f) {
@@ -81,11 +84,25 @@ public final class InterviewSearch implements InterviewQueries {
     public void checkReady() { elastic.successful("GET", "/" + index + "," + historyIndex + "/_stats/docs", null); }
     public List<History> history(UUID id) {
         var result = page(historyIndex, Map.of("bool", Map.of("filter", List.of(term("deleted", false), term("interviewId", id)))),
-                List.of(Map.of("version", "asc"), Map.of("id", "asc")), 0, Integer.MAX_VALUE);
+                List.of(Map.of("version", "asc"), Map.of("id", "asc")), 0, MAX_UNPAGED_RESULTS);
         return result.items().stream().map(n -> mapper.treeToValue(n.path("document"), History.class)).toList();
     }
     private record Slice(List<JsonNode> items, long total) {}
     private Slice page(String name, Object query, Object sort, long offset, int size) {
+        // Fast-path (4.2 E1): skip PIT open/close on page 0 when requested size fits in a single batch.
+        if (offset == 0 && size <= MAX_UNPAGED_RESULTS
+                && !"false".equalsIgnoreCase(System.getenv("ES_SKIP_PIT_ON_FIRST_PAGE"))) {
+            var body = new LinkedHashMap<String, Object>();
+            body.put("query", query); body.put("sort", sort);
+            body.put("size", size); body.put("track_total_hits", true);
+            var response = elastic.successful("POST", "/" + name + "/_search?allow_partial_search_results=false", body);
+            long total = response.path("hits").path("total").path("value").asLong();
+            var items = new ArrayList<JsonNode>();
+            for (var hit : response.path("hits").path("hits")) {
+                items.add(hit.path("_source"));
+            }
+            return new Slice(List.copyOf(items), total);
+        }
         String pit = elastic.successful("POST", "/" + name + "/_pit?keep_alive=1m", null).path("id").asText();
         if (pit.isBlank()) throw ApplicationException.unavailable("Interview search");
         var items = new ArrayList<JsonNode>();
