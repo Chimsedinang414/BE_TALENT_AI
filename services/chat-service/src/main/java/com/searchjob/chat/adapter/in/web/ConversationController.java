@@ -2,6 +2,7 @@ package com.searchjob.chat.adapter.in.web;
 
 import com.searchjob.chat.adapter.in.web.dto.ChatWebDtos.ConversationPageResponse;
 import com.searchjob.chat.adapter.in.web.dto.ChatWebDtos.ConversationResponse;
+import com.searchjob.chat.adapter.in.web.dto.ChatWebDtos.EditMessageRequest;
 import com.searchjob.chat.adapter.in.web.dto.ChatWebDtos.MarkReadRequest;
 import com.searchjob.chat.adapter.in.web.dto.ChatWebDtos.MessagePageResponse;
 import com.searchjob.chat.adapter.in.web.dto.ChatWebDtos.MessageResponse;
@@ -13,6 +14,8 @@ import com.searchjob.chat.adapter.in.web.dto.ChatWebDtos.StartConversationRespon
 import com.searchjob.chat.adapter.in.web.dto.ChatWebDtos.UnreadCountResponse;
 import com.searchjob.chat.domain.model.ChatMessage;
 import com.searchjob.chat.domain.port.in.ConversationUseCase;
+import com.searchjob.chat.domain.port.in.ConversationUseCase.DeleteMessageCommand;
+import com.searchjob.chat.domain.port.in.ConversationUseCase.EditMessageCommand;
 import com.searchjob.chat.domain.port.in.ConversationUseCase.ListConversationsQuery;
 import com.searchjob.chat.domain.port.in.ConversationUseCase.ListMessagesQuery;
 import com.searchjob.chat.domain.port.in.ConversationUseCase.MarkReadCommand;
@@ -125,6 +128,29 @@ public class ConversationController {
         ChatMessage saved = chatUseCase.sendMessage(new SendMessageCommand(
                 principal.userId(), id, request.clientMessageId(), request.content()));
         return MessageResponse.from(saved);
+    }
+
+    @PatchMapping("/{id}/messages/{messageId}")
+    @Operation(summary = "Chỉnh sửa tin nhắn văn bản của chính mình trong thời hạn cho phép (gắn cờ edited)")
+    public MessageResponse editMessage(
+            @Parameter(hidden = true) @AuthenticationPrincipal ChatPrincipal principal,
+            @PathVariable String id,
+            @PathVariable String messageId,
+            @Valid @RequestBody EditMessageRequest request) {
+        ChatMessage updated = chatUseCase.editMessage(new EditMessageCommand(
+                principal.userId(), id, messageId, request.content()));
+        return MessageResponse.from(updated);
+    }
+
+    @DeleteMapping("/{id}/messages/{messageId}")
+    @Operation(summary = "Thu hồi (gỡ) tin nhắn văn bản của chính mình cho cả hai bên")
+    public MessageResponse deleteMessage(
+            @Parameter(hidden = true) @AuthenticationPrincipal ChatPrincipal principal,
+            @PathVariable String id,
+            @PathVariable String messageId) {
+        ChatMessage deleted = chatUseCase.deleteMessage(new DeleteMessageCommand(
+                principal.userId(), id, messageId));
+        return MessageResponse.from(deleted);
     }
 
     @PatchMapping("/{id}/read")

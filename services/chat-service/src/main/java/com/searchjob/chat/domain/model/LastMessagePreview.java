@@ -12,12 +12,20 @@ public record LastMessagePreview(
         Instant createdAt
 ) {
     public static final int MAX_PREVIEW_CHARS = 120;
+    public static final String RECALLED_PREVIEW_TEXT = "Tin nhắn đã được thu hồi";
 
     public static LastMessagePreview fromMessage(ChatMessage message) {
-        String content = message.content();
-        String preview = content.length() <= MAX_PREVIEW_CHARS
+        String preview = previewTextOf(message);
+        return new LastMessagePreview(message.id(), message.senderId(), preview, message.createdAt());
+    }
+
+    public static String previewTextOf(ChatMessage message) {
+        if (message.isDeleted()) {
+            return RECALLED_PREVIEW_TEXT;
+        }
+        String content = message.content() == null ? "" : message.content();
+        return content.length() <= MAX_PREVIEW_CHARS
                 ? content
                 : content.substring(0, MAX_PREVIEW_CHARS - 1) + "…";
-        return new LastMessagePreview(message.id(), message.senderId(), preview, message.createdAt());
     }
 }

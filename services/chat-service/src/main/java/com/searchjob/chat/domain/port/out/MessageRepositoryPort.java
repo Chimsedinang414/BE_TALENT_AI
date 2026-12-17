@@ -18,6 +18,25 @@ public interface MessageRepositoryPort {
 
     Optional<ChatMessage> findByIdAndConversationId(String messageId, String conversationId);
 
+    /**
+     * Atomically updates a non-deleted text message owned by {@code senderId}.
+     */
+    Optional<ChatMessage> updateContent(
+            String conversationId,
+            String messageId,
+            String senderId,
+            String newContent,
+            Instant editedAt);
+
+    /**
+     * Atomically recalls (soft-deletes and wipes content of) a text message owned by {@code senderId}.
+     */
+    Optional<ChatMessage> markDeleted(
+            String conversationId,
+            String messageId,
+            String senderId,
+            Instant deletedAt);
+
     CursorPage<ChatMessage> findBefore(String conversationId, String beforeMessageId, int limit);
 
     CursorPage<ChatMessage> findAfter(String conversationId, String afterMessageId, int limit);

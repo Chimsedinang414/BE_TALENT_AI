@@ -54,11 +54,13 @@ public class ChatServiceConfig {
     public ChatPolicySettings chatPolicySettings(
             @Value("${chat.retention.active-days:90}") long activeDays,
             @Value("${chat.retention.closed-days:7}") long closedDays,
-            @Value("${chat.limits.max-pending-recruiter-messages:3}") int maxPendingMessages) {
+            @Value("${chat.limits.max-pending-recruiter-messages:3}") int maxPendingMessages,
+            @Value("${chat.limits.message-edit-window-minutes:15}") long messageEditWindowMinutes) {
         return new ChatPolicySettings(
                 Duration.ofDays(Math.max(1, activeDays)),
                 Duration.ofDays(Math.max(0, closedDays)),
-                Math.max(1, maxPendingMessages));
+                Math.max(1, maxPendingMessages),
+                Duration.ofMinutes(Math.max(1, messageEditWindowMinutes)));
     }
 
     @Bean

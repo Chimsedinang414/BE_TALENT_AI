@@ -49,6 +49,12 @@ public final class ChatWebDtos {
             String content
     ) {}
 
+    public record EditMessageRequest(
+            @NotBlank(message = "Nội dung tin nhắn không được để trống")
+            @Size(max = 2000, message = "Tin nhắn tối đa 2000 ký tự")
+            String content
+    ) {}
+
     public record MarkReadRequest(
             @NotBlank(message = "lastReadMessageId không được để trống")
             @Size(max = 64, message = "lastReadMessageId tối đa 64 ký tự")
@@ -122,6 +128,10 @@ public final class ChatWebDtos {
             MessageType type,
             String content,
             Instant createdAt,
+            boolean edited,
+            Instant editedAt,
+            boolean deleted,
+            Instant deletedAt,
             @JsonInclude(JsonInclude.Include.NON_NULL)
             InterviewUpdate interview
     ) {
@@ -134,6 +144,10 @@ public final class ChatWebDtos {
                     msg.type(),
                     msg.content(),
                     msg.createdAt(),
+                    msg.isEdited(),
+                    msg.editedAt(),
+                    msg.isDeleted(),
+                    msg.deletedAt(),
                     msg.interview());
         }
     }
