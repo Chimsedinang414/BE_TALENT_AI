@@ -23,9 +23,11 @@ public interface ConversationRepositoryPort {
 
     Optional<Conversation> findById(String conversationId);
 
+    Optional<Conversation> findByPair(String companyId, String candidateId);
+
     Optional<Conversation> findByApplicationId(String applicationId);
 
-    CursorPage<Conversation> findInboxByUser(String userId, String cursor, int limit);
+    CursorPage<Conversation> findInboxByUser(String userId, String companyId, String cursor, int limit);
 
-    UnreadSummary countUnreadByUser(String userId);
+    UnreadSummary countUnreadByUser(String userId, String companyId);
 }

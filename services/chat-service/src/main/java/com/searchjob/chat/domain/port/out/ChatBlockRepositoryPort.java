@@ -9,20 +9,20 @@ import java.util.Set;
  */
 public interface ChatBlockRepositoryPort {
 
-    void block(String candidateId, String recruiterId, Instant now);
+    void block(String candidateId, String companyId, String recruiterId, Instant now);
 
-    void unblock(String candidateId, String recruiterId);
+    void unblock(String candidateId, String companyId);
 
-    boolean isBlocked(String candidateId, String recruiterId);
+    boolean isBlocked(String candidateId, String companyId);
 
     /**
      * Batch lookup to avoid N+1 queries when rendering a candidate or recruiter inbox page.
      *
-     * @return set of {@code candidateId:recruiterId} block keys that are currently active
+     * @return set of {@code candidateId:companyId} block keys that are currently active
      */
     Set<String> findBlockedPairs(String userId, Collection<String> partnerIds);
 
-    static String pairKey(String candidateId, String recruiterId) {
-        return candidateId + ":" + recruiterId;
+    static String pairKey(String candidateId, String companyId) {
+        return candidateId + ":company:" + companyId;
     }
 }

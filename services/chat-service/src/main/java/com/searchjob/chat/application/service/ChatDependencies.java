@@ -1,6 +1,7 @@
 package com.searchjob.chat.application.service;
 
 import com.searchjob.chat.domain.port.out.ApplicationVerificationPort;
+import com.searchjob.chat.domain.port.out.CompanyScopePort;
 import com.searchjob.chat.domain.port.out.ChatBlockRepositoryPort;
 import com.searchjob.chat.domain.port.out.ChatRateLimitPort;
 import com.searchjob.chat.domain.port.out.CompanyReportPort;
@@ -20,6 +21,7 @@ public record ChatDependencies(
         CompanyReportPort companyReporter,
         RealtimeChatPort realtime,
         OfflinePushNotificationPort offlinePush,
-        ChatRateLimitPort rateLimiter
+        ChatRateLimitPort rateLimiter,
+        CompanyScopePort scope
 ) {
 }

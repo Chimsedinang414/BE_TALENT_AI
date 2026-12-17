@@ -9,4 +9,6 @@ public interface ChatRateLimitPort {
      * Throws {@code ChatDomainException(CHAT_RATE_LIMITED)} when the sender exceeds the burst quota.
      */
     void checkSendAllowed(String userId);
+
+    void checkBulkAllowed(String userId);
 }

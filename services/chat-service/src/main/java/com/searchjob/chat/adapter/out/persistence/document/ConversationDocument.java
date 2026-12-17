@@ -1,5 +1,8 @@
 package com.searchjob.chat.adapter.out.persistence.document;
 
+import com.searchjob.chat.domain.model.JobContext;
+import java.util.List;
+import java.util.Set;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
@@ -17,6 +20,8 @@ public class ConversationDocument {
 
     @Field("appId")
     public String appId;
+    public List<JobContext> contexts;
+    public Set<String> withdrawn;
 
     @Field("jobId")
     public String jobId;

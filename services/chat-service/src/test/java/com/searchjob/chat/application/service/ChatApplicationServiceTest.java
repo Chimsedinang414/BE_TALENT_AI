@@ -86,7 +86,7 @@ class ChatApplicationServiceTest {
         currentTime = FIXED_NOW;
         ChatDependencies deps = new ChatDependencies(
                 conversationRepo, messageRepo, blockRepo, appVerifier,
-                companyReporter, realtime, offlinePush, rateLimiter);
+                companyReporter, realtime, offlinePush, rateLimiter, user -> COMPANY_ID);
         Clock mutableClock = new Clock() {
             @Override
             public ZoneOffset getZone() {
@@ -105,7 +105,7 @@ class ChatApplicationServiceTest {
         };
         service = new ChatApplicationService(
                 deps,
-                new ChatPolicySettings(Duration.ofDays(90), Duration.ofDays(7), 3, Duration.ofMinutes(15)),
+                new ChatPolicySettings(Duration.ofDays(90), 3, Duration.ofMinutes(15)),
                 mutableClock);
 
         lenient().when(conversationRepo.save(any())).thenAnswer(inv -> {
@@ -202,11 +202,11 @@ class ChatApplicationServiceTest {
     }
 
     @Test
-    void should_rejectStartConversation_when_applicationIsRejected_butAllow_when_applicationIsHired() {
+    void should_rejectWithdrawnApplication_butAllowHired() {
         // Arrange
-        when(appVerifier.verifyForRecruiter(eq(APP_ID), any(), any())).thenReturn(sampleContext("rejected"));
+        when(appVerifier.verifyForRecruiter(eq(APP_ID), any(), any())).thenReturn(sampleContext("withdrawn"));
 
-        // Act & Assert (rejected is locked)
+        // Act & Assert (withdrawn is locked)
         assertThatThrownBy(() -> service.startConversation(new StartConversationCommand(
                 RECRUITER_ID, true, "Bearer jwt", APP_ID, "cmsg-1", "Chào bạn", "corr-1")))
                 .isInstanceOf(ChatDomainException.class)
@@ -309,7 +309,7 @@ class ChatApplicationServiceTest {
         // Assert
         assertThat(reportResult.blocked()).isTrue();
         assertThat(reportResult.forwardedToModeration()).isTrue();
-        verify(blockRepo).block(eq(CANDIDATE_ID), eq(RECRUITER_ID), eq(FIXED_NOW));
+        verify(blockRepo).block(eq(CANDIDATE_ID), eq(COMPANY_ID), eq(RECRUITER_ID), eq(FIXED_NOW));
 
         ArgumentCaptor<CompanyReportSubmission> captor = ArgumentCaptor.forClass(CompanyReportSubmission.class);
         verify(companyReporter).submitCompanyReport(captor.capture());
@@ -320,7 +320,7 @@ class ChatApplicationServiceTest {
     }
 
     @Test
-    void should_lockConversationReadOnlyAndShortenTtlToSevenDays_when_applicationCloses() {
+    void lastWithdrawalMakesThreadReadOnlyWithoutTruncatingHistory() {
         // Arrange
         when(appVerifier.verifyForRecruiter(eq(APP_ID), any(), any())).thenReturn(sampleContext("submitted"));
         var started = service.startConversation(new StartConversationCommand(
@@ -328,13 +328,13 @@ class ChatApplicationServiceTest {
         String convId = started.conversation().conversation().id();
 
         // Act
-        service.closeConversationByApplicationId(APP_ID);
+        service.withdrawApplication(APP_ID);
 
         // Assert
         Conversation closed = inMemoryConversations.get(convId);
         assertThat(closed.status()).isEqualTo(ConversationStatus.CLOSED);
-        assertThat(closed.expireAt()).isEqualTo(FIXED_NOW.plus(Duration.ofDays(7)));
-        verify(messageRepo).shortenExpirationByConversationId(convId, FIXED_NOW.plus(Duration.ofDays(7)));
+        assertThat(closed.expireAt()).isEqualTo(FIXED_NOW.plus(Duration.ofDays(90)));
+        assertThat(started.message().expireAt()).isEqualTo(closed.expireAt());
 
         assertThatThrownBy(() -> service.sendMessage(new SendMessageCommand(CANDIDATE_ID, convId, "c1", "Trả lời muộn")))
                 .isInstanceOf(ChatDomainException.class)
@@ -539,14 +539,14 @@ class ChatApplicationServiceTest {
         String convId = started.conversation().conversation().id();
         String msgId = started.message().id();
 
-        when(blockRepo.isBlocked(CANDIDATE_ID, RECRUITER_ID)).thenReturn(true);
+        when(blockRepo.isBlocked(CANDIDATE_ID, COMPANY_ID)).thenReturn(true);
         assertThatThrownBy(() -> service.deleteMessage(new DeleteMessageCommand(RECRUITER_ID, convId, msgId)))
                 .isInstanceOf(ChatDomainException.class)
                 .extracting(ex -> ((ChatDomainException) ex).errorCode())
                 .isEqualTo(ChatErrorCode.CHAT_BLOCKED);
 
-        when(blockRepo.isBlocked(CANDIDATE_ID, RECRUITER_ID)).thenReturn(false);
-        service.closeConversationByApplicationId(APP_ID);
+        when(blockRepo.isBlocked(CANDIDATE_ID, COMPANY_ID)).thenReturn(false);
+        service.withdrawApplication(APP_ID);
         assertThatThrownBy(() -> service.editMessage(new EditMessageCommand(RECRUITER_ID, convId, msgId, "Sửa lúc đóng")))
                 .isInstanceOf(ChatDomainException.class)
                 .extracting(ex -> ((ChatDomainException) ex).errorCode())

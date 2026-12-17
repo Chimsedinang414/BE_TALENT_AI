@@ -6,10 +6,13 @@ import com.searchjob.chat.domain.exception.ChatDomainException;
 import com.searchjob.chat.domain.exception.ChatErrorCode;
 import com.searchjob.chat.domain.model.ApplicationContext;
 import com.searchjob.chat.domain.model.ChatMessage;
+import com.searchjob.chat.domain.model.AttachedJob;
+import com.searchjob.chat.domain.port.out.BulkRequestPort;
 import com.searchjob.chat.domain.model.Conversation;
 import com.searchjob.chat.domain.model.CursorPage;
 import com.searchjob.chat.domain.model.ConversationStatus;
 import com.searchjob.chat.domain.model.InterviewUpdate;
+import com.searchjob.chat.domain.model.JobContext;
 import com.searchjob.chat.domain.model.LastMessagePreview;
 import com.searchjob.chat.domain.model.MessageType;
 import com.searchjob.chat.domain.model.TimeOrderedIdGenerator;
@@ -32,7 +35,11 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * Application use-case orchestrator for 1-on-1 recruiter-candidate chat.
@@ -45,6 +52,20 @@ public class ChatApplicationService implements ConversationUseCase {
     private static final int MAX_CONVERSATION_LIMIT = 50;
     private static final int DEFAULT_MESSAGE_LIMIT = 30;
     private static final int MAX_MESSAGE_LIMIT = 100;
+
+    // REST and Kafka can update the same aggregate concurrently on this instance.
+    // Bounded stripes avoid retaining a lock for every historical company/candidate pair.
+    private final ReentrantLock[] locks = Stream.generate(ReentrantLock::new).limit(256).toArray(ReentrantLock[]::new);
+
+    private <T> T withPairLock(String company, String candidate, Supplier<T> action) {
+        var lock = locks[Math.floorMod(Objects.hash(company, candidate), locks.length)];
+        lock.lock();
+        try {
+            return action.get();
+        } finally {
+            lock.unlock();
+        }
+    }
 
     private final ChatDependencies ports;
     private final ChatPolicySettings policy;
@@ -66,26 +87,49 @@ public class ChatApplicationService implements ConversationUseCase {
         String clientMsgId = MessageContentSanitizer.validateClientMessageId(command.clientMessageId());
         ports.rateLimiter().checkSendAllowed(command.recruiterId());
 
-        Conversation conversation = ports.conversations()
-                .findByApplicationId(command.applicationId())
-                .orElseGet(() -> createVerifiedConversation(command));
+        ApplicationContext app = ports.applicationVerifier().verifyForRecruiter(
+                command.applicationId(), command.bearerToken(), command.correlationId());
+        if (!app.companyId().equals(ports.scope().companyFor(command.recruiterId()))) {
+            throw new ChatDomainException(ChatErrorCode.CHAT_FORBIDDEN, "Đơn ứng tuyển không thuộc doanh nghiệp");
+        }
+        if (app.isClosedForChat()) throw withdrawn();
+        if (app.candidateId().equals(command.recruiterId())) {
+            throw new ChatDomainException(ChatErrorCode.CHAT_FORBIDDEN, "Không thể tự nhắn tin");
+        }
+        if (ports.blocks().isBlocked(app.candidateId(), app.companyId())) {
+            throw new ChatDomainException(ChatErrorCode.CHAT_BLOCKED, "Hội thoại đang bị chặn");
+        }
+        return withPairLock(app.companyId(), app.candidateId(),
+                () -> startVerified(command, app, clientMsgId, sanitizedContent));
+    }
 
-        ChatMessage message = appendAndFanoutMessage(conversation, command.recruiterId(), clientMsgId, sanitizedContent);
+    private StartConversationResult startVerified(StartConversationCommand command, ApplicationContext app,
+                                                   String clientMsgId, String sanitizedContent) {
+        JobContext source = new JobContext(app.applicationId(), app.jobId(), app.snapshot().jobTitle());
+        Conversation conversation = ports.conversations().findByPair(app.companyId(), app.candidateId())
+                .orElseGet(() -> createVerifiedConversation(command, app));
+        conversation.authorizeCompanyViewer(command.recruiterId(), app.companyId());
+        if (conversation.withdrawn().contains(app.applicationId())) throw withdrawn();
+        conversation.link(source);
+        ChatMessage message = appendAndFanoutMessage(conversation, command.recruiterId(), clientMsgId, sanitizedContent, source);
         Conversation refreshed = requireConversation(conversation.id());
+        refreshed.authorizeCompanyViewer(command.recruiterId(), app.companyId());
         return new StartConversationResult(toSingleView(refreshed, command.recruiterId()), message);
     }
 
     @Override
     public ConversationView getConversation(String userId, String conversationId) {
         Conversation conversation = requireConversation(conversationId);
-        conversation.requireParticipant(userId);
+        authorize(conversation, userId);
         return toSingleView(conversation, userId);
     }
 
     @Override
     public CursorPage<ConversationView> listConversations(ListConversationsQuery query) {
         int safeLimit = clamp(query.limit(), DEFAULT_CONVERSATION_LIMIT, MAX_CONVERSATION_LIMIT);
-        CursorPage<Conversation> page = ports.conversations().findInboxByUser(query.userId(), query.cursor(), safeLimit);
+        String company = ports.scope().companyFor(query.userId());
+        CursorPage<Conversation> page = ports.conversations().findInboxByUser(query.userId(), company, query.cursor(), safeLimit);
+        if (company != null) page.items().forEach(c -> c.authorizeCompanyViewer(query.userId(), company));
         if (page.items().isEmpty()) {
             return new CursorPage<>(List.of(), null, false);
         }
@@ -95,12 +139,14 @@ public class ChatApplicationService implements ConversationUseCase {
                 .distinct()
                 .toList();
         Set<String> onlineUsers = ports.realtime().findOnlineUsers(partnerIds);
-        Set<String> blockedPairs = ports.blocks().findBlockedPairs(query.userId(), partnerIds);
+        Set<String> blockedPairs = company == null
+                ? ports.blocks().findBlockedPairs(query.userId(), page.items().stream().map(Conversation::companyId).toList())
+                : ports.blocks().findBlockedPairs(company, partnerIds);
 
         List<ConversationView> views = page.items().stream()
                 .map(conv -> new ConversationView(
                         conv,
-                        blockedPairs.contains(ChatBlockRepositoryPort.pairKey(conv.candidateId(), conv.recruiterId())),
+                        blockedPairs.contains(ChatBlockRepositoryPort.pairKey(conv.candidateId(), conv.companyId())),
                         onlineUsers.contains(conv.partnerOf(query.userId())),
                         policy.maxPendingRecruiterMessages()))
                 .toList();
@@ -109,24 +155,36 @@ public class ChatApplicationService implements ConversationUseCase {
 
     @Override
     public UnreadSummary getUnreadSummary(String userId) {
-        return ports.conversations().countUnreadByUser(userId);
+        return ports.conversations().countUnreadByUser(userId, ports.scope().companyFor(userId));
     }
 
     @Override
     public void postInterviewUpdate(InterviewEvent event) {
-        Conversation chat = ports.conversations().findByApplicationId(event.applicationId()).orElse(null);
+        if (!hasText(event.applicationId()) || !hasText(event.jobId()) || !hasText(event.companyId())
+                || !hasText(event.candidateId())) return;
+        withPairLock(event.companyId(), event.candidateId(), () -> {
+            recordInterviewUpdate(event);
+            return null;
+        });
+    }
+
+    private void recordInterviewUpdate(InterviewEvent event) {
+        Conversation chat = ports.conversations().findByPair(event.companyId(), event.candidateId()).orElse(null);
         Instant now = clock.instant();
         if (chat == null || chat.status() == ConversationStatus.CLOSED || !chat.expireAt().isAfter(now)
-                || !chat.companyId().equals(event.companyId()) || !chat.jobId().equals(event.jobId())
-                || !chat.recruiterId().equals(event.recruiterId()) || !chat.candidateId().equals(event.candidateId())
-                || ports.blocks().isBlocked(chat.candidateId(), chat.recruiterId())) {
-            return;
-        }
+                || !chat.recruiterId().equals(event.recruiterId()) || chat.withdrawn().contains(event.applicationId())
+                || ports.blocks().isBlocked(chat.candidateId(), chat.companyId())) return;
+        JobContext source = chat.context(event.applicationId());
+        if (source == null) {
+            source = new JobContext(event.applicationId(), event.jobId(), event.jobTitle());
+            chat.link(source);
+            ports.conversations().save(chat);
+        } else if (!source.jobId().equals(event.jobId())) return;
 
         InterviewUpdate update = event.update();
         String key = "iv:" + update.interviewId() + ":" + update.version();
         ChatMessage message = new ChatMessage(TimeOrderedIdGenerator.nextId(), chat.id(), "system", key,
-                MessageType.SYSTEM, interviewText(update), now, now.plus(policy.activeRetention()), update);
+                MessageType.SYSTEM, interviewText(update), now, now.plus(policy.activeRetention()), update, null, null, source, null);
         ChatMessage stored = ports.messages().saveIdempotent(message).message();
         boolean response = update.eventType().equals("interview.responded");
         if (!ports.conversations().recordInterviewMessage(stored, response)) return;
@@ -157,11 +215,20 @@ public class ChatApplicationService implements ConversationUseCase {
         ports.rateLimiter().checkSendAllowed(command.senderId());
 
         Conversation conversation = requireConversation(command.conversationId());
-        return appendAndFanoutMessage(conversation, command.senderId(), clientMsgId, sanitizedContent);
+        return withPairLock(conversation.companyId(), conversation.candidateId(), () -> {
+            Conversation current = requireConversation(command.conversationId());
+            authorize(current, command.senderId());
+            return appendAndFanoutMessage(current, command.senderId(), clientMsgId, sanitizedContent, null);
+        });
     }
 
     @Override
     public ChatMessage editMessage(EditMessageCommand command) {
+        Conversation chat = requireConversation(command.conversationId());
+        return withPairLock(chat.companyId(), chat.candidateId(), () -> editCurrentMessage(command));
+    }
+
+    private ChatMessage editCurrentMessage(EditMessageCommand command) {
         String sanitizedContent = MessageContentSanitizer.sanitizeMessageContent(command.content());
         ports.rateLimiter().checkSendAllowed(command.actorId());
 
@@ -193,6 +260,11 @@ public class ChatApplicationService implements ConversationUseCase {
 
     @Override
     public ChatMessage deleteMessage(DeleteMessageCommand command) {
+        Conversation chat = requireConversation(command.conversationId());
+        return withPairLock(chat.companyId(), chat.candidateId(), () -> deleteCurrentMessage(command));
+    }
+
+    private ChatMessage deleteCurrentMessage(DeleteMessageCommand command) {
         Conversation conversation = requireModifiableConversation(command.actorId(), command.conversationId());
         ChatMessage existing = requireOwnedTextMessage(command.actorId(), conversation.id(), command.messageId());
         if (existing.isDeleted()) {
@@ -220,7 +292,7 @@ public class ChatApplicationService implements ConversationUseCase {
                     "Chỉ được truyền một trong hai tham số before hoặc after");
         }
         Conversation conversation = requireConversation(query.conversationId());
-        conversation.requireParticipant(query.userId());
+        authorize(conversation, query.userId());
 
         int safeLimit = clamp(query.limit(), DEFAULT_MESSAGE_LIMIT, MAX_MESSAGE_LIMIT);
         if (hasText(query.afterMessageId())) {
@@ -233,7 +305,13 @@ public class ChatApplicationService implements ConversationUseCase {
     @Override
     public ConversationView markRead(MarkReadCommand command) {
         Conversation conversation = requireConversation(command.conversationId());
-        conversation.requireParticipant(command.userId());
+        return withPairLock(conversation.companyId(), conversation.candidateId(),
+                () -> markCurrentRead(command));
+    }
+
+    private ConversationView markCurrentRead(MarkReadCommand command) {
+        Conversation conversation = requireConversation(command.conversationId());
+        authorize(conversation, command.userId());
 
         ports.messages().findByIdAndConversationId(command.lastReadMessageId(), conversation.id())
                 .orElseThrow(() -> new ChatDomainException(ChatErrorCode.VALIDATION_FAILED,
@@ -254,7 +332,7 @@ public class ChatApplicationService implements ConversationUseCase {
     @Override
     public ConversationView blockRecruiter(String candidateId, String conversationId) {
         Conversation conversation = requireCandidateParticipant(candidateId, conversationId);
-        ports.blocks().block(candidateId, conversation.recruiterId(), clock.instant());
+        ports.blocks().block(candidateId, conversation.companyId(), conversation.recruiterId(), clock.instant());
         log.info("event=chat_recruiter_blocked conversationId={} candidateId={} recruiterId={}",
                 conversation.id(), candidateId, conversation.recruiterId());
         publishBlockState(conversation, true);
@@ -264,7 +342,7 @@ public class ChatApplicationService implements ConversationUseCase {
     @Override
     public ConversationView unblockRecruiter(String candidateId, String conversationId) {
         Conversation conversation = requireCandidateParticipant(candidateId, conversationId);
-        ports.blocks().unblock(candidateId, conversation.recruiterId());
+        ports.blocks().unblock(candidateId, conversation.companyId());
         log.info("event=chat_recruiter_unblocked conversationId={} candidateId={} recruiterId={}",
                 conversation.id(), candidateId, conversation.recruiterId());
         publishBlockState(conversation, false);
@@ -276,15 +354,14 @@ public class ChatApplicationService implements ConversationUseCase {
         Conversation conversation = requireCandidateParticipant(command.candidateId(), command.conversationId());
         String cleanNote = MessageContentSanitizer.sanitizeReportNote(command.description());
 
-        ports.blocks().block(command.candidateId(), conversation.recruiterId(), clock.instant());
+        ports.blocks().block(command.candidateId(), conversation.companyId(), conversation.recruiterId(), clock.instant());
         publishBlockState(conversation, true);
 
         // Zero-Admin-Access privacy guarantee: only statistical metadata & candidate's own note are forwarded.
         String metadataSummary = String.format(
-                "%s [ChatMetadata: applicationId=%s, jobId=%s, recruiterMessageCount=%d]",
+                "%s [ChatMetadata: conversationId=%s, recruiterMessageCount=%d]",
                 cleanNote,
-                conversation.applicationId(),
-                conversation.jobId(),
+                conversation.id(),
                 conversation.totalRecruiterMessages());
 
         SubmissionResult result = ports.companyReporter().submitCompanyReport(new CompanyReportSubmission(
@@ -301,15 +378,30 @@ public class ChatApplicationService implements ConversationUseCase {
     }
 
     @Override
-    public void closeConversationByApplicationId(String applicationId) {
+    public void linkApplication(String companyId, String candidateId, JobContext context) {
+        withPairLock(companyId, candidateId, () -> {
+            ports.conversations().findByPair(companyId, candidateId).ifPresent(chat -> {
+                if (chat.link(context)) ports.conversations().save(chat);
+            });
+            return null;
+        });
+    }
+
+    @Override
+    public void withdrawApplication(String applicationId) {
+        ports.conversations().findByApplicationId(applicationId).ifPresent(chat ->
+                withPairLock(chat.companyId(), chat.candidateId(), () -> {
+                    withdrawCurrent(applicationId);
+                    return null;
+                }));
+    }
+
+    private void withdrawCurrent(String applicationId) {
         ports.conversations().findByApplicationId(applicationId).ifPresent(conversation -> {
             Instant now = clock.instant();
-            if (!conversation.closeOnApplicationEnded(now, policy.closedRetention())) {
-                return;
-            }
+            if (!conversation.withdraw(applicationId, now)) return;
             ports.conversations().save(conversation);
-            ports.messages().shortenExpirationByConversationId(conversation.id(), conversation.expireAt());
-
+            if (conversation.status() != ConversationStatus.CLOSED) return;
             RealtimeChatEvent closedEvent = new RealtimeChatEvent(
                     "CONVERSATION_CLOSED",
                     conversation.id(),
@@ -331,7 +423,7 @@ public class ChatApplicationService implements ConversationUseCase {
         if (conversation.status().name().equals("CLOSED")) {
             return;
         }
-        if (ports.blocks().isBlocked(conversation.candidateId(), conversation.recruiterId())) {
+        if (ports.blocks().isBlocked(conversation.candidateId(), conversation.companyId())) {
             return;
         }
         String partnerId = conversation.partnerOf(command.senderId());
@@ -342,19 +434,22 @@ public class ChatApplicationService implements ConversationUseCase {
                 clock.instant()));
     }
 
-    private Conversation createVerifiedConversation(StartConversationCommand command) {
-        ApplicationContext appContext = ports.applicationVerifier()
-                .verifyForRecruiter(command.applicationId(), command.bearerToken(), command.correlationId());
-        if (appContext.isClosedForChat()) {
-            throw new ChatDomainException(ChatErrorCode.APPLICATION_CLOSED,
-                    "Đơn ứng tuyển đã đóng hoặc bị rút, không thể bắt đầu hội thoại");
-        }
+    private void authorize(Conversation chat, String userId) {
+        if (chat.isCandidate(userId)) return;
+        chat.authorizeCompanyViewer(userId, ports.scope().companyFor(userId));
+    }
+
+    private static ChatDomainException withdrawn() {
+        return new ChatDomainException(ChatErrorCode.APPLICATION_CLOSED, "Ứng viên đã rút đơn");
+    }
+
+    private Conversation createVerifiedConversation(StartConversationCommand command, ApplicationContext appContext) {
         Conversation draft = Conversation.initiate(
                 appContext, command.recruiterId(), clock.instant(), policy.activeRetention());
         try {
             return ports.conversations().save(draft);
         } catch (DuplicateKeyException race) {
-            return ports.conversations().findByApplicationId(command.applicationId())
+            return ports.conversations().findByPair(appContext.companyId(), appContext.candidateId())
                     .orElseThrow(() -> race);
         }
     }
@@ -363,29 +458,42 @@ public class ChatApplicationService implements ConversationUseCase {
             Conversation conversation,
             String senderId,
             String clientMsgId,
-            String sanitizedContent) {
-        boolean isBlocked = ports.blocks().isBlocked(conversation.candidateId(), conversation.recruiterId());
+            String sanitizedContent,
+            JobContext source) {
+        PersistMessageResult result = persistText(conversation, senderId, clientMsgId, sanitizedContent, source, null);
+        if (result.newlyCreated()) fanoutText(conversation, result.message());
+        return result.message();
+    }
+
+    private PersistMessageResult persistText(Conversation conversation, String senderId, String clientMsgId,
+                                             String sanitizedContent, JobContext source, AttachedJob attachment) {
+        boolean isBlocked = ports.blocks().isBlocked(conversation.candidateId(), conversation.companyId());
         conversation.validateCanSendMessage(senderId, isBlocked, policy.maxPendingRecruiterMessages());
 
-        Instant now = clock.instant();
+        // BSON dates have millisecond precision. Send the same timestamp over REST and WebSocket.
+        Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
         Instant expireAt = now.plus(policy.activeRetention());
         ChatMessage candidateMsg = ChatMessage.createText(
-                conversation.id(), senderId, clientMsgId, sanitizedContent, now, expireAt);
+                conversation.id(), senderId, clientMsgId, sanitizedContent, now, expireAt, source, attachment);
 
         PersistMessageResult persisted = ports.messages().saveIdempotent(candidateMsg);
-        if (!persisted.newlyCreated()) {
-            return persisted.message();
+        if (persisted.newlyCreated()) {
+            conversation.applyNewMessage(persisted.message(), now, policy.activeRetention());
+            ports.conversations().save(conversation);
         }
+        return persisted;
+    }
 
-        conversation.applyNewMessage(persisted.message(), now, policy.activeRetention());
-        ports.conversations().save(conversation);
-
+    private void fanoutText(Conversation conversation, ChatMessage message) {
+        String senderId = message.senderId();
+        JobContext source = message.context();
+        Instant now = message.createdAt();
         String recipientId = conversation.partnerOf(senderId);
         RealtimeChatEvent newMsgEvent = new RealtimeChatEvent(
                 "MESSAGE_CREATED",
                 conversation.id(),
                 Map.of(
-                        "message", RealtimeMessagePayload.from(persisted.message()),
+                        "message", RealtimeMessagePayload.from(message),
                         "conversationStatus", conversation.status().name()),
                 now);
         ports.realtime().publishEventToUser(recipientId, newMsgEvent);
@@ -395,13 +503,57 @@ public class ChatApplicationService implements ConversationUseCase {
                     ? conversation.snapshot().companyName()
                     : conversation.snapshot().candidateName();
             ports.offlinePush().notifyOfflineRecipientIfAllowed(new OfflinePushRequest(
-                    recipientId, conversation.id(), persisted.message().id(),
-                    senderName, conversation.snapshot().jobTitle()));
+                    recipientId, conversation.id(), message.id(),
+                    senderName, message.attachedJob() != null ? message.attachedJob().title()
+                            : source == null ? "" : source.jobTitle()));
         }
 
         log.info("event=chat_message_sent conversationId={} messageId={} status={}",
-                conversation.id(), persisted.message().id(), conversation.status());
-        return persisted.message();
+                conversation.id(), message.id(), conversation.status());
+    }
+
+    // The caller has verified every application and grouped them by company and candidate.
+    ChatMessage deliverBulk(String sender, List<ApplicationContext> applications, String clientId,
+                            String content, AttachedJob job, BulkRequestPort batches) {
+        var first = applications.getFirst();
+        return withPairLock(first.companyId(), first.candidateId(), () -> {
+            BulkWrite saved = batches.inTransaction(() -> writeBulk(sender, applications, clientId, content, job));
+            if (saved.result().newlyCreated()) {
+                try {
+                    fanoutText(saved.conversation(), saved.result().message());
+                } catch (RuntimeException failure) {
+                    // The transaction has committed. A transient notification error must not cause a second send.
+                    log.warn("event=bulk_chat_fanout_failed messageId={}", saved.result().message().id());
+                }
+            }
+            return saved.result().message();
+        });
+    }
+
+    private record BulkWrite(Conversation conversation, PersistMessageResult result) {}
+
+    private BulkWrite writeBulk(String sender, List<ApplicationContext> applications, String clientId,
+                                String content, AttachedJob job) {
+        var first = applications.getFirst();
+        Conversation chat = ports.conversations().findByPair(first.companyId(), first.candidateId())
+                .orElseGet(() -> Conversation.initiate(first, sender, clock.instant(), policy.activeRetention()));
+        chat.authorizeCompanyViewer(sender, first.companyId());
+        // Recover after a lost batch acknowledgement, even if this message used the final pending slot.
+        var previous = ports.messages().findByClientId(chat.id(), sender, clientId);
+        if (previous.isPresent()) return new BulkWrite(chat, new PersistMessageResult(previous.get(), false));
+
+        JobContext source = null;
+        for (ApplicationContext app : applications) {
+            if (!app.companyId().equals(chat.companyId()) || !app.candidateId().equals(chat.candidateId())) {
+                throw new ChatDomainException(ChatErrorCode.CHAT_FORBIDDEN, "Sai người nhận");
+            }
+            if (app.isClosedForChat() || chat.withdrawn().contains(app.applicationId())) continue;
+            var context = new JobContext(app.applicationId(), app.jobId(), app.snapshot().jobTitle());
+            chat.link(context);
+            if (source == null) source = context;
+        }
+        if (source == null) throw withdrawn();
+        return new BulkWrite(chat, persistText(chat, sender, clientId, content, source, job));
     }
 
     private void publishBlockState(Conversation conversation, boolean blocked) {
@@ -415,7 +567,8 @@ public class ChatApplicationService implements ConversationUseCase {
 
     private Conversation requireModifiableConversation(String actorId, String conversationId) {
         Conversation conversation = requireConversation(conversationId);
-        boolean isBlocked = ports.blocks().isBlocked(conversation.candidateId(), conversation.recruiterId());
+        authorize(conversation, actorId);
+        boolean isBlocked = ports.blocks().isBlocked(conversation.candidateId(), conversation.companyId());
         conversation.validateCanModifyMessage(actorId, isBlocked);
         return conversation;
     }
@@ -472,7 +625,7 @@ public class ChatApplicationService implements ConversationUseCase {
     }
 
     private ConversationView toSingleView(Conversation conversation, String viewerId) {
-        boolean blocked = ports.blocks().isBlocked(conversation.candidateId(), conversation.recruiterId());
+        boolean blocked = ports.blocks().isBlocked(conversation.candidateId(), conversation.companyId());
         boolean partnerOnline = ports.realtime().isUserOnline(conversation.partnerOf(viewerId));
         return new ConversationView(conversation, blocked, partnerOnline, policy.maxPendingRecruiterMessages());
     }

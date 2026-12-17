@@ -33,7 +33,7 @@ class MessageEditDeleteMongoTest {
                     "app-1", "job-1", "co-1", "cand-1", "submitted",
                     new ConversationSnapshot("Java Dev", "TalentAI", null, "Anh Quân", null));
             Conversation conv = Conversation.initiate(ctx, "rec-1", NOW, TTL);
-            ChatMessage msg = ChatMessage.createText(conv.id(), "rec-1", "cmsg-1", "Tin gốc", NOW, NOW.plus(TTL));
+            ChatMessage msg = ChatMessage.createText(conv.id(), "rec-1", "cmsg-1", "Tin gốc", NOW, NOW.plus(TTL), null, null);
             msgAdapter.saveIdempotent(msg);
             conv.applyNewMessage(msg, NOW, TTL);
             convAdapter.save(conv);

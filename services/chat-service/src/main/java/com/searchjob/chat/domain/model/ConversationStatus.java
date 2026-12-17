@@ -8,6 +8,6 @@ public enum ConversationStatus {
     PENDING_REPLY,
     /** Candidate replied; two-way messaging is active. */
     ACTIVE,
-    /** Application ended (rejected/withdrawn); read-only until TTL purge. */
+    /** All linked applications withdrawn. Read-only until a new application is linked or TTL expires. */
     CLOSED
 }

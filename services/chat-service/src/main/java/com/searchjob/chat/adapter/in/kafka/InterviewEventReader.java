@@ -42,7 +42,8 @@ final class InterviewEventReader {
                     version, revision, type, status, start, end, zone, mode,
                     p.path("location").asText(null), p.path("meeting_url").asText(null), p.path("round").asText(null));
             return Optional.of(new InterviewEvent(p.path("application_id").asText(), p.path("company_id").asText(),
-                    p.path("job_id").asText(), p.path("recruiter_id").asText(), p.path("applicant_id").asText(), update));
+                    p.path("job_id").asText(), p.path("recruiter_id").asText(), p.path("applicant_id").asText(),
+                    p.path("job_title").asText(""), update));
         } catch (DateTimeException | IllegalArgumentException malformed) {
             return Optional.empty();
         }

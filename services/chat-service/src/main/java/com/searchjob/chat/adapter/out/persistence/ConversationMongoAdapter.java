@@ -72,17 +72,23 @@ public class ConversationMongoAdapter implements ConversationRepositoryPort {
     }
 
     @Override
+    public Optional<Conversation> findByPair(String companyId, String candidateId) {
+        Query query = Query.query(Criteria.where("companyId").is(companyId).and("candidateId").is(candidateId));
+        return Optional.ofNullable(mongo.findOne(query, ConversationDocument.class)).map(ChatPersistenceMapper::toDomain);
+    }
+
+    @Override
     public Optional<Conversation> findByApplicationId(String applicationId) {
-        Query query = Query.query(Criteria.where("appId").is(applicationId)).limit(1);
+        Query query = Query.query(new Criteria().orOperator(Criteria.where("appId").is(applicationId),
+                Criteria.where("contexts.applicationId").is(applicationId))).limit(1);
         return Optional.ofNullable(mongo.findOne(query, ConversationDocument.class))
                 .map(ChatPersistenceMapper::toDomain);
     }
 
     @Override
-    public CursorPage<Conversation> findInboxByUser(String userId, String cursor, int limit) {
-        Criteria participantCriteria = new Criteria().orOperator(
-                Criteria.where("candidateId").is(userId),
-                Criteria.where("recruiterId").is(userId));
+    public CursorPage<Conversation> findInboxByUser(String userId, String companyId, String cursor, int limit) {
+        Criteria participantCriteria = companyId == null
+                ? Criteria.where("candidateId").is(userId) : Criteria.where("companyId").is(companyId);
 
         Criteria finalCriteria = applyCursor(participantCriteria, cursor);
         Query query = Query.query(finalCriteria)
@@ -101,10 +107,10 @@ public class ConversationMongoAdapter implements ConversationRepositoryPort {
     }
 
     @Override
-    public UnreadSummary countUnreadByUser(String userId) {
-        Criteria hasUnreadCriteria = new Criteria().orOperator(
-                Criteria.where("candidateId").is(userId).and("candidateUnread").gt(0),
-                Criteria.where("recruiterId").is(userId).and("recruiterUnread").gt(0));
+    public UnreadSummary countUnreadByUser(String userId, String companyId) {
+        Criteria hasUnreadCriteria = companyId == null
+                ? Criteria.where("candidateId").is(userId).and("candidateUnread").gt(0)
+                : Criteria.where("companyId").is(companyId).and("recruiterUnread").gt(0);
 
         Query query = Query.query(hasUnreadCriteria);
         query.fields()
@@ -116,7 +122,7 @@ public class ConversationMongoAdapter implements ConversationRepositoryPort {
         List<ConversationDocument> unreadDocs = mongo.find(query, ConversationDocument.class);
         int totalMessages = 0;
         for (ConversationDocument doc : unreadDocs) {
-            totalMessages += userId.equals(doc.recruiterId) ? doc.recruiterUnread : doc.candidateUnread;
+            totalMessages += companyId != null ? doc.recruiterUnread : doc.candidateUnread;
         }
         return new UnreadSummary(unreadDocs.size(), totalMessages);
     }

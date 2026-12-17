@@ -52,9 +52,9 @@ chat:
   instance-id: ${CHAT_INSTANCE_ID:${HOSTNAME:chat-node-1}}
   retention:
     active-days: ${CHAT_ACTIVE_RETENTION_DAYS:90}
-    closed-days: ${CHAT_CLOSED_RETENTION_DAYS:7}
   limits:
     max-pending-recruiter-messages: ${CHAT_MAX_PENDING_RECRUITER_MESSAGES:3}
+    bulk-per-minute: ${CHAT_BULK_PER_MINUTE:3}
     message-edit-window-minutes: ${CHAT_MESSAGE_EDIT_WINDOW_MINUTES:15}
     rate-limit-max-messages: ${CHAT_RATE_LIMIT_MAX_MESSAGES:15}
     rate-limit-window-seconds: ${CHAT_RATE_LIMIT_WINDOW_SECONDS:10}
@@ -66,6 +66,7 @@ chat:
     max-sessions-per-user: ${CHAT_WS_MAX_SESSIONS_PER_USER:6}
     heartbeat-ms: ${CHAT_WS_HEARTBEAT_MS:25000}
   upstream:
+    jobs-service-url: ${JOBS_SERVICE_URL:http://job-posting-service:3004}
     application-service-url: ${APP_SERVICE_URL:http://localhost:3005}
     company-service-url: ${COMPANY_SERVICE_URL:http://localhost:3003}
     connect-timeout-ms: ${CHAT_UPSTREAM_CONNECT_TIMEOUT_MS:3000}

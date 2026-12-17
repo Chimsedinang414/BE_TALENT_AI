@@ -56,7 +56,7 @@ class InterviewChatTest {
             var blocks = mock(ChatBlockRepositoryPort.class);
             var live = mock(RealtimeChatPort.class);
             var service = new ChatApplicationService(new ChatDependencies(chats, messages, blocks, null, null,
-                    live, null, null), new ChatPolicySettings(TTL, Duration.ofDays(7), 3), Clock.fixed(NOW, ZoneOffset.UTC));
+                    live, null, null, user -> "co"), new ChatPolicySettings(TTL, 3), Clock.fixed(NOW, ZoneOffset.UTC));
             var mapper = new ObjectMapper().findAndRegisterModules()
                     .disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
             var consumer = new ApplicationLifecycleKafkaConsumer(service, mapper);
@@ -71,10 +71,10 @@ class InterviewChatTest {
             consumer.onApplicationEvent(invite.replace("candidate", "someone"));
             consumer.onApplicationEvent(invite.replace("recruiter\"", "other\""));
             consumer.onApplicationEvent(invite.replace("Asia/Ho_Chi_Minh", "invalid"));
-            when(blocks.isBlocked("candidate", "recruiter")).thenReturn(true);
+            when(blocks.isBlocked("candidate", "co")).thenReturn(true);
             consumer.onApplicationEvent(invite);
             assertThat(messages.findBefore(chat.id(), null, 10).items()).isEmpty();
-            when(blocks.isBlocked("candidate", "recruiter")).thenReturn(false);
+            when(blocks.isBlocked("candidate", "co")).thenReturn(false);
 
             consumer.onApplicationEvent(invite);
             consumer.onApplicationEvent(invite);
@@ -107,11 +107,18 @@ class InterviewChatTest {
             assertThat(inbox.status()).isEqualTo(ConversationStatus.PENDING_REPLY);
             assertThat(inbox.pendingMessageCount()).isZero();
             assertThat(inbox.totalRecruiterMessages()).isZero();
-            inbox.closeOnApplicationEnded(NOW, Duration.ofDays(7));
+            consumer.onApplicationEvent(event("invited", "pending", 6)
+                    .replace("\"app\"", "\"second\"").replace("\"job\"", "\"other-job\""));
+            var other = messages.findBefore(chat.id(), null, 10).items().getFirst();
+            assertThat(other.context().applicationId()).isEqualTo("second");
+            assertThat(other.context().jobId()).isEqualTo("other-job");
+            inbox = chats.findById(chat.id()).orElseThrow();
+            inbox.withdraw("second", NOW);
+            inbox.withdraw("app", NOW);
             chats.save(inbox);
-            consumer.onApplicationEvent(event("invited", "pending", 6));
-            assertThat(messages.findBefore(chat.id(), null, 10).items()).hasSize(5);
-            var text = ChatMessage.createText(chat.id(), "candidate", "normal", "Hello", NOW, NOW.plus(TTL));
+            consumer.onApplicationEvent(event("invited", "pending", 7));
+            assertThat(messages.findBefore(chat.id(), null, 10).items()).hasSize(6);
+            var text = ChatMessage.createText(chat.id(), "candidate", "normal", "Hello", NOW, NOW.plus(TTL), null, null);
             assertThat(mapper.writeValueAsString(MessageResponse.from(text))).doesNotContain("interview");
         } finally {
             server.shutdownNow();

@@ -16,6 +16,8 @@ public interface MessageRepositoryPort {
      */
     PersistMessageResult saveIdempotent(ChatMessage message);
 
+    Optional<ChatMessage> findByClientId(String conversationId, String senderId, String clientId);
+
     Optional<ChatMessage> findByIdAndConversationId(String messageId, String conversationId);
 
     /**
@@ -40,8 +42,6 @@ public interface MessageRepositoryPort {
     CursorPage<ChatMessage> findBefore(String conversationId, String beforeMessageId, int limit);
 
     CursorPage<ChatMessage> findAfter(String conversationId, String afterMessageId, int limit);
-
-    void shortenExpirationByConversationId(String conversationId, Instant newExpireAt);
 
     record PersistMessageResult(ChatMessage message, boolean newlyCreated) {}
 }

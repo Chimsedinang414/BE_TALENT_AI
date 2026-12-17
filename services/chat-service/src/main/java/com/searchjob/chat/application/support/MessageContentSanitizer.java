@@ -40,6 +40,9 @@ public final class MessageContentSanitizer {
             throw new ChatDomainException(ChatErrorCode.VALIDATION_FAILED, "Thiếu mã định danh clientMessageId");
         }
         String trimmed = clientMessageId.trim();
+        if (trimmed.startsWith("bulk:")) {
+            throw new ChatDomainException(ChatErrorCode.VALIDATION_FAILED, "Mã tin nhắn dành riêng cho hệ thống");
+        }
         if (trimmed.length() > MAX_CLIENT_MESSAGE_ID_LENGTH) {
             throw new ChatDomainException(ChatErrorCode.VALIDATION_FAILED, "clientMessageId tối đa 64 ký tự");
         }

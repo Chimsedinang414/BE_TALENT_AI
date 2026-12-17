@@ -23,6 +23,8 @@ final class ChatPersistenceMapper {
         ConversationDocument doc = new ConversationDocument();
         doc.id = domain.id();
         doc.appId = domain.applicationId();
+        doc.contexts = domain.contexts();
+        doc.withdrawn = domain.withdrawn();
         doc.jobId = domain.jobId();
         doc.companyId = domain.companyId();
         doc.recruiterId = domain.recruiterId();
@@ -75,6 +77,8 @@ final class ChatPersistenceMapper {
         return new Conversation.Builder()
                 .id(doc.id)
                 .applicationId(doc.appId)
+                .contexts(doc.contexts)
+                .withdrawn(doc.withdrawn)
                 .jobId(doc.jobId)
                 .companyId(doc.companyId)
                 .recruiterId(doc.recruiterId)
@@ -104,6 +108,8 @@ final class ChatPersistenceMapper {
         doc.type = domain.type().wireValue();
         doc.content = domain.content();
         doc.interview = domain.interview();
+        doc.context = domain.context();
+        doc.attachedJob = domain.attachedJob();
         doc.createdAt = domain.createdAt();
         doc.editedAt = domain.editedAt();
         doc.deletedAt = domain.deletedAt();
@@ -123,6 +129,6 @@ final class ChatPersistenceMapper {
                 doc.expireAt,
                 doc.interview,
                 doc.editedAt,
-                doc.deletedAt);
+                doc.deletedAt, doc.context, doc.attachedJob);
     }
 }

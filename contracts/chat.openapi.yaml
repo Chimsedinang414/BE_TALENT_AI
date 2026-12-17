@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: TalentAI Realtime 1-on-1 Chat REST & WebSocket Contract
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Lightweight 1-on-1 messaging between a company's Recruiter owner and a Candidate who applied
     to one of the company's jobs (`applicationId`).
@@ -14,9 +14,10 @@ info:
     - **Auto-Lock & Native TTL Auto-Purge**:
       - Active/hired conversations and messages automatically expire after **90 days** via MongoDB
         native TTL indexes (`expireAt`).
-      - Rejected or withdrawn applications immediately transition the conversation to `CLOSED`
-        (read-only, rejecting new messages with `400 CONVERSATION_CLOSED`) and shorten `expireAt`
-        to **7 days** so the candidate can read final feedback before automatic disk reclamation.
+      - One thread per (companyId, candidateId). The initial applicationId and jobId remain
+        for compatibility. See contexts for all linked applications and message.context for its source.
+      - Rejection allows further contact. Withdrawal closes the thread only when all linked
+        applications are withdrawn. This does not shorten the original message expiry.
     - **Zero-Admin-Access Privacy**: No admin endpoints exist for reading conversations or messages.
       Reporting a recruiter (`POST /api/v1/conversations/{id}/report`) automatically blocks the
       recruiter for the candidate and forwards only non-content metadata (`companyId`, `reason`,
@@ -30,9 +31,55 @@ info:
     - **Realtime STOMP WebSocket**: Connect to `/ws/chat` with `Authorization: Bearer <jwt>` in the
       STOMP `CONNECT` frame, subscribe to `/user/queue/chat`, and publish ephemeral typing events to
       `/app/chat.typing` (throttled to 1 event per 2s; zero DB/Redis persistence).
+servers:
+  - url: /
 security:
   - bearerAuth: []
 paths:
+  /api/v1/conversations/bulk-messages:
+    post:
+      tags: [Chat]
+      operationId: sendBulkMessages
+      summary: Send one private message per distinct candidate of the authenticated company
+      description: |
+        Recruiter only. Up to 50 application IDs per batch. Duplicate IDs and applications from the same
+        candidate are collapsed. The first eligible application supplies the source context.
+        Rejected applications are eligible. Withdrawn applications, blocks and the shared pending cap are enforced.
+        Use a new UUID for each batch. Repeat the exact request on timeout. Receipts are retained for seven days.
+        HTTP 200 may contain partial failures. Check each delivery before retrying failed recipients with a new UUID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkMessageRequest'
+            example:
+              clientRequestId: 8fa488d4-5401-4f16-9ce1-c6151853184c
+              applicationIds: [0aa6b84b-dddd-415f-b544-83dfc6f02915, 48737743-aeec-4ceb-a87e-02e8cc9cbb37]
+              content: 'Chào {{candidateName}}, bạn có quan tâm đến cơ hội mới tại công ty không?'
+      responses:
+        '200':
+          description: Per-candidate delivery receipts or a cached response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkMessageResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: BULK_REQUEST_IN_PROGRESS or BULK_REQUEST_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/conversations:
     get:
       operationId: listConversations
@@ -380,7 +427,7 @@ components:
         maxLength: 64
   responses:
     BadRequest:
-      description: Validation failed, message exceeds limit, closed conversation, expired edit window, or non-modifiable message (`VALIDATION_FAILED`, `MESSAGE_TOO_LONG`, `CONVERSATION_CLOSED`, `APPLICATION_CLOSED`, `MESSAGE_EDIT_WINDOW_EXPIRED`, `MESSAGE_NOT_MODIFIABLE`)
+      description: Validation failed, message exceeds limit, closed conversation, expired edit window, or non-modifiable message (`VALIDATION_FAILED`, `INVALID_JOB_ATTACHMENT`, `MESSAGE_TOO_LONG`, `CONVERSATION_CLOSED`, `APPLICATION_CLOSED`, `MESSAGE_EDIT_WINDOW_EXPIRED`, `MESSAGE_NOT_MODIFIABLE`)
       content:
         application/json:
           schema:
@@ -422,6 +469,49 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   schemas:
+    BulkMessageRequest:
+      type: object
+      required: [clientRequestId, applicationIds, content]
+      properties:
+        clientRequestId: { type: string, format: uuid }
+        applicationIds:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { type: string, format: uuid }
+        content: { type: string, minLength: 1, maxLength: 2000 }
+        attachedJobId:
+          type: string
+          format: uuid
+          description: Optional public job from this company. Expired or foreign jobs fail the whole request.
+    BulkMessageResult:
+      type: object
+      required: [clientRequestId, totalApplications, totalCandidates, duplicatesRemoved, successCount, failedCount, results]
+      properties:
+        clientRequestId: { type: string, format: uuid }
+        totalApplications: { type: integer }
+        totalCandidates: { type: integer, description: Distinct candidates verified for this company }
+        duplicatesRemoved: { type: integer }
+        successCount: { type: integer }
+        failedCount: { type: integer, description: Includes unresolved application lookups }
+        results:
+          type: array
+          items:
+            type: object
+            required: [applicationId, status]
+            properties:
+              applicationId: { type: string, format: uuid }
+              candidateId: { type: string, format: uuid, nullable: true }
+              conversationId: { type: string, nullable: true }
+              messageId: { type: string, nullable: true }
+              status: { type: string, enum: [SENT, FAILED] }
+              reason: { type: string, nullable: true, example: CHAT_BLOCKED }
+    AttachedJob:
+      type: object
+      required: [jobId, title]
+      properties:
+        jobId: { type: string, format: uuid }
+        title: { type: string }
     ConversationStatus:
       type: string
       enum:
@@ -479,6 +569,13 @@ components:
         createdAt:
           type: string
           format: date-time
+    ChatJobContext:
+      type: object
+      required: [applicationId, jobId, jobTitle]
+      properties:
+        applicationId: { type: string, format: uuid }
+        jobId: { type: string, format: uuid }
+        jobTitle: { type: string }
     ConversationResponse:
       type: object
       required:
@@ -498,6 +595,11 @@ components:
         - updatedAt
         - expireAt
       properties:
+        viewerId: { type: string, format: uuid }
+        contexts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatJobContext'
         id:
           type: string
         applicationId:
@@ -537,6 +639,7 @@ components:
           minimum: 0
           maximum: 3
         lastMessage:
+          type: object
           allOf:
             - $ref: '#/components/schemas/LastMessagePreview'
           nullable: true
@@ -598,6 +701,10 @@ components:
         - edited
         - deleted
       properties:
+        attachedJob:
+          $ref: '#/components/schemas/AttachedJob'
+        context:
+          $ref: '#/components/schemas/ChatJobContext'
         id:
           type: string
         conversationId:

@@ -17,7 +17,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 /**
  * Verifies recruiter access to an application via {@code application-service} GET /api/v1/applications/{id}.
- * Called ONLY once per application when creating a new conversation; thereafter cached in MongoDB.
+ * Check access on every application-based start, even when reusing a thread.
  */
 @Component
 public class ApplicationVerificationHttpAdapter implements ApplicationVerificationPort {
@@ -46,13 +46,13 @@ public class ApplicationVerificationHttpAdapter implements ApplicationVerificati
             JsonNode root = mapper.readTree(body);
             JsonNode data = root.has("data") ? root.get("data") : root;
 
-            String appId = text(data, "id", applicationId);
+            String appId = text(data, "id", "");
             String jobId = text(data, "jobId", "");
             String companyId = text(data, "companyId", "");
             String candidateId = text(data, "applicantId", "");
             String status = text(data, "status", "");
 
-            if (jobId.isBlank() || companyId.isBlank() || candidateId.isBlank()) {
+            if (!applicationId.equals(appId) || status.isBlank() || jobId.isBlank() || companyId.isBlank() || candidateId.isBlank()) {
                 throw new ChatDomainException(ChatErrorCode.UPSTREAM_UNAVAILABLE,
                         "Phản hồi từ dịch vụ hồ sơ ứng tuyển không đầy đủ");
             }

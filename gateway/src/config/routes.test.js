@@ -59,6 +59,7 @@ describe('Gateway route ordering', () => {
   test.each([
     '/api/v1/conversations',
     '/api/v1/conversations/unread-count',
+    '/api/v1/conversations/bulk-messages',
     '/api/v1/conversations/0193c1a0-0000-7000-8000-000000000001/messages',
     '/api/v1/conversations/0193c1a0-0000-7000-8000-000000000001/report',
   ])('routes %s to chat-service', (path) => {

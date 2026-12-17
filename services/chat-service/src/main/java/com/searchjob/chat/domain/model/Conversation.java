@@ -6,9 +6,13 @@ import com.searchjob.chat.domain.exception.ChatErrorCode;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
- * Aggregate root representing a 1-on-1 conversation tied to a job application.
+ * Aggregate root representing a company-candidate thread with one or more application contexts.
  * Encapsulates recruiter-first initiation, pending-reply cap, read watermarks, and lifecycle closure.
  */
 public class Conversation {
@@ -16,7 +20,11 @@ public class Conversation {
     public static final int DEFAULT_MAX_PENDING_MESSAGES = 3;
 
     private final String id;
+    // The original referral remains available to legacy clients.
     private final String applicationId;
+    private final LinkedHashMap<String, JobContext> jobs = new LinkedHashMap<>();
+    private final Set<String> withdrawn = new LinkedHashSet<>();
+    private String authorizedViewer;
     private final String jobId;
     private final String companyId;
     private final String recruiterId;
@@ -43,6 +51,9 @@ public class Conversation {
         this.recruiterId = Objects.requireNonNull(builder.recruiterId, "recruiterId is required");
         this.candidateId = Objects.requireNonNull(builder.candidateId, "candidateId is required");
         this.snapshot = Objects.requireNonNull(builder.snapshot, "snapshot is required");
+        jobs.put(applicationId, new JobContext(applicationId, jobId, snapshot.jobTitle()));
+        if (builder.contexts != null) builder.contexts.forEach(ctx -> jobs.put(ctx.applicationId(), ctx));
+        if (builder.withdrawn != null) withdrawn.addAll(builder.withdrawn);
         this.status = Objects.requireNonNull(builder.status, "status is required");
         this.pendingMessageCount = builder.pendingMessageCount;
         this.totalRecruiterMessages = builder.totalRecruiterMessages;
@@ -84,12 +95,49 @@ public class Conversation {
                 .build();
     }
 
+    public List<JobContext> contexts() { return List.copyOf(jobs.values()); }
+    public Set<String> withdrawn() { return Set.copyOf(withdrawn); }
+    public JobContext context(String appId) { return jobs.get(appId); }
+
+    // Only the authenticated company boundary may grant this request-local permission.
+    public void authorizeCompanyViewer(String userId, String verifiedCompanyId) {
+        if (!companyId.equals(verifiedCompanyId) || candidateId.equals(userId)) {
+            throw new ChatDomainException(ChatErrorCode.CHAT_FORBIDDEN, "Không có quyền truy cập hội thoại");
+        }
+        authorizedViewer = userId;
+    }
+
+    public boolean link(JobContext context) {
+        String key = context.applicationId();
+        if (withdrawn.contains(key)) return false;
+        var previous = jobs.get(key);
+        if (previous != null && !previous.jobId().equals(context.jobId())) {
+            throw new ChatDomainException(ChatErrorCode.CHAT_FORBIDDEN, "Đơn ứng tuyển không khớp");
+        }
+        jobs.put(key, context);
+        if (status == ConversationStatus.CLOSED && previous == null && !withdrawn.isEmpty()) {
+            status = pendingMessageCount > 0 || totalRecruiterMessages == 0
+                    ? ConversationStatus.PENDING_REPLY : ConversationStatus.ACTIVE;
+            closedAt = null;
+        }
+        return !context.equals(previous);
+    }
+
+    public boolean withdraw(String appId, Instant now) {
+        if (!jobs.containsKey(appId) || !withdrawn.add(appId)) return false;
+        if (withdrawn.containsAll(jobs.keySet())) {
+            status = ConversationStatus.CLOSED;
+            closedAt = now;
+        }
+        return true;
+    }
+
     public boolean isParticipant(String userId) {
-        return recruiterId.equals(userId) || candidateId.equals(userId);
+        return isRecruiter(userId) || candidateId.equals(userId);
     }
 
     public boolean isRecruiter(String userId) {
-        return recruiterId.equals(userId);
+        return recruiterId.equals(userId) || (userId != null && userId.equals(authorizedViewer));
     }
 
     public boolean isCandidate(String userId) {
@@ -228,25 +276,6 @@ public class Conversation {
         return advanced || hadUnread;
     }
 
-    /**
-     * Locks the conversation into read-only CLOSED state and shortens TTL when the application closes.
-     *
-     * @return true if the conversation transitioned into CLOSED
-     */
-    public boolean closeOnApplicationEnded(Instant now, Duration closedRetention) {
-        if (this.status == ConversationStatus.CLOSED) {
-            return false;
-        }
-        this.status = ConversationStatus.CLOSED;
-        this.closedAt = now;
-        this.updatedAt = now;
-        Instant shortenedExpiry = now.plus(closedRetention);
-        if (shortenedExpiry.isBefore(this.expireAt)) {
-            this.expireAt = shortenedExpiry;
-        }
-        return true;
-    }
-
     private static boolean isNewerWatermark(String currentWatermark, String candidateWatermark) {
         if (candidateWatermark == null || candidateWatermark.isBlank()) {
             return false;
@@ -277,6 +306,10 @@ public class Conversation {
     public static final class Builder {
         private String id;
         private String applicationId;
+        private List<JobContext> contexts;
+        private Set<String> withdrawn;
+        public Builder contexts(List<JobContext> value) { contexts = value; return this; }
+        public Builder withdrawn(Set<String> value) { withdrawn = value; return this; }
         private String jobId;
         private String companyId;
         private String recruiterId;

@@ -16,7 +16,9 @@ public record ChatMessage(
         Instant expireAt,
         InterviewUpdate interview,
         Instant editedAt,
-        Instant deletedAt
+        Instant deletedAt,
+        JobContext context,
+        AttachedJob attachedJob
 ) {
     public static final int MAX_CONTENT_LENGTH = 2000;
 
@@ -30,7 +32,7 @@ public record ChatMessage(
             Instant createdAt,
             Instant expireAt,
             InterviewUpdate interview) {
-        this(id, conversationId, senderId, clientMessageId, type, content, createdAt, expireAt, interview, null, null);
+        this(id, conversationId, senderId, clientMessageId, type, content, createdAt, expireAt, interview, null, null, null, null);
     }
 
     public static ChatMessage createText(
@@ -39,7 +41,8 @@ public record ChatMessage(
             String clientMessageId,
             String sanitizedContent,
             Instant now,
-            Instant expireAt) {
+            Instant expireAt,
+            JobContext context, AttachedJob attachedJob) {
         return new ChatMessage(
                 TimeOrderedIdGenerator.nextId(),
                 conversationId,
@@ -49,9 +52,7 @@ public record ChatMessage(
                 sanitizedContent,
                 now,
                 expireAt,
-                null,
-                null,
-                null
+                null, null, null, context, attachedJob
         );
     }
 
@@ -75,7 +76,7 @@ public record ChatMessage(
                 expireAt,
                 interview,
                 editedTime,
-                deletedAt
+                deletedAt, context, attachedJob
         );
     }
 
@@ -91,7 +92,7 @@ public record ChatMessage(
                 expireAt,
                 interview,
                 null,
-                deletedTime
+                deletedTime, context, null
         );
     }
 }
