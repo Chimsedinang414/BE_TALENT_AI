@@ -7,10 +7,9 @@ import java.time.Duration;
  */
 public record ChatPolicySettings(
         Duration activeRetention,
-        Duration closedRetention,
         int maxPendingRecruiterMessages
 ) {
     public static ChatPolicySettings defaults() {
-        return new ChatPolicySettings(Duration.ofDays(90), Duration.ofDays(7), 3);
+        return new ChatPolicySettings(Duration.ofDays(90), 3);
     }
 }

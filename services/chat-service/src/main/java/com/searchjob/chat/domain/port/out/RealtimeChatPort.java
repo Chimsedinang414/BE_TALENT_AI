@@ -2,6 +2,8 @@ package com.searchjob.chat.domain.port.out;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.searchjob.chat.domain.model.InterviewUpdate;
+import com.searchjob.chat.domain.model.AttachedJob;
+import com.searchjob.chat.domain.model.JobContext;
 import com.searchjob.chat.domain.model.ChatMessage;
 import com.searchjob.chat.domain.model.MessageType;
 
@@ -42,7 +44,9 @@ public interface RealtimeChatPort {
             String content,
             Instant createdAt,
             @JsonInclude(JsonInclude.Include.NON_NULL)
-            InterviewUpdate interview
+            InterviewUpdate interview,
+            @JsonInclude(JsonInclude.Include.NON_NULL) JobContext context,
+            @JsonInclude(JsonInclude.Include.NON_NULL) AttachedJob attachedJob
     ) {
         public static RealtimeMessagePayload from(ChatMessage message) {
             return new RealtimeMessagePayload(
@@ -53,7 +57,7 @@ public interface RealtimeChatPort {
                     message.type(),
                     message.content(),
                     message.createdAt(),
-                    message.interview());
+                    message.interview(), message.context(), message.attachedJob());
         }
     }
 }

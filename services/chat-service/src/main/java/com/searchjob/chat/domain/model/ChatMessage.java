@@ -14,7 +14,9 @@ public record ChatMessage(
         String content,
         Instant createdAt,
         Instant expireAt,
-        InterviewUpdate interview
+        InterviewUpdate interview,
+        JobContext context,
+        AttachedJob attachedJob
 ) {
     public static final int MAX_CONTENT_LENGTH = 2000;
 
@@ -24,7 +26,8 @@ public record ChatMessage(
             String clientMessageId,
             String sanitizedContent,
             Instant now,
-            Instant expireAt) {
+            Instant expireAt,
+            JobContext context, AttachedJob attachedJob) {
         return new ChatMessage(
                 TimeOrderedIdGenerator.nextId(),
                 conversationId,
@@ -34,7 +37,7 @@ public record ChatMessage(
                 sanitizedContent,
                 now,
                 expireAt,
-                null
+                null, context, attachedJob
         );
     }
 }

@@ -9,10 +9,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,16 +32,17 @@ public class MessageMongoAdapter implements MessageRepositoryPort {
             MessageDocument inserted = mongo.insert(ChatPersistenceMapper.toDocument(message));
             return new PersistMessageResult(ChatPersistenceMapper.toDomain(inserted), true);
         } catch (DuplicateKeyException duplicate) {
-            Query lookup = Query.query(Criteria.where("convId").is(message.conversationId())
-                    .and("senderId").is(message.senderId())
-                    .and("clientMsgId").is(message.clientMessageId()))
-                    .limit(1);
-            MessageDocument existing = mongo.findOne(lookup, MessageDocument.class);
-            if (existing == null) {
-                throw duplicate;
-            }
-            return new PersistMessageResult(ChatPersistenceMapper.toDomain(existing), false);
+            ChatMessage existing = findByClientId(message.conversationId(), message.senderId(),
+                    message.clientMessageId()).orElseThrow(() -> duplicate);
+            return new PersistMessageResult(existing, false);
         }
+    }
+
+    @Override
+    public Optional<ChatMessage> findByClientId(String conversationId, String senderId, String clientId) {
+        Query lookup = Query.query(Criteria.where("convId").is(conversationId)
+                .and("senderId").is(senderId).and("clientMsgId").is(clientId));
+        return Optional.ofNullable(mongo.findOne(lookup, MessageDocument.class)).map(ChatPersistenceMapper::toDomain);
     }
 
     @Override
@@ -84,11 +83,5 @@ public class MessageMongoAdapter implements MessageRepositoryPort {
         List<ChatMessage> items = slice.stream().map(ChatPersistenceMapper::toDomain).toList();
         String nextCursor = hasMore ? slice.getLast().id : null;
         return new CursorPage<>(items, nextCursor, hasMore);
-    }
-
-    @Override
-    public void shortenExpirationByConversationId(String conversationId, Instant newExpireAt) {
-        Query query = Query.query(Criteria.where("convId").is(conversationId).and("expireAt").gt(newExpireAt));
-        mongo.updateMulti(query, new Update().set("expireAt", newExpireAt), MessageDocument.class);
     }
 }

@@ -2,6 +2,8 @@ package com.searchjob.chat.adapter.in.web.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.searchjob.chat.domain.model.InterviewUpdate;
+import com.searchjob.chat.domain.model.AttachedJob;
+import com.searchjob.chat.domain.model.JobContext;
 import com.searchjob.chat.domain.model.ChatMessage;
 import com.searchjob.chat.domain.model.Conversation;
 import com.searchjob.chat.domain.model.ConversationSnapshot;
@@ -72,6 +74,8 @@ public final class ChatWebDtos {
             String id,
             String applicationId,
             String jobId,
+            List<JobContext> contexts,
+            String viewerId,
             String companyId,
             String recruiterId,
             String candidateId,
@@ -95,6 +99,8 @@ public final class ChatWebDtos {
                     c.id(),
                     c.applicationId(),
                     c.jobId(),
+                    c.contexts(),
+                    viewerId,
                     c.companyId(),
                     c.recruiterId(),
                     c.candidateId(),
@@ -123,7 +129,9 @@ public final class ChatWebDtos {
             String content,
             Instant createdAt,
             @JsonInclude(JsonInclude.Include.NON_NULL)
-            InterviewUpdate interview
+            InterviewUpdate interview,
+            @JsonInclude(JsonInclude.Include.NON_NULL) JobContext context,
+            @JsonInclude(JsonInclude.Include.NON_NULL) AttachedJob attachedJob
     ) {
         public static MessageResponse from(ChatMessage msg) {
             return new MessageResponse(
@@ -134,7 +142,7 @@ public final class ChatWebDtos {
                     msg.type(),
                     msg.content(),
                     msg.createdAt(),
-                    msg.interview());
+                    msg.interview(), msg.context(), msg.attachedJob());
         }
     }
 

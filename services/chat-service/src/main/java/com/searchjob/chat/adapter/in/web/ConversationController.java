@@ -62,7 +62,7 @@ public class ConversationController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Nhà tuyển dụng mở hội thoại cho một đơn ứng tuyển và gửi tin nhắn đầu tiên")
+    @Operation(summary = "Gửi tin theo đơn ứng tuyển, dùng chung một hội thoại cho mỗi cặp doanh nghiệp và ứng viên")
     public StartConversationResponse startConversation(
             @Parameter(hidden = true) @AuthenticationPrincipal ChatPrincipal principal,
             @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String bearerToken,

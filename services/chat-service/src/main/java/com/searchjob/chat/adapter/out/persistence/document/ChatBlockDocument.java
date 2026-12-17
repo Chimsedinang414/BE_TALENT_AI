@@ -20,6 +20,7 @@ public class ChatBlockDocument {
 
     @Field("recruiterId")
     public String recruiterId;
+    public String companyId;
 
     @Field("createdAt")
     public Instant createdAt;

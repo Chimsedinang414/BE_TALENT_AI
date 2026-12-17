@@ -36,6 +36,7 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/ws/chat/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").denyAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/conversations/bulk-messages").hasRole("RECRUITER")
                         .requestMatchers("/api/v1/conversations/**").hasAnyRole("CANDIDATE", "RECRUITER")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex

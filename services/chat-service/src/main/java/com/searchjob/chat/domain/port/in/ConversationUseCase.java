@@ -23,7 +23,7 @@ public interface ConversationUseCase {
     ChatMessage sendMessage(SendMessageCommand command);
 
     record InterviewEvent(String applicationId, String companyId, String jobId, String recruiterId,
-                          String candidateId, InterviewUpdate update) {}
+                          String candidateId, String jobTitle, InterviewUpdate update) {}
 
     void postInterviewUpdate(InterviewEvent event);
 
@@ -37,7 +37,9 @@ public interface ConversationUseCase {
 
     ReportResult reportRecruiter(ReportRecruiterCommand command);
 
-    void closeConversationByApplicationId(String applicationId);
+    void withdrawApplication(String applicationId);
+
+    void linkApplication(String companyId, String candidateId, com.searchjob.chat.domain.model.JobContext context);
 
     void dispatchTypingIndicator(TypingCommand command);
 

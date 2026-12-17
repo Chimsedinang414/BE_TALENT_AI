@@ -26,25 +26,26 @@ public class ChatBlockMongoAdapter implements ChatBlockRepositoryPort {
     }
 
     @Override
-    public void block(String candidateId, String recruiterId, Instant now) {
-        String id = ChatBlockRepositoryPort.pairKey(candidateId, recruiterId);
+    public void block(String candidateId, String companyId, String recruiterId, Instant now) {
+        String id = ChatBlockRepositoryPort.pairKey(candidateId, companyId);
         Query query = Query.query(Criteria.where("_id").is(id));
         Update upsert = new Update()
                 .setOnInsert("candidateId", candidateId)
+                .setOnInsert("companyId", companyId)
                 .setOnInsert("recruiterId", recruiterId)
                 .setOnInsert("createdAt", now);
         mongo.upsert(query, upsert, ChatBlockDocument.class);
     }
 
     @Override
-    public void unblock(String candidateId, String recruiterId) {
-        String id = ChatBlockRepositoryPort.pairKey(candidateId, recruiterId);
+    public void unblock(String candidateId, String companyId) {
+        String id = ChatBlockRepositoryPort.pairKey(candidateId, companyId);
         mongo.remove(Query.query(Criteria.where("_id").is(id)), ChatBlockDocument.class);
     }
 
     @Override
-    public boolean isBlocked(String candidateId, String recruiterId) {
-        String id = ChatBlockRepositoryPort.pairKey(candidateId, recruiterId);
+    public boolean isBlocked(String candidateId, String companyId) {
+        String id = ChatBlockRepositoryPort.pairKey(candidateId, companyId);
         return mongo.exists(Query.query(Criteria.where("_id").is(id)), ChatBlockDocument.class);
     }
 

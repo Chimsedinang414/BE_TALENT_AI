@@ -3,15 +3,14 @@ package com.searchjob.chat.adapter.in.kafka;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.chat.domain.port.in.ConversationUseCase;
+import com.searchjob.chat.domain.model.JobContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Listens to {@code searchjob.application.events} and immediately locks conversations into read-only CLOSED
- * state (with 7-day shortened TTL) when an application is withdrawn or rejected.
- * Note: {@code hired} applications deliberately stay open (90-day TTL) for onboarding coordination.
+ * Rejecting one application never closes the shared inbox.
  */
 @Component
 public class ApplicationLifecycleKafkaConsumer {
@@ -43,14 +42,17 @@ public class ApplicationLifecycleKafkaConsumer {
                 InterviewEventReader.read(root, eventType, payload).ifPresent(chatUseCase::postInterviewUpdate);
                 return;
             }
-            if ("application.withdrawn".equalsIgnoreCase(eventType)) {
-                chatUseCase.closeConversationByApplicationId(applicationId);
-                return;
-            }
-            if ("application.status_changed".equalsIgnoreCase(eventType)) {
-                String newStatus = text(payload, "new_status", text(payload, "newStatus", ""));
-                if ("rejected".equalsIgnoreCase(newStatus) || "withdrawn".equalsIgnoreCase(newStatus)) {
-                    chatUseCase.closeConversationByApplicationId(applicationId);
+            if (!"application-service".equals(root.path("source_service").asText())) return;
+            if ("application.withdrawn".equals(eventType)
+                    || ("application.status_changed".equals(eventType) && "withdrawn".equals(payload.path("new_status").asText()))) {
+                chatUseCase.withdrawApplication(applicationId);
+            } else if ("application.created".equals(eventType)) {
+                String company = payload.path("company_id").asText("");
+                String candidate = payload.path("applicant_id").asText("");
+                String job = payload.path("job_id").asText("");
+                if (!company.isBlank() && !candidate.isBlank() && !job.isBlank()) {
+                    chatUseCase.linkApplication(company, candidate, new JobContext(
+                            applicationId, job, payload.path("job_title").asText("")));
                 }
             }
         } catch (Exception ex) {

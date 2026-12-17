@@ -27,27 +27,27 @@ class ApplicationLifecycleKafkaConsumerTest {
     @Test
     void should_closeConversation_when_applicationWithdrawnEventArrives() {
         String event = """
-                {"event_type":"application.withdrawn","payload":{"application_id":"app-1"}}
+                {"source_service":"application-service","event_type":"application.withdrawn","payload":{"application_id":"app-1"}}
                 """;
         consumer.onApplicationEvent(event);
-        verify(chatUseCase).closeConversationByApplicationId("app-1");
+        verify(chatUseCase).withdrawApplication("app-1");
     }
 
     @Test
-    void should_closeConversation_when_applicationStatusChangedToRejected() {
+    void should_keepConversationOpen_when_applicationStatusChangedToRejected() {
         String event = """
-                {"event_type":"application.status_changed","payload":{"application_id":"app-2","new_status":"rejected"}}
+                {"source_service":"application-service","event_type":"application.status_changed","payload":{"application_id":"app-2","new_status":"rejected"}}
                 """;
         consumer.onApplicationEvent(event);
-        verify(chatUseCase).closeConversationByApplicationId("app-2");
+        verify(chatUseCase, never()).withdrawApplication("app-2");
     }
 
     @Test
     void should_keepConversationOpen_when_applicationStatusChangedToHired() {
         String event = """
-                {"event_type":"application.status_changed","payload":{"application_id":"app-3","new_status":"hired"}}
+                {"source_service":"application-service","event_type":"application.status_changed","payload":{"application_id":"app-3","new_status":"hired"}}
                 """;
         consumer.onApplicationEvent(event);
-        verify(chatUseCase, never()).closeConversationByApplicationId("app-3");
+        verify(chatUseCase, never()).withdrawApplication("app-3");
     }
 }

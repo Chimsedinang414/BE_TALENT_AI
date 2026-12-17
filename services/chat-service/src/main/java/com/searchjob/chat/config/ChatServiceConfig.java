@@ -4,8 +4,8 @@ import com.searchjob.chat.adapter.out.messaging.TargetedRedisChatAdapter;
 import com.searchjob.chat.application.config.ChatPolicySettings;
 import com.searchjob.chat.application.service.ChatApplicationService;
 import com.searchjob.chat.application.service.ChatDependencies;
-import com.searchjob.chat.domain.port.in.ConversationUseCase;
 import com.searchjob.chat.domain.port.out.ApplicationVerificationPort;
+import com.searchjob.chat.domain.port.out.CompanyScopePort;
 import com.searchjob.chat.domain.port.out.ChatBlockRepositoryPort;
 import com.searchjob.chat.domain.port.out.ChatRateLimitPort;
 import com.searchjob.chat.domain.port.out.CompanyReportPort;
@@ -53,16 +53,14 @@ public class ChatServiceConfig {
     @Bean
     public ChatPolicySettings chatPolicySettings(
             @Value("${chat.retention.active-days:90}") long activeDays,
-            @Value("${chat.retention.closed-days:7}") long closedDays,
             @Value("${chat.limits.max-pending-recruiter-messages:3}") int maxPendingMessages) {
         return new ChatPolicySettings(
                 Duration.ofDays(Math.max(1, activeDays)),
-                Duration.ofDays(Math.max(0, closedDays)),
                 Math.max(1, maxPendingMessages));
     }
 
     @Bean
-    public ConversationUseCase conversationUseCase(
+    public ChatApplicationService conversationUseCase(
             ConversationRepositoryPort conversations,
             MessageRepositoryPort messages,
             ChatBlockRepositoryPort blocks,
@@ -71,11 +69,12 @@ public class ChatServiceConfig {
             RealtimeChatPort realtime,
             OfflinePushNotificationPort offlinePush,
             ChatRateLimitPort rateLimiter,
+            CompanyScopePort scope,
             ChatPolicySettings policy,
             Clock clock) {
         ChatDependencies dependencies = new ChatDependencies(
                 conversations, messages, blocks, applicationVerifier,
-                companyReporter, realtime, offlinePush, rateLimiter);
+                companyReporter, realtime, offlinePush, rateLimiter, scope);
         return new ChatApplicationService(dependencies, policy, clock);
     }
 
@@ -94,8 +93,8 @@ public class ChatServiceConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("TalentAI Chat Service API")
-                        .version("1.0.0")
-                        .description("Lightweight 1-on-1 Realtime Chat between Recruiters and Candidates"))
+                        .version("1.1.0")
+                        .description("Private company-candidate conversations and recruiter bulk messaging"))
                 .components(new Components().addSecuritySchemes("bearerAuth",
                         new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
