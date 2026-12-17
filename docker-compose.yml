@@ -712,6 +712,7 @@ services:
     build:
       context: ./services/blog-service
       dockerfile: Dockerfile
+    container_name: searchjob-blog
     restart: unless-stopped
     expose:
       - "3011"
