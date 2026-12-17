@@ -8,14 +8,22 @@ const ALG_MAP = {
   HS512: 'sha512',
 };
 
+let cachedSecret = null;
+let cachedKeyBytes = null;
+
 /**
  * Derive HMAC key bytes matching auth-service JwtTokenProvider:
  * try Base64 decode (>= 32 bytes), otherwise raw UTF-8, zero-padded to 32 bytes if shorter.
+ * Caches the derived Buffer for the active secret to avoid repeated Base64 allocations per request.
  *
  * @param {string} secret
  * @returns {Buffer}
  */
 function deriveKeyBytes(secret) {
+  if (secret === cachedSecret && cachedKeyBytes) {
+    return cachedKeyBytes;
+  }
+
   let keyBytes;
   try {
     const decoded = Buffer.from(secret, 'base64');
@@ -35,6 +43,9 @@ function deriveKeyBytes(secret) {
     keyBytes.copy(padded);
     keyBytes = padded;
   }
+
+  cachedSecret = secret;
+  cachedKeyBytes = keyBytes;
   return keyBytes;
 }
 

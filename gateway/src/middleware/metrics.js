@@ -3,6 +3,22 @@
 const requestCounts = new Map();
 let durationSumMs = 0;
 let durationCount = 0;
+let activityLogDropped = 0;
+
+/**
+ * Increment the dropped activity-log counter when the bulk queue reaches capacity (G5).
+ *
+ * @param {number} [count=1]
+ */
+function incrementActivityLogDropped(count = 1) {
+  if (typeof count === 'number' && count > 0) {
+    activityLogDropped += count;
+  }
+}
+
+function getActivityLogDropped() {
+  return activityLogDropped;
+}
 
 /**
  * Record HTTP request metrics for Prometheus scraping.
@@ -58,10 +74,18 @@ function renderPrometheusMetrics(circuitStates = {}) {
     lines.push(`gateway_circuit_breaker_state{target="${target}"} ${code}`);
   }
 
+  lines.push(
+    '# HELP activity_log_dropped Total gateway activity logs dropped because the bulk queue was full',
+    '# TYPE activity_log_dropped counter',
+    `activity_log_dropped ${activityLogDropped}`,
+  );
+
   return `${lines.join('\n')}\n`;
 }
 
 module.exports = {
   metricsMiddleware,
   renderPrometheusMetrics,
+  incrementActivityLogDropped,
+  getActivityLogDropped,
 };

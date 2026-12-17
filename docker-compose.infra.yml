@@ -204,7 +204,7 @@ services:
       JOBS_CDC_DB_USER: ${JOBS_CDC_DB_USER:-svc_jobs_cdc}
       JOBS_CDC_DB_PASSWORD: ${JOBS_CDC_DB_PASSWORD:-}
       JOBS_CDC_DB_SSLMODE: ${JOBS_CDC_DB_SSLMODE:-disable}
-      HEAP_OPTS: "-Xms256m -Xmx512m"
+      HEAP_OPTS: "-Xms192m -Xmx384m"
     deploy:
       resources:
         limits:
@@ -287,10 +287,12 @@ services:
     networks:
       - searchjob-network
 
-  # ---- Jaeger (Distributed Tracing) ----
+  # ---- Jaeger (Distributed Tracing — opt-in via --profile observability) ----
+  # Verified via Spec v2.1 Section 2.3: no backend service currently includes tracing SDKs.
   jaeger:
     image: jaegertracing/all-in-one:1.54
     container_name: searchjob-jaeger
+    profiles: [observability]
     restart: unless-stopped
     ports:
       - "127.0.0.1:5775:5775/udp"

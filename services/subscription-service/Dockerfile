@@ -25,9 +25,8 @@ COPY --from=jar-source /workspace/target/subscription-service-*.jar app.jar
 RUN chown -R appuser:appgroup /app
 USER appuser
 EXPOSE 3009
-ENV PORT=3009 \
-    JAVA_OPTS="-XX:+UseG1GC -XX:MaxRAMPercentage=75.0"
+ENV PORT=3009
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD wget -qO- http://localhost:3009/health || exit 1
-ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=50.0", "-XX:+ExitOnOutOfMemoryError", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]
 

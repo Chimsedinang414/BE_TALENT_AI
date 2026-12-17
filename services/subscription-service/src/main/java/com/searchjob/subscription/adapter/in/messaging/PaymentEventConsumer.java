@@ -96,7 +96,8 @@ public class PaymentEventConsumer {
 
         } catch (JsonProcessingException e) {
             // Malformed JSON — throw IllegalArgumentException so Kafka doesn't retry [Fix]
-            log.error("Malformed payment event JSON: {}", messagePayload, e);
+            log.error("Malformed payment event JSON (payloadLength={})",
+                    messagePayload != null ? messagePayload.length() : 0, e);
             throw new IllegalArgumentException("Malformed payment event payload", e);
         } catch (IllegalArgumentException e) {
             throw e; // Re-throw as-is for Kafka non-retryable policy

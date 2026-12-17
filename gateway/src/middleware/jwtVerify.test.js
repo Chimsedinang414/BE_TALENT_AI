@@ -108,4 +108,16 @@ describe('jwtVerify middleware', () => {
       error: expect.objectContaining({ code: 'SESSION_EXPIRED' }),
     }));
   });
+
+  test('caches derived HMAC key bytes for unchanged secret and refreshes when secret changes (G3)', () => {
+    const secretA = 'cache-secret-a-0123456789abcdef0123456789';
+    const secretB = 'cache-secret-b-0123456789abcdef0123456789';
+    const first = deriveKeyBytes(secretA);
+    const second = deriveKeyBytes(secretA);
+    const third = deriveKeyBytes(secretB);
+
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+    expect(third.equals(first)).toBe(false);
+  });
 });

@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,6 +55,8 @@ public class CassoTaxLookupService implements TaxLookup {
     private final String cassoAppSecret;
     private volatile String cachedAccessToken;
     private volatile long cachedAccessTokenExpiresAtMillis;
+    // ReentrantLock avoids virtual-thread carrier pinning during OAuth token HTTP calls (J1).
+    private final ReentrantLock tokenLock = new ReentrantLock();
 
     @Autowired
     public CassoTaxLookupService(
@@ -286,75 +289,85 @@ public class CassoTaxLookupService implements TaxLookup {
         return headers;
     }
 
-    private synchronized void invalidateAccessToken() {
-        cachedAccessToken = null;
-        cachedAccessTokenExpiresAtMillis = 0L;
+    private void invalidateAccessToken() {
+        tokenLock.lock();
+        try {
+            cachedAccessToken = null;
+            cachedAccessTokenExpiresAtMillis = 0L;
+        } finally {
+            tokenLock.unlock();
+        }
     }
 
-    private synchronized String getAccessToken(boolean forceRefresh) {
-        long now = System.currentTimeMillis();
-        if (!forceRefresh && cachedAccessToken != null && cachedAccessTokenExpiresAtMillis > now + 60_000L) {
-            return cachedAccessToken;
-        }
-
-        String openApiBaseUrl = cassoApiUrl.replaceFirst("/idkit/v1/?$", "");
+    private String getAccessToken(boolean forceRefresh) {
+        tokenLock.lock();
         try {
-            Map<String, String> body = new LinkedHashMap<>();
-            body.put("app_id", cassoAppId);
-            body.put("app_secret", cassoAppSecret);
+            long now = System.currentTimeMillis();
+            if (!forceRefresh && cachedAccessToken != null && cachedAccessTokenExpiresAtMillis > now + 60_000L) {
+                return cachedAccessToken;
+            }
 
-            HttpHeaders headers = new HttpHeaders();
-            headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<String> request = new HttpEntity<>(
-                    objectMapper.writeValueAsString(body),
-                    headers
-            );
-            ResponseEntity<String> response = restTemplate.exchange(
-                    openApiBaseUrl + "/oauth/token",
-                    HttpMethod.POST,
-                    request,
-                    String.class
-            );
-            if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
+            String openApiBaseUrl = cassoApiUrl.replaceFirst("/idkit/v1/?$", "");
+            try {
+                Map<String, String> body = new LinkedHashMap<>();
+                body.put("app_id", cassoAppId);
+                body.put("app_secret", cassoAppSecret);
+
+                HttpHeaders headers = new HttpHeaders();
+                headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
+                headers.setContentType(MediaType.APPLICATION_JSON);
+                HttpEntity<String> request = new HttpEntity<>(
+                        objectMapper.writeValueAsString(body),
+                        headers
+                );
+                ResponseEntity<String> response = restTemplate.exchange(
+                        openApiBaseUrl + "/oauth/token",
+                        HttpMethod.POST,
+                        request,
+                        String.class
+                );
+                if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
+                    throw new CompanyException(
+                            FailureType.BAD_GATEWAY,
+                            "CASSO_TOKEN_FAILED",
+                            "Không thể xác thực Casso IDKit"
+                    );
+                }
+
+                JsonNode tokenResponse = objectMapper.readTree(response.getBody());
+                String accessToken = tokenResponse.path("access_token").asText();
+                if (accessToken.isBlank()) {
+                    throw new CompanyException(
+                            FailureType.BAD_GATEWAY,
+                            "CASSO_TOKEN_FAILED",
+                            "Casso IDKit không trả về access token"
+                    );
+                }
+
+                long expiresAtMillis;
+                long exp = tokenResponse.path("exp").asLong(0);
+                if (exp > 0) {
+                    expiresAtMillis = exp * 1000L;
+                } else {
+                    long expiresInSeconds = tokenResponse.path("expires_in").asLong(900);
+                    expiresAtMillis = now + expiresInSeconds * 1000L;
+                }
+                cachedAccessToken = accessToken;
+                cachedAccessTokenExpiresAtMillis = expiresAtMillis;
+                return accessToken;
+            } catch (CompanyException e) {
+                throw e;
+            } catch (Exception e) {
+                log.warn("Casso IDKit OAuth token request failed ({}: {})",
+                        e.getClass().getSimpleName(), e.getMessage());
                 throw new CompanyException(
                         FailureType.BAD_GATEWAY,
                         "CASSO_TOKEN_FAILED",
                         "Không thể xác thực Casso IDKit"
                 );
             }
-
-            JsonNode tokenResponse = objectMapper.readTree(response.getBody());
-            String accessToken = tokenResponse.path("access_token").asText();
-            if (accessToken.isBlank()) {
-                throw new CompanyException(
-                        FailureType.BAD_GATEWAY,
-                        "CASSO_TOKEN_FAILED",
-                        "Casso IDKit không trả về access token"
-                );
-            }
-
-            long expiresAtMillis;
-            long exp = tokenResponse.path("exp").asLong(0);
-            if (exp > 0) {
-                expiresAtMillis = exp * 1000L;
-            } else {
-                long expiresInSeconds = tokenResponse.path("expires_in").asLong(900);
-                expiresAtMillis = now + expiresInSeconds * 1000L;
-            }
-            cachedAccessToken = accessToken;
-            cachedAccessTokenExpiresAtMillis = expiresAtMillis;
-            return accessToken;
-        } catch (CompanyException e) {
-            throw e;
-        } catch (Exception e) {
-            log.warn("Casso IDKit OAuth token request failed ({}: {})",
-                    e.getClass().getSimpleName(), e.getMessage());
-            throw new CompanyException(
-                    FailureType.BAD_GATEWAY,
-                    "CASSO_TOKEN_FAILED",
-                    "Không thể xác thực Casso IDKit"
-            );
+        } finally {
+            tokenLock.unlock();
         }
     }
 

@@ -5,6 +5,7 @@ import com.searchjob.chat.adapter.in.web.ErrorResponse;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -43,7 +44,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public static final String CORRELATION_HEADER = "X-Correlation-ID";
     public static final String CORRELATION_MDC_KEY = "correlationId";
 
-    private final SecretKey key;
+    private final JwtParser jwtParser;
     private final ObjectMapper mapper;
 
     public JwtAuthenticationFilter(@Value("${jwt.secret}") String secret, ObjectMapper mapper) {
@@ -59,7 +60,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         } catch (RuntimeException ex) {
             bytes = secret.getBytes(StandardCharsets.UTF_8);
         }
-        this.key = Keys.hmacShaKeyFor(bytes.length < 32 ? Arrays.copyOf(bytes, 32) : bytes);
+        SecretKey key = Keys.hmacShaKeyFor(bytes.length < 32 ? Arrays.copyOf(bytes, 32) : bytes);
+        this.jwtParser = Jwts.parser().verifyWith(key).build();
         this.mapper = mapper;
     }
 
@@ -106,7 +108,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     public Claims parseToken(String token) {
-        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+        return jwtParser.parseSignedClaims(token).getPayload();
     }
 
     public List<GrantedAuthority> extractAuthorities(Claims claims) {

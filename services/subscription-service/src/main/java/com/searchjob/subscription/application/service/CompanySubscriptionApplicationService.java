@@ -43,47 +43,103 @@ public class CompanySubscriptionApplicationService
   @Override
   public SubscriptionView getCurrentSubscription(UUID userId) {
     UUID company = ownership.requireOwnedCompany(userId);
+    Instant readNow = clock.instant();
+    // Fast-path (4.1): read-only transaction without pessimistic write lock when the company
+    // already has a provisioned account, active subscription, and valid billing period.
+    // Set SUBSCRIPTION_READ_FAST_PATH_ENABLED=false for instant rollback to the locked path.
+    if (!"false".equalsIgnoreCase(System.getenv("SUBSCRIPTION_READ_FAST_PATH_ENABLED"))) {
+      SubscriptionView fastView =
+          transactions.inReadOnlyTransaction(
+              () -> tryReadCurrentSubscription(userId, company, readNow));
+      if (fastView != null) {
+        return fastView;
+      }
+    }
+    // Slow-path: first-time free provisioning, overdue expiry, or legacy migration needs write lock.
     return transactions.inTransaction(
         () -> {
           entitlements.lockCompany(company, userId);
           Instant now = clock.instant();
           Subscription sub = ensureSubscription(userId, company, now);
           SubscriptionPeriod period = entitlements.currentPeriod(sub.getId(), now).orElse(null);
-          Plan plan = period != null ? period.plan() : freePlan();
-          var quotas = new LinkedHashMap<String, SubscriptionView.QuotaDetail>();
-          for (PlanFeature feature : plan.features()) {
-            String key = feature.featureKey(), value = feature.limitValue();
-            int used = period == null ? 0 : entitlements.featureUsage(period.id(), key);
-            if ("HOT_POSTS".equals(key)) {
-              int limit = period == null ? 0 : period.hotLimit();
-              int hotUsed = period == null ? 0 : period.hotUsed();
-              quotas.put(
-                  key,
-                  new SubscriptionView.QuotaDetail(limit, hotUsed, Math.max(0, limit - hotUsed)));
-            } else if ("UNLIMITED".equalsIgnoreCase(value)) {
-              quotas.put(key, new SubscriptionView.QuotaDetail("UNLIMITED", used, "UNLIMITED"));
-            } else if ("true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value)) {
-              boolean enabled = Boolean.parseBoolean(value);
-              quotas.put(key, new SubscriptionView.QuotaDetail(enabled, 0, enabled));
-            } else {
-              int limit = Integer.parseInt(value);
-              quotas.put(
-                  key, new SubscriptionView.QuotaDetail(limit, used, Math.max(0, limit - used)));
-            }
-          }
-          quotas.putIfAbsent("HOT_POSTS", new SubscriptionView.QuotaDetail(0, 0, 0));
-          return new SubscriptionView(
-              sub.getId(),
-              userId,
-              plan.code(),
-              plan.name(),
-              SubscriptionStatus.ACTIVE,
-              period != null ? period.startsAt() : now,
-              period != null ? period.endsAt() : sub.getExpiresAt(),
-              quotas,
-              company,
-              period != null ? period.id() : null);
+          return buildSubscriptionView(userId, company, sub, period, now);
         });
+  }
+
+  private SubscriptionView tryReadCurrentSubscription(UUID userId, UUID company, Instant now) {
+    Optional<UUID> owner = entitlements.companyAccountOwner(company);
+    if (owner.isEmpty()) {
+      return null;
+    }
+    if (!userId.equals(owner.get())) {
+      throw new IllegalArgumentException(
+          "Company ownership changed; entitlement transfer requires reconciliation");
+    }
+    Optional<Subscription> current =
+        entitlements.activeSubscription(company, now).flatMap(subscriptions::findById);
+    if (current.isEmpty()) {
+      return null;
+    }
+    Subscription sub = current.get();
+    Optional<SubscriptionPeriod> period = entitlements.currentPeriod(sub.getId(), now);
+    if (period.isEmpty()) {
+      return null;
+    }
+    return buildSubscriptionView(userId, company, sub, period.get(), now);
+  }
+
+  private SubscriptionView buildSubscriptionView(
+      UUID userId, UUID company, Subscription sub, SubscriptionPeriod period, Instant now) {
+    Plan plan = period != null ? period.plan() : freePlan();
+    Map<String, Integer> usageByFeature = Map.of();
+    if (period != null && !plan.features().isEmpty()) {
+      List<String> usageKeys =
+          plan.features().stream()
+              .filter(
+                  f ->
+                      !"HOT_POSTS".equals(f.featureKey())
+                          && !"true".equalsIgnoreCase(f.limitValue())
+                          && !"false".equalsIgnoreCase(f.limitValue()))
+              .map(PlanFeature::featureKey)
+              .distinct()
+              .toList();
+      if (!usageKeys.isEmpty()) {
+        usageByFeature = entitlements.featureUsages(period.id(), usageKeys);
+      }
+    }
+    var quotas = new LinkedHashMap<String, SubscriptionView.QuotaDetail>();
+    for (PlanFeature feature : plan.features()) {
+      String key = feature.featureKey(), value = feature.limitValue();
+      int used = usageByFeature.getOrDefault(key, 0);
+      if ("HOT_POSTS".equals(key)) {
+        int limit = period == null ? 0 : period.hotLimit();
+        int hotUsed = period == null ? 0 : period.hotUsed();
+        quotas.put(
+            key,
+            new SubscriptionView.QuotaDetail(limit, hotUsed, Math.max(0, limit - hotUsed)));
+      } else if ("UNLIMITED".equalsIgnoreCase(value)) {
+        quotas.put(key, new SubscriptionView.QuotaDetail("UNLIMITED", used, "UNLIMITED"));
+      } else if ("true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value)) {
+        boolean enabled = Boolean.parseBoolean(value);
+        quotas.put(key, new SubscriptionView.QuotaDetail(enabled, 0, enabled));
+      } else {
+        int limit = Integer.parseInt(value);
+        quotas.put(
+            key, new SubscriptionView.QuotaDetail(limit, used, Math.max(0, limit - used)));
+      }
+    }
+    quotas.putIfAbsent("HOT_POSTS", new SubscriptionView.QuotaDetail(0, 0, 0));
+    return new SubscriptionView(
+        sub.getId(),
+        userId,
+        plan.code(),
+        plan.name(),
+        SubscriptionStatus.ACTIVE,
+        period != null ? period.startsAt() : now,
+        period != null ? period.endsAt() : sub.getExpiresAt(),
+        quotas,
+        company,
+        period != null ? period.id() : null);
   }
 
   @Override

@@ -6,6 +6,9 @@ server:
 spring:
   application:
     name: subscription-service
+  threads:
+    virtual:
+      enabled: ${SPRING_THREADS_VIRTUAL_ENABLED:true}
 
   datasource:
     url: ${SUB_DB_URL:jdbc:postgresql://${SUB_DB_HOST:localhost}:${SUB_DB_PORT:15432}/${SUB_DB_NAME:searchjob_subscriptions}?currentSchema=${SUB_DB_SCHEMA:subscription}&sslmode=${SUB_DB_SSLMODE:prefer}}
@@ -13,14 +16,16 @@ spring:
     password: ${SUB_DB_PASSWORD:dev_sub_password}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: ${DB_POOL_MAX_SIZE:15}
-      minimum-idle: ${DB_POOL_MIN_IDLE:0}
-      connection-timeout: 20000
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:8}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:5000}
+      leak-detection-threshold: ${DB_POOL_LEAK_DETECTION_MS:30000}
       keepalive-time: ${DB_POOL_KEEPALIVE_MS:0}
       idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:60000}
       max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1200000}
 
   jpa:
+    open-in-view: ${JPA_OPEN_IN_VIEW:false}
     hibernate:
       ddl-auto: validate
     show-sql: false
@@ -94,7 +99,7 @@ springdoc:
 
 logging:
   level:
-    root: INFO
-    com.searchjob.subscription: DEBUG
-    org.springframework.security: WARN
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.searchjob.subscription: ${SUBSCRIPTION_LOG_LEVEL:INFO}
+    org.springframework.security: ${SECURITY_LOG_LEVEL:WARN}
 

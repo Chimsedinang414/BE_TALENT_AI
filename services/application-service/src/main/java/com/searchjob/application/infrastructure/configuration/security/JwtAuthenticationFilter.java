@@ -20,7 +20,7 @@ import java.util.*;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
-    private final SecretKey key;
+    private final JwtParser jwtParser;
 
     private final ObjectMapper mapper;
     public JwtAuthenticationFilter(@Value("${jwt.secret}") String secret, ObjectMapper mapper) {
@@ -28,8 +28,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         byte[] bytes;
         try { bytes = Decoders.BASE64.decode(secret); if (bytes.length < 32) bytes = secret.getBytes(StandardCharsets.UTF_8); }
         catch (RuntimeException e) { bytes = secret.getBytes(StandardCharsets.UTF_8); }
-        // Keep compatibility with Auth's existing signing-key derivation.
-        key = Keys.hmacShaKeyFor(bytes.length < 32 ? Arrays.copyOf(bytes, 32) : bytes);
+        // Keep compatibility with Auth's existing signing-key derivation and cache thread-safe parser (C5).
+        SecretKey key = Keys.hmacShaKeyFor(bytes.length < 32 ? Arrays.copyOf(bytes, 32) : bytes);
+        this.jwtParser = Jwts.parser().verifyWith(key).build();
         this.mapper = mapper;
     }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -38,7 +39,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (authorization != null) {
             try {
                 if (!authorization.startsWith("Bearer ")) throw new JwtException("Bearer required");
-                Claims c = Jwts.parser().verifyWith(key).build().parseSignedClaims(authorization.substring(7)).getPayload();
+                Claims c = jwtParser.parseSignedClaims(authorization.substring(7)).getPayload();
                 if (c.getSubject() == null || c.getExpiration() == null || !(c.get("roles") instanceof Collection<?> roles)
                         || roles.isEmpty() || roles.stream().anyMatch(r -> !(r instanceof String))
                         || !(c.get("permissions") instanceof Collection<?> permissions)

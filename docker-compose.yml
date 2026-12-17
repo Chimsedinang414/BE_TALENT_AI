@@ -24,7 +24,7 @@ services:
       - "${GATEWAY_PORT:-8000}:3000"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
-      - NODE_OPTIONS=--max-old-space-size=192
+      - NODE_OPTIONS=--max-old-space-size=128
       - PORT=3000
       - AUTH_SERVICE_URL=http://auth-service:3001
       - PROFILE_SERVICE_URL=http://profile-service:3002
@@ -63,10 +63,27 @@ services:
       - GATEWAY_ELASTICSEARCH_API_KEY=${GATEWAY_ELASTICSEARCH_API_KEY:-}
       - GATEWAY_MONITORING_ENABLED=${GATEWAY_MONITORING_ENABLED:-true}
       - GATEWAY_MONITORING_RETENTION_DAYS=${GATEWAY_MONITORING_RETENTION_DAYS:-30}
+      # Phase 1 G1-G4 performance flags (set individual flags to false for instant rollback)
+      - GATEWAY_UPSTREAM_KEEPALIVE=${GATEWAY_UPSTREAM_KEEPALIVE:-true}
+      - GATEWAY_UPSTREAM_MAX_SOCKETS=${GATEWAY_UPSTREAM_MAX_SOCKETS:-64}
+      - GATEWAY_UPSTREAM_MAX_FREE_SOCKETS=${GATEWAY_UPSTREAM_MAX_FREE_SOCKETS:-16}
+      - GATEWAY_UPSTREAM_KEEPALIVE_MS=${GATEWAY_UPSTREAM_KEEPALIVE_MS:-30000}
+      - GATEWAY_UPSTREAM_FREE_SOCKET_TIMEOUT_MS=${GATEWAY_UPSTREAM_FREE_SOCKET_TIMEOUT_MS:-4000}
+      - GATEWAY_BLACKLIST_MGET_ENABLED=${GATEWAY_BLACKLIST_MGET_ENABLED:-true}
+      - GATEWAY_REUSE_JWT_PAYLOAD=${GATEWAY_REUSE_JWT_PAYLOAD:-true}
+      - GATEWAY_COMPRESSION_ENABLED=${GATEWAY_COMPRESSION_ENABLED:-true}
+      - GATEWAY_COMPRESSION_THRESHOLD_BYTES=${GATEWAY_COMPRESSION_THRESHOLD_BYTES:-1024}
+      - GATEWAY_COMPRESSION_LEVEL=${GATEWAY_COMPRESSION_LEVEL:-6}
+      # Phase 1 G5-G6 performance flags (set individual flags to false for instant rollback)
+      - GATEWAY_MONITORING_BULK_ENABLED=${GATEWAY_MONITORING_BULK_ENABLED:-true}
+      - GATEWAY_MONITORING_FLUSH_INTERVAL_MS=${GATEWAY_MONITORING_FLUSH_INTERVAL_MS:-2000}
+      - GATEWAY_MONITORING_BATCH_SIZE=${GATEWAY_MONITORING_BATCH_SIZE:-50}
+      - GATEWAY_MONITORING_MAX_QUEUE_SIZE=${GATEWAY_MONITORING_MAX_QUEUE_SIZE:-1000}
+      - GATEWAY_RATE_LIMIT_LUA_ENABLED=${GATEWAY_RATE_LIMIT_LUA_ENABLED:-true}
     deploy:
       resources:
         limits:
-          memory: 320M
+          memory: 192M
     networks:
       - searchjob-network
     depends_on:
@@ -92,8 +109,8 @@ services:
     ports:
       - "127.0.0.1:${AUTH_SERVICE_PORT:-3001}:3001"
     environment:
-      # JVM Memory Optimization — giới hạn heap + metaspace phù hợp VPS 8GB RAM
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
+      # JVM Memory Rightsized from EC2 stats (400MiB used -> 544M limit, bounded off-heap + periodic uncommit)
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx240m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=48m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=60000 -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=15 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
       - EXPOSE_ACTUATOR=${EXPOSE_ACTUATOR:-false}
@@ -101,6 +118,11 @@ services:
       - SPRING_DATASOURCE_URL=${AUTH_DB_URL:-jdbc:postgresql://postgres:5432/${AUTH_DB_NAME:-searchjob_auth}?currentSchema=${AUTH_DB_SCHEMA:-auth}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USER:-svc_auth}
       - SPRING_DATASOURCE_PASSWORD=${AUTH_DB_PASSWORD}
+      - DB_POOL_MAX_SIZE=${DB_POOL_MAX_SIZE:-8}
+      - DB_POOL_MIN_IDLE=${DB_POOL_MIN_IDLE:-2}
+      - DB_POOL_CONNECTION_TIMEOUT_MS=${DB_POOL_CONNECTION_TIMEOUT_MS:-5000}
+      - DB_POOL_LEAK_DETECTION_MS=${DB_POOL_LEAK_DETECTION_MS:-30000}
+      - JPA_OPEN_IN_VIEW=${JPA_OPEN_IN_VIEW:-false}
       - AUTH_DB_SCHEMA=${AUTH_DB_SCHEMA:-auth}
       # JWT
       - JWT_SECRET=${JWT_SECRET}
@@ -130,13 +152,11 @@ services:
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
       # Kafka
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      # Observability
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 544M
     networks:
       - searchjob-network
     healthcheck:
@@ -159,7 +179,7 @@ services:
     ports:
       - "127.0.0.1:${PROFILE_SERVICE_PORT:-3002}:3002"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx208m -XX:MaxMetaspaceSize=144m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=48m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=60000 -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=15 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
       - EXPOSE_ACTUATOR=${EXPOSE_ACTUATOR:-false}
@@ -188,8 +208,6 @@ services:
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
       # Kafka
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      # Observability
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
     deploy:
       resources:
         limits:
@@ -219,12 +237,16 @@ services:
       - APP_INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-}
       - JOBS_SERVICE_URL=http://job-posting-service:3004
       - REPORT_MODERATION_SERVICE_TOKEN=${REPORT_MODERATION_SERVICE_TOKEN:-}
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=48m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=60000 -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=15 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${COMPANY_DB_URL:-jdbc:postgresql://postgres:5432/${COMPANY_DB_NAME:-searchjob_company}?currentSchema=${COMPANY_DB_SCHEMA:-company}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${COMPANY_DB_USER:-svc_company}
       - SPRING_DATASOURCE_PASSWORD=${COMPANY_DB_PASSWORD}
+      - DB_POOL_MAX_SIZE=${DB_POOL_MAX_SIZE:-8}
+      - DB_POOL_MIN_IDLE=${DB_POOL_MIN_IDLE:-2}
+      - DB_POOL_CONNECTION_TIMEOUT_MS=${DB_POOL_CONNECTION_TIMEOUT_MS:-5000}
+      - DB_POOL_LEAK_DETECTION_MS=${DB_POOL_LEAK_DETECTION_MS:-30000}
       - COMPANY_DB_SCHEMA=${COMPANY_DB_SCHEMA:-company}
       # JWT (verify only)
       - JWT_SECRET=${JWT_SECRET}
@@ -249,12 +271,10 @@ services:
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
       # Kafka
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      # Observability
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 576M
     networks:
       - searchjob-network
     healthcheck:
@@ -278,13 +298,17 @@ services:
       - "127.0.0.1:${JOBS_SERVICE_PORT:-3004}:3004"
     environment:
       - REPORT_MODERATION_SERVICE_TOKEN=${REPORT_MODERATION_SERVICE_TOKEN:-}
-      # Tăng heap cho jobs-service vì xử lý search + Elasticsearch nhiều hơn
-      - JAVA_TOOL_OPTIONS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
+      # Rightsized from EC2 stats (518MiB/640M): cap heap at 320m + bounded off-heap under 672M limit
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=64m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=60000 -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=15 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${JOBS_DB_URL:-jdbc:postgresql://postgres:5432/${JOBS_DB_NAME:-searchjob_jobs}?currentSchema=${JOBS_DB_SCHEMA:-jobs}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${JOBS_DB_USER:-svc_jobs}
       - SPRING_DATASOURCE_PASSWORD=${JOBS_DB_PASSWORD}
+      - DB_POOL_MAX_SIZE=${DB_POOL_MAX_SIZE:-8}
+      - DB_POOL_MIN_IDLE=${DB_POOL_MIN_IDLE:-2}
+      - DB_POOL_CONNECTION_TIMEOUT_MS=${DB_POOL_CONNECTION_TIMEOUT_MS:-5000}
+      - DB_POOL_LEAK_DETECTION_MS=${DB_POOL_LEAK_DETECTION_MS:-30000}
       - SPRING_FLYWAY_URL=${JOBS_DB_URL:-jdbc:postgresql://postgres:5432/${JOBS_DB_NAME:-searchjob_jobs}?currentSchema=${JOBS_DB_SCHEMA:-jobs}&sslmode=disable}
       - SPRING_FLYWAY_USER=${JOBS_DB_USER:-svc_jobs}
       - SPRING_FLYWAY_PASSWORD=${JOBS_DB_PASSWORD}
@@ -313,12 +337,10 @@ services:
       - JOBS_GRPC_SERVICE_TOKEN=${JOBS_GRPC_SERVICE_TOKEN:-talentai_internal_grpc_token_min_32_characters_2026}
       # Upstream Services
       - COMPANY_SERVICE_URL=http://company-service:3003
-      # Observability
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
     deploy:
       resources:
         limits:
-          memory: 640M
+          memory: 672M
     networks:
       - searchjob-network
     healthcheck:
@@ -341,12 +363,16 @@ services:
     ports:
       - "127.0.0.1:${APP_SERVICE_PORT:-3005}:3005"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx240m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=64m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=60000 -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=15 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${APP_DB_URL:-jdbc:postgresql://postgres:5432/${APP_DB_NAME:-searchjob_applications}?currentSchema=${APP_DB_SCHEMA:-application}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${APP_DB_USER:-svc_application}
       - SPRING_DATASOURCE_PASSWORD=${APP_DB_PASSWORD}
+      - DB_POOL_MAX_SIZE=${DB_POOL_MAX_SIZE:-8}
+      - DB_POOL_MIN_IDLE=${DB_POOL_MIN_IDLE:-2}
+      - DB_POOL_CONNECTION_TIMEOUT_MS=${DB_POOL_CONNECTION_TIMEOUT_MS:-5000}
+      - DB_POOL_LEAK_DETECTION_MS=${DB_POOL_LEAK_DETECTION_MS:-30000}
       - SPRING_FLYWAY_USER=${APP_DB_USER:-svc_application}
       - SPRING_FLYWAY_PASSWORD=${APP_DB_PASSWORD}
       - APP_DB_SCHEMA=${APP_DB_SCHEMA:-application}
@@ -396,12 +422,10 @@ services:
       - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
       - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
       - CLOUDINARY_FOLDER_PREFIX=${CLOUDINARY_FOLDER_PREFIX:-searchjob}
-      # Observability
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 576M
     networks:
       - searchjob-network
     healthcheck:
@@ -425,7 +449,7 @@ services:
       - "127.0.0.1:${AI_SERVICE_PORT:-3006}:3006"
     environment:
       - PORT=3006
-      - NODE_OPTIONS=--max-old-space-size=384
+      - NODE_OPTIONS=--max-old-space-size=192
       - MATCHING_DB_URL=${MATCHING_DB_URL:-}
       - MATCHING_DB_HOST=${MATCHING_DB_HOST:-postgres}
       - MATCHING_DB_PORT=${MATCHING_DB_PORT:-5432}
@@ -461,7 +485,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 256M
     networks:
       - searchjob-network
     healthcheck:
@@ -484,7 +508,7 @@ services:
     expose:
       - "3007"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=48m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=60000 -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=15 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       # Database (MongoDB Atlas hoặc container mongodb nội bộ)
       - SPRING_DATA_MONGODB_URI=${NTF_MONGO_URI:-${NTF_MONGO_URL:-mongodb://${NTF_DB_USER:-svc_notification}:${NTF_DB_PASSWORD:-}@mongodb:27017/${NTF_DB_NAME:-searchjob_notifications}?authSource=${NTF_DB_NAME:-searchjob_notifications}}}
@@ -514,12 +538,10 @@ services:
       - SPRING_DATA_REDIS_PORT=6379
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
       - NOTIFICATION_REDIS_TOPIC=${NOTIFICATION_REDIS_TOPIC:-searchjob.notifications.realtime}
-      # Observability
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
     deploy:
       resources:
         limits:
-          memory: 420M
+          memory: 480M
     networks:
       - searchjob-network
     healthcheck:
@@ -544,14 +566,20 @@ services:
     environment:
       - COMPANY_SERVICE_URL=http://company-service:3003
       - APP_INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-}
-      - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx224m -XX:MaxMetaspaceSize=144m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=48m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=60000 -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=15 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
+      - PAYMENT_LOG_LEVEL=${PAYMENT_LOG_LEVEL:-INFO}
       - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
       - EXPOSE_ACTUATOR=${EXPOSE_ACTUATOR:-false}
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${PAY_DB_URL:-jdbc:postgresql://postgres:5432/${PAY_DB_NAME:-searchjob_payments}?currentSchema=${PAY_DB_SCHEMA:-payment}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${PAY_DB_USER:-svc_payment}
       - SPRING_DATASOURCE_PASSWORD=${PAY_DB_PASSWORD}
+      - DB_POOL_MAX_SIZE=${DB_POOL_MAX_SIZE:-8}
+      - DB_POOL_MIN_IDLE=${DB_POOL_MIN_IDLE:-2}
+      - DB_POOL_CONNECTION_TIMEOUT_MS=${DB_POOL_CONNECTION_TIMEOUT_MS:-5000}
+      - DB_POOL_LEAK_DETECTION_MS=${DB_POOL_LEAK_DETECTION_MS:-30000}
+      - JPA_OPEN_IN_VIEW=${JPA_OPEN_IN_VIEW:-false}
       - PAY_DB_SCHEMA=${PAY_DB_SCHEMA:-payment}
       - SPRING_FLYWAY_SCHEMAS=${PAY_DB_SCHEMA:-payment}
       - SPRING_FLYWAY_DEFAULT_SCHEMA=${PAY_DB_SCHEMA:-payment}
@@ -593,8 +621,6 @@ services:
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
       # Kafka
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      # Observability
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
     deploy:
       resources:
         limits:
@@ -623,16 +649,21 @@ services:
     environment:
       - COMPANY_SERVICE_URL=http://company-service:3003
       - APP_INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-}
-      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
-      # subscription-service dùng JAVA_OPTS riêng trong Dockerfile — override tại đây
-      - JAVA_OPTS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=60000 -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=15 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
+      - SUBSCRIPTION_LOG_LEVEL=${SUBSCRIPTION_LOG_LEVEL:-INFO}
       - EXPOSE_API_DOCS=${EXPOSE_API_DOCS:-true}
       - EXPOSE_ACTUATOR=${EXPOSE_ACTUATOR:-false}
       # Database (Neon Cloud PostgreSQL or local postgres container)
       - SPRING_DATASOURCE_URL=${SUB_DB_URL:-jdbc:postgresql://postgres:5432/${SUB_DB_NAME:-searchjob_subscriptions}?currentSchema=${SUB_DB_SCHEMA:-subscription}&sslmode=disable}
       - SPRING_DATASOURCE_USERNAME=${SUB_DB_USER:-svc_subscription}
       - SPRING_DATASOURCE_PASSWORD=${SUB_DB_PASSWORD}
+      - DB_POOL_MAX_SIZE=${DB_POOL_MAX_SIZE:-8}
+      - DB_POOL_MIN_IDLE=${DB_POOL_MIN_IDLE:-2}
+      - DB_POOL_CONNECTION_TIMEOUT_MS=${DB_POOL_CONNECTION_TIMEOUT_MS:-5000}
+      - DB_POOL_LEAK_DETECTION_MS=${DB_POOL_LEAK_DETECTION_MS:-30000}
+      - JPA_OPEN_IN_VIEW=${JPA_OPEN_IN_VIEW:-false}
+      - SUBSCRIPTION_READ_FAST_PATH_ENABLED=${SUBSCRIPTION_READ_FAST_PATH_ENABLED:-true}
       - SUB_DB_SCHEMA=${SUB_DB_SCHEMA:-subscription}
       - SPRING_FLYWAY_SCHEMAS=${SUB_DB_SCHEMA:-subscription}
       - SPRING_FLYWAY_DEFAULT_SCHEMA=${SUB_DB_SCHEMA:-subscription}
@@ -647,12 +678,10 @@ services:
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
       # Kafka
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      # Observability
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://jaeger:9411/api/v2/spans
     deploy:
       resources:
         limits:
-          memory: 420M
+          memory: 480M
     networks:
       - searchjob-network
     healthcheck:
@@ -675,8 +704,8 @@ services:
     expose:
       - "3010"
     environment:
-      # Lightweight JVM profile: Virtual Threads + no mail/firebase SDKs -> fits comfortably within 384M container
-      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
+      # Rightsized from EC2 stats (322MiB/384M = 83.8%): raise limit to 480M and bound off-heap
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=48m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=60000 -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=15 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       - SPRING_PROFILES_ACTIVE=docker
       - CHAT_SERVICE_PORT=3010
       - CHAT_INSTANCE_ID=${CHAT_INSTANCE_ID:-chat-node-1}
@@ -701,7 +730,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 384M
+          memory: 480M
     networks:
       - searchjob-network
     healthcheck:
@@ -721,7 +750,7 @@ services:
     expose:
       - "3011"
     environment:
-      JAVA_TOOL_OPTIONS: -Xms96m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx144m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=60000 -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=15 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
       BLOG_MONGO_URI: ${BLOG_MONGO_URI:-${BLOG_MONGO_URL:-mongodb://svc_blog:${BLOG_DB_PASSWORD:-}@mongodb:27017/searchjob_blog?authSource=searchjob_blog}}
       JWT_SECRET: ${JWT_SECRET}
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
@@ -733,7 +762,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 384M
+          memory: 416M
     networks:
       - searchjob-network
     healthcheck:

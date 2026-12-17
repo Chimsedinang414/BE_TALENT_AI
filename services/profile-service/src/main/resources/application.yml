@@ -7,6 +7,9 @@ spring:
     import: optional:file:../../.env[.properties]
   application:
     name: profile-service
+  threads:
+    virtual:
+      enabled: ${SPRING_THREADS_VIRTUAL_ENABLED:true}
   servlet:
     multipart:
       max-file-size: 5MB

@@ -12,6 +12,11 @@ public interface CompanyEntitlementPort {
 
   void lockCompany(UUID companyId, UUID userId);
 
+  /** Non-locking owner lookup for fast-path read-only subscription queries (4.1). */
+  default Optional<UUID> companyAccountOwner(UUID companyId) {
+    return Optional.empty();
+  }
+
   Optional<UUID> activeSubscription(UUID companyId, Instant now);
 
   boolean hasPeriods(UUID subscriptionId);
@@ -47,6 +52,18 @@ public interface CompanyEntitlementPort {
   void releaseGrant(UUID grantId);
 
   int featureUsage(UUID periodId, String feature);
+
+  /** Batch feature usage lookup (IN query) to avoid N+1 queries on subscription reads (4.1). */
+  default Map<String, Integer> featureUsages(UUID periodId, Collection<String> features) {
+    if (features == null || features.isEmpty()) {
+      return Map.of();
+    }
+    var result = new LinkedHashMap<String, Integer>();
+    for (String feature : features) {
+      result.put(feature, featureUsage(periodId, feature));
+    }
+    return result;
+  }
 
   void saveFeatureUsage(UUID periodId, String feature, int used);
 

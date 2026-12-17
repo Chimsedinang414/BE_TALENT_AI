@@ -1,6 +1,7 @@
 package com.searchjob.notification.security;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -25,7 +26,7 @@ import java.util.List;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private final SecretKey key;
+    private final JwtParser jwtParser;
 
     public JwtAuthenticationFilter(@Value("${jwt.secret}") String secret) {
         byte[] bytes;
@@ -40,7 +41,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             System.arraycopy(bytes, 0, padded, 0, bytes.length);
             bytes = padded;
         }
-        this.key = Keys.hmacShaKeyFor(bytes);
+        SecretKey key = Keys.hmacShaKeyFor(bytes);
+        this.jwtParser = Jwts.parser().verifyWith(key).build();
     }
 
     @Override
@@ -61,7 +63,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     public Claims parseToken(String token) {
-        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+        return jwtParser.parseSignedClaims(token).getPayload();
     }
 
     public List<GrantedAuthority> authorities(Claims claims) {

@@ -208,4 +208,96 @@ describe('tokenBlacklist middleware', () => {
     expect(res.status).not.toHaveBeenCalled();
     expect(mockRedis.get).not.toHaveBeenCalled();
   });
+
+  describe('MGET batching (G2) and req.jwtPayload reuse (G3)', () => {
+    let mgetRedis;
+
+    beforeEach(() => {
+      mgetRedis = {
+        mGet: jest.fn().mockResolvedValue([null, null, null]),
+        get: jest.fn().mockResolvedValue(null),
+      };
+      setRedisClient(mgetRedis);
+    });
+
+    test('checks token, revocation epoch, and user blacklist in a single MGET call when valid', async () => {
+      req.jwtPayload = { sub: 'user-mget-1', jti: 'jti-mget-1', iat: 1700000200 };
+      req.headers.authorization = 'Bearer ignored.not-decoded.when-verified';
+
+      await tokenBlacklist(req, res, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(mgetRedis.mGet).toHaveBeenCalledTimes(1);
+      expect(mgetRedis.mGet).toHaveBeenCalledWith([
+        'blacklist:token:jti-mget-1',
+        'revoked:user:user-mget-1',
+        'blacklist:user:user-mget-1',
+      ]);
+      expect(mgetRedis.get).not.toHaveBeenCalled();
+    });
+
+    test('rejects with 401 SESSION_EXPIRED when token JTI is blacklisted via MGET', async () => {
+      req.jwtPayload = { sub: 'user-mget-2', jti: 'jti-revoked', iat: 1700000200 };
+      req.headers.authorization = 'Bearer h.p.s';
+      mgetRedis.mGet.mockResolvedValue(['revoked', null, null]);
+
+      await tokenBlacklist(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      expect(mgetRedis.mGet).toHaveBeenCalledTimes(1);
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        error: expect.objectContaining({ code: 'SESSION_EXPIRED' }),
+      }));
+    });
+
+    test('rejects with 401 SESSION_EXPIRED when account is locked via MGET', async () => {
+      req.jwtPayload = { sub: 'user-locked', jti: 'jti-ok', iat: 1700000200 };
+      req.headers.authorization = 'Bearer h.p.s';
+      mgetRedis.mGet.mockResolvedValue([null, null, 'locked']);
+
+      await tokenBlacklist(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      expect(mgetRedis.mGet).toHaveBeenCalledTimes(1);
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        error: expect.objectContaining({ code: 'SESSION_EXPIRED' }),
+      }));
+    });
+
+    test('fails closed with 503 TOKEN_STATUS_UNAVAILABLE when MGET throws or returns invalid shape', async () => {
+      req.jwtPayload = { sub: 'user-mget-3', jti: 'jti-3', iat: 1700000200 };
+      req.headers.authorization = 'Bearer h.p.s';
+      mgetRedis.mGet.mockRejectedValueOnce(new Error('ETIMEDOUT'));
+
+      await tokenBlacklist(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(503);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        error: expect.objectContaining({ code: 'TOKEN_STATUS_UNAVAILABLE' }),
+      }));
+
+      jest.clearAllMocks();
+      mgetRedis.mGet.mockResolvedValueOnce([null]); // unexpected shorter array
+      await tokenBlacklist(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(503);
+    });
+
+    test('falls back to sequential GET when GATEWAY_BLACKLIST_MGET_ENABLED=false (G2 rollback)', async () => {
+      const prev = process.env.GATEWAY_BLACKLIST_MGET_ENABLED;
+      process.env.GATEWAY_BLACKLIST_MGET_ENABLED = 'false';
+      try {
+        req.jwtPayload = { sub: 'user-rb', jti: 'jti-rb', iat: 1700000200 };
+        req.headers.authorization = 'Bearer h.p.s';
+        await tokenBlacklist(req, res, next);
+
+        expect(next).toHaveBeenCalledTimes(1);
+        expect(mgetRedis.mGet).not.toHaveBeenCalled();
+        expect(mgetRedis.get).toHaveBeenCalledTimes(3);
+      } finally {
+        if (prev === undefined) delete process.env.GATEWAY_BLACKLIST_MGET_ENABLED;
+        else process.env.GATEWAY_BLACKLIST_MGET_ENABLED = prev;
+      }
+    });
+  });
 });

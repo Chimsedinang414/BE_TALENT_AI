@@ -151,6 +151,20 @@ public final class ProjectionClient {
   public Page page(Object query, List<Object> sort, int page, int size) {
     if (page < 0 || page > 10000 || size < 1 || size > 100)
       throw new IllegalArgumentException("Invalid pagination");
+    // Fast-path (4.2 E1): skip PIT open/close HTTP round-trips on page 0 (API does not expose pit_id).
+    if (page == 0 && !"false".equalsIgnoreCase(System.getenv("ES_SKIP_PIT_ON_FIRST_PAGE"))) {
+      var body = new LinkedHashMap<String, Object>();
+      body.put("query", query);
+      body.put("sort", sort);
+      body.put("size", size);
+      body.put("track_total_hits", true);
+      var r = successful("POST", "/" + index + "/_search?allow_partial_search_results=false", body);
+      var hits = r.path("hits").path("hits");
+      long total = r.path("hits").path("total").path("value").asLong();
+      var values = new ArrayList<JsonNode>();
+      hits.forEach(h -> values.add(h.path("_source")));
+      return new Page(values, total);
+    }
     String pit = successful("POST", "/" + index + "/_pit?keep_alive=1m", null).path("id").asText();
     try {
       long remaining = (long) page * size;

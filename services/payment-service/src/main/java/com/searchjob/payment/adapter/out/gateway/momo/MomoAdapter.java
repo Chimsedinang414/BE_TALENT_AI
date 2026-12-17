@@ -112,8 +112,8 @@ public class MomoAdapter implements PaymentGatewayPort {
                     command.orderCode(), command.amount(), command.returnUrl(), command.cancelUrl());
             String demoQrImageUrl = demoCheckoutTokenHelper.buildQrImageUrl(demoScanUrl);
 
-            log.info("Generated demo MoMo checkout link for orderCode: {}, checkoutUrl: {}",
-                    command.orderCode(), demoCheckoutUrl);
+            // Avoid logging demoCheckoutUrl because it contains a signed checkout token.
+            log.info("Generated demo MoMo checkout link for orderCode={}", command.orderCode());
 
             return new PaymentLinkResult(
                     command.orderCode(),

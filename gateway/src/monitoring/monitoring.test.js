@@ -10,6 +10,7 @@ const {
 } = require('./anomalyDetector');
 const { MonitoringElasticsearchStore } = require('./elasticsearchStore');
 const { createActivityMonitor } = require('../middleware/activityMonitor');
+const { renderPrometheusMetrics, getActivityLogDropped } = require('../middleware/metrics');
 const { createAdminMonitoringRouter } = require('../routes/adminMonitoring');
 
 function startServer(app) {
@@ -174,6 +175,32 @@ describe('MonitoringElasticsearchStore', () => {
       statusCode: 503,
     });
   });
+
+  it('should_sendSingleNdjsonBulkRequest_when_bulkIndexingLogsAndAlerts', async () => {
+    const calls = [];
+    const fetchImpl = jest.fn(async (url, opts) => {
+      calls.push({ url, method: opts.method, headers: opts.headers, body: opts.body });
+      if (opts.method === 'PUT') {
+        return { status: 200, text: async () => JSON.stringify({ acknowledged: true }) };
+      }
+      return { status: 200, text: async () => JSON.stringify({ errors: false, items: [{ index: { status: 201 } }, { index: { status: 201 } }] }) };
+    });
+
+    const store = new MonitoringElasticsearchStore({ url: 'http://es:9200', fetchImpl });
+    await store.bulkIndex([
+      { kind: 'log', doc: { id: 'log-1', level: 'ERROR' } },
+      { kind: 'alert', doc: { id: 'al-1', severity: 'HIGH' } },
+    ]);
+
+    const bulkCall = calls.find((c) => c.url.endsWith('/_bulk'));
+    expect(bulkCall).toBeDefined();
+    expect(bulkCall.method).toBe('POST');
+    expect(bulkCall.headers['Content-Type']).toBe('application/x-ndjson');
+    const lines = bulkCall.body.trim().split('\n').map((l) => JSON.parse(l));
+    expect(lines).toHaveLength(4);
+    expect(lines[0]).toEqual({ index: { _index: 'searchjob_system_logs_v1', _id: 'log-1' } });
+    expect(lines[2]).toEqual({ index: { _index: 'searchjob_security_alerts_v1', _id: 'al-1' } });
+  });
 });
 
 describe('Admin monitoring routes & activityMonitor middleware', () => {
@@ -277,5 +304,62 @@ describe('Admin monitoring routes & activityMonitor middleware', () => {
       type: 'AUTH_BRUTE_FORCE',
       severity: 'HIGH',
     });
+  });
+});
+
+describe('activityMonitor bulk batching, queue cap, and shutdown (G5)', () => {
+  it('should_flushOnBatchSizeDropOldestWhenFullAndFlushOnShutdown_withoutDisruptingResponses', async () => {
+    const bulkCalls = [];
+    const bulkStore = {
+      bulkIndex: jest.fn(async (batch) => {
+        bulkCalls.push(batch);
+      }),
+    };
+    const warn = jest.fn();
+    const monitor = createActivityMonitor({
+      store: bulkStore,
+      enabled: true,
+      bulkEnabled: true,
+      batchSize: 3,
+      maxQueueSize: 2,
+      flushIntervalMs: 60_000,
+      detector: new AnomalyDetector({ authBruteForceThreshold: 100 }),
+      logger: { warn },
+    });
+
+    const app = express();
+    app.use(monitor);
+    app.post('/api/v1/auth/login', (_req, res) => res.status(401).json({ ok: false }));
+
+    const { server, baseUrl } = await startServer(app);
+    const droppedBefore = getActivityLogDropped();
+    try {
+      // Queue cap is 2 while batchSize is 3: sending 3 failed logins drops the oldest 1 entry
+      for (let i = 0; i < 3; i += 1) {
+        const res = await fetch(`${baseUrl}/api/v1/auth/login`, { method: 'POST' });
+        expect(res.status).toBe(401);
+      }
+
+      expect(monitor.getStats().dropped).toBe(1);
+      expect(getActivityLogDropped()).toBe(droppedBefore + 1);
+      expect(renderPrometheusMetrics()).toContain(`activity_log_dropped ${droppedBefore + 1}`);
+      expect(bulkCalls).toHaveLength(0);
+
+      // shutdown() flushes remaining buffered entries
+      await monitor.shutdown();
+      expect(bulkStore.bulkIndex).toHaveBeenCalledTimes(1);
+      expect(bulkCalls[0]).toHaveLength(2);
+      expect(monitor.getStats().queued).toBe(0);
+
+      // ES failure during flush never breaks request responses
+      bulkStore.bulkIndex.mockRejectedValueOnce(new Error('ES overloaded'));
+      const resAfterErr = await fetch(`${baseUrl}/api/v1/auth/login`, { method: 'POST' });
+      expect(resAfterErr.status).toBe(401);
+      await monitor.flush();
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      await monitor.shutdown();
+      await stopServer(server);
+    }
   });
 });

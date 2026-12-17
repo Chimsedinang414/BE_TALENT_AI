@@ -71,6 +71,18 @@ public class CompanyEntitlementJdbcAdapter implements CompanyEntitlementPort {
   }
 
   @Override
+  public Optional<UUID> companyAccountOwner(UUID companyId) {
+    return jdbc
+        .queryForList(
+            "SELECT user_id FROM subscription.company_accounts WHERE company_id=?",
+            UUID.class,
+            companyId)
+        .stream()
+        .filter(Objects::nonNull)
+        .findFirst();
+  }
+
+  @Override
   public Optional<UUID> activeSubscription(UUID companyId, Instant now) {
     return jdbc
         .queryForList(
@@ -286,6 +298,34 @@ ON CONFLICT(id) DO UPDATE SET hot_used=EXCLUDED.hot_used,status=EXCLUDED.status
         .stream()
         .findFirst()
         .orElse(0);
+  }
+
+  @Override
+  public Map<String, Integer> featureUsages(UUID periodId, Collection<String> features) {
+    if (features == null || features.isEmpty()) {
+      return Map.of();
+    }
+    List<String> keys = features.stream().filter(Objects::nonNull).distinct().toList();
+    if (keys.isEmpty()) {
+      return Map.of();
+    }
+    String placeholders = String.join(",", Collections.nCopies(keys.size(), "?"));
+    Object[] params = new Object[keys.size() + 1];
+    params[0] = periodId;
+    for (int i = 0; i < keys.size(); i++) {
+      params[i + 1] = keys.get(i);
+    }
+    Map<String, Integer> usageByKey = new HashMap<>(keys.size());
+    jdbc.query(
+        "SELECT feature_key, used FROM subscription.period_feature_usage WHERE period_id=? AND"
+            + " feature_key IN ("
+            + placeholders
+            + ")",
+        rs -> {
+          usageByKey.put(rs.getString("feature_key"), rs.getInt("used"));
+        },
+        params);
+    return usageByKey;
   }
 
   @Override
