@@ -36,7 +36,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("TalentAI — Notification Service API")
                         .description(
-                                "Microservice quản lý và điều hướng thông báo (In-app Notifications & Email Dispatcher) "
+                                "Microservice quản lý và điều hướng thông báo (In-app, Email & Android FCM) "
                                         + "cho Ứng viên (Candidate), Nhà tuyển dụng (Recruiter) và toàn bộ hệ thống TalentAI Platform."
                         )
                         .version("1.0.0")

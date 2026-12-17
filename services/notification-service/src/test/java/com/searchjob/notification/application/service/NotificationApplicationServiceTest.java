@@ -36,6 +36,34 @@ class NotificationApplicationServiceTest {
     }
 
     @Test
+    void pushFailureDoesNotInterruptEmailOrInApp() {
+        List<String> attempts = new ArrayList<>();
+        service = new NotificationApplicationService(repository, emailDeliveryUseCase, null, null, null,
+                (notification, key) -> {
+                    attempts.add(notification.id);
+                    throw new IllegalStateException("push offline");
+                });
+        var saved = service.create(new CreateNotificationRequest("user-1", "candidate@example.test",
+                "application_status_changed", "in_app_and_email", "Status", "Updated", null, null));
+        assertThat(attempts).containsExactly(saved.id);
+        assertThat(repository.storage).containsKey(saved.id);
+        assertThat(emailDeliveryUseCase.dispatchedDeliveries).hasSize(1);
+    }
+
+    @Test
+    void emailOnlyAndOtpAreNeverPushed() {
+        List<String> attempts = new ArrayList<>();
+        service = new NotificationApplicationService(repository, emailDeliveryUseCase, null, null, null,
+                (notification, key) -> attempts.add(key));
+        service.create(new CreateNotificationRequest("user-1", "candidate@example.test",
+                "system", "email", "Email", "Private", null, null));
+        service.create(new CreateNotificationRequest("user-1", "candidate@example.test",
+                "auth_otp_requested", "in_app_and_email", "OTP", "Private", null, null));
+        assertThat(attempts).isEmpty();
+        assertThat(emailDeliveryUseCase.dispatchedDeliveries).hasSize(2);
+    }
+
+    @Test
     @DisplayName("Should create in-app notification successfully")
     void should_create_in_app_notification() {
         CreateNotificationRequest request = new CreateNotificationRequest(

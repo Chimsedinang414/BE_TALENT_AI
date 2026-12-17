@@ -1,75 +1,50 @@
 package com.searchjob.notification.adapter.in.web;
 
 import com.searchjob.notification.dto.RegisterDeviceRequest;
-import com.searchjob.notification.entity.NotificationDevice;
 import com.searchjob.notification.security.NotificationPrincipal;
-import com.searchjob.notification.repository.NotificationDeviceRepository;
+import com.searchjob.notification.service.NotificationDeviceService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.time.Instant;
-import java.util.HexFormat;
-import java.util.Map;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/notifications/devices")
+@RequestMapping(value = "/api/v1/notifications/devices", produces = "application/json")
+@Tag(name = "Mobile push", description = "Quản lý thiết bị Android nhận thông báo FCM")
 public class NotificationDeviceController {
-    private final NotificationDeviceRepository devices;
+    private final NotificationDeviceService devices;
 
-    public NotificationDeviceController(NotificationDeviceRepository devices) {
+    public NotificationDeviceController(NotificationDeviceService devices) {
         this.devices = devices;
     }
 
+    public record Device(String id, String platform) {}
+    public record Registered(boolean success, Device data) {}
+    public record Removal(boolean removed) {}
+    public record Unregistered(boolean success, Removal data) {}
+
     @PostMapping
-    public Map<String, Object> register(
-            @AuthenticationPrincipal NotificationPrincipal principal,
-            @Valid @RequestBody RegisterDeviceRequest request) {
-        if (!"android".equalsIgnoreCase(request.platform())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only Android FCM devices are supported");
-        }
-        String token = request.token().trim();
-        String id = sha256(token);
-        NotificationDevice existing = devices.findById(id).orElse(null);
-        if (existing != null && !principal.userId().equals(existing.recipientId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Device token is already registered to another user");
-        }
-        NotificationDevice device = devices.findByIdAndRecipientId(id, principal.userId()).orElseGet(NotificationDevice::new);
-        device.id = id;
-        device.recipientId = principal.userId();
-        device.token = token;
-        device.platform = "android";
-        device.createdAt = device.createdAt == null ? Instant.now() : device.createdAt;
-        device.updatedAt = Instant.now();
-        NotificationDevice saved = devices.save(device);
-        return Map.of("success", true, "data", Map.of("id", saved.id, "platform", saved.platform));
+    @Operation(summary = "Đăng ký hoặc cập nhật token FCM",
+            description = "Lưu data.id để hủy trước khi đăng xuất. Nếu bỏ installationId, chỉ chống trùng theo token.")
+    @ApiResponse(responseCode = "200", description = "Đăng ký thành công", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ hoặc nền tảng chưa hỗ trợ")
+    @ApiResponse(responseCode = "409", description = "Token hoặc bản cài đặt đã liên kết với đăng ký khác")
+    public Registered register(@Parameter(hidden = true) @AuthenticationPrincipal NotificationPrincipal principal,
+                               @Valid @RequestBody RegisterDeviceRequest request) {
+        var device = devices.register(principal.userId(), request);
+        return new Registered(true, new Device(device.id, device.platform));
     }
 
     @DeleteMapping("/{id}")
-    public Map<String, Object> unregister(
-            @AuthenticationPrincipal NotificationPrincipal principal,
-            @PathVariable String id) {
-        NotificationDevice device = devices.findByIdAndRecipientId(id, principal.userId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Device not found"));
-        devices.delete(device);
-        return Map.of("success", true, "data", Map.of("removed", true));
-    }
-
-    private static String sha256(String token) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(token.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception ex) {
-            throw new IllegalStateException("SHA-256 is unavailable", ex);
-        }
+    @Operation(summary = "Hủy nhận thông báo trên một thiết bị trước khi đăng xuất")
+    @ApiResponse(responseCode = "200", description = "Đã hủy đăng ký", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Không tìm thấy thiết bị thuộc tài khoản này")
+    public Unregistered unregister(@Parameter(hidden = true) @AuthenticationPrincipal NotificationPrincipal principal,
+                                   @Parameter(description = "data.id trả về khi đăng ký") @PathVariable String id) {
+        devices.unregister(principal.userId(), id);
+        return new Unregistered(true, new Removal(true));
     }
 }
