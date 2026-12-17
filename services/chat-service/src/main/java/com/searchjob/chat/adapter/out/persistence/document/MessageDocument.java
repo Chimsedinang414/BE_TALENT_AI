@@ -36,6 +36,12 @@ public class MessageDocument {
     @Field("createdAt")
     public Instant createdAt;
 
+    @Field("editedAt")
+    public Instant editedAt;
+
+    @Field("deletedAt")
+    public Instant deletedAt;
+
     @Field("expireAt")
     public Instant expireAt;
 }

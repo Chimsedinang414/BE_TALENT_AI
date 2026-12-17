@@ -55,6 +55,7 @@ chat:
     closed-days: ${CHAT_CLOSED_RETENTION_DAYS:7}
   limits:
     max-pending-recruiter-messages: ${CHAT_MAX_PENDING_RECRUITER_MESSAGES:3}
+    message-edit-window-minutes: ${CHAT_MESSAGE_EDIT_WINDOW_MINUTES:15}
     rate-limit-max-messages: ${CHAT_RATE_LIMIT_MAX_MESSAGES:15}
     rate-limit-window-seconds: ${CHAT_RATE_LIMIT_WINDOW_SECONDS:10}
     push-cooldown-seconds: ${CHAT_PUSH_COOLDOWN_SECONDS:60}

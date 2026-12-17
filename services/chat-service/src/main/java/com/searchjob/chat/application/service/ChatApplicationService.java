@@ -10,6 +10,7 @@ import com.searchjob.chat.domain.model.Conversation;
 import com.searchjob.chat.domain.model.CursorPage;
 import com.searchjob.chat.domain.model.ConversationStatus;
 import com.searchjob.chat.domain.model.InterviewUpdate;
+import com.searchjob.chat.domain.model.LastMessagePreview;
 import com.searchjob.chat.domain.model.MessageType;
 import com.searchjob.chat.domain.model.TimeOrderedIdGenerator;
 import com.searchjob.chat.domain.model.UnreadSummary;
@@ -157,6 +158,59 @@ public class ChatApplicationService implements ConversationUseCase {
 
         Conversation conversation = requireConversation(command.conversationId());
         return appendAndFanoutMessage(conversation, command.senderId(), clientMsgId, sanitizedContent);
+    }
+
+    @Override
+    public ChatMessage editMessage(EditMessageCommand command) {
+        String sanitizedContent = MessageContentSanitizer.sanitizeMessageContent(command.content());
+        ports.rateLimiter().checkSendAllowed(command.actorId());
+
+        Conversation conversation = requireModifiableConversation(command.actorId(), command.conversationId());
+        ChatMessage existing = requireOwnedTextMessage(command.actorId(), conversation.id(), command.messageId());
+        if (existing.isDeleted()) {
+            throw new ChatDomainException(ChatErrorCode.MESSAGE_NOT_MODIFIABLE,
+                    "Tin nhắn đã được thu hồi, không thể chỉnh sửa");
+        }
+
+        Instant now = clock.instant();
+        if (now.isAfter(existing.createdAt().plus(policy.messageEditWindow()))) {
+            throw new ChatDomainException(ChatErrorCode.MESSAGE_EDIT_WINDOW_EXPIRED,
+                    "Đã quá thời hạn chỉnh sửa tin nhắn");
+        }
+        if (sanitizedContent.equals(existing.content())) {
+            return existing;
+        }
+
+        ChatMessage updated = ports.messages()
+                .updateContent(conversation.id(), existing.id(), command.actorId(), sanitizedContent, now)
+                .orElseThrow(() -> new ChatDomainException(ChatErrorCode.MESSAGE_NOT_MODIFIABLE,
+                        "Không thể chỉnh sửa tin nhắn này"));
+
+        syncLastMessageAndFanout(conversation, updated, "MESSAGE_UPDATED", now);
+        log.info("event=chat_message_edited conversationId={} messageId={}", conversation.id(), updated.id());
+        return updated;
+    }
+
+    @Override
+    public ChatMessage deleteMessage(DeleteMessageCommand command) {
+        Conversation conversation = requireModifiableConversation(command.actorId(), command.conversationId());
+        ChatMessage existing = requireOwnedTextMessage(command.actorId(), conversation.id(), command.messageId());
+        if (existing.isDeleted()) {
+            return existing;
+        }
+
+        Instant now = clock.instant();
+        ChatMessage deleted = ports.messages()
+                .markDeleted(conversation.id(), existing.id(), command.actorId(), now)
+                .orElseGet(() -> ports.messages()
+                        .findByIdAndConversationId(existing.id(), conversation.id())
+                        .filter(ChatMessage::isDeleted)
+                        .orElseThrow(() -> new ChatDomainException(ChatErrorCode.MESSAGE_NOT_MODIFIABLE,
+                                "Không thể thu hồi tin nhắn này")));
+
+        syncLastMessageAndFanout(conversation, deleted, "MESSAGE_DELETED", now);
+        log.info("event=chat_message_deleted conversationId={} messageId={}", conversation.id(), deleted.id());
+        return deleted;
     }
 
     @Override
@@ -357,6 +411,49 @@ public class ChatApplicationService implements ConversationUseCase {
                 conversation.id(),
                 Map.of("blockedByCandidate", blocked),
                 now));
+    }
+
+    private Conversation requireModifiableConversation(String actorId, String conversationId) {
+        Conversation conversation = requireConversation(conversationId);
+        boolean isBlocked = ports.blocks().isBlocked(conversation.candidateId(), conversation.recruiterId());
+        conversation.validateCanModifyMessage(actorId, isBlocked);
+        return conversation;
+    }
+
+    private ChatMessage requireOwnedTextMessage(String actorId, String conversationId, String messageId) {
+        ChatMessage message = ports.messages()
+                .findByIdAndConversationId(messageId, conversationId)
+                .orElseThrow(() -> new ChatDomainException(ChatErrorCode.MESSAGE_NOT_FOUND,
+                        "Không tìm thấy tin nhắn trong hội thoại"));
+        if (!message.senderId().equals(actorId)) {
+            throw new ChatDomainException(ChatErrorCode.CHAT_FORBIDDEN,
+                    "Bạn chỉ có thể chỉnh sửa hoặc thu hồi tin nhắn của chính mình");
+        }
+        if (message.type() != MessageType.TEXT) {
+            throw new ChatDomainException(ChatErrorCode.MESSAGE_NOT_MODIFIABLE,
+                    "Không thể chỉnh sửa hoặc thu hồi tin nhắn hệ thống");
+        }
+        return message;
+    }
+
+    private void syncLastMessageAndFanout(
+            Conversation conversation,
+            ChatMessage updatedMessage,
+            String eventType,
+            Instant now) {
+        if (conversation.syncLastMessagePreview(updatedMessage)) {
+            ports.conversations().updateLastMessagePreviewIfMatch(
+                    conversation.id(),
+                    updatedMessage.id(),
+                    LastMessagePreview.previewTextOf(updatedMessage));
+        }
+        RealtimeChatEvent liveEvent = new RealtimeChatEvent(
+                eventType,
+                conversation.id(),
+                Map.of("message", RealtimeMessagePayload.from(updatedMessage)),
+                now);
+        ports.realtime().publishEventToUser(conversation.recruiterId(), liveEvent);
+        ports.realtime().publishEventToUser(conversation.candidateId(), liveEvent);
     }
 
     private Conversation requireCandidateParticipant(String userId, String conversationId) {

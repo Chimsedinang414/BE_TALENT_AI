@@ -3,9 +3,11 @@ package com.searchjob.chat.adapter.out.persistence;
 import com.searchjob.chat.adapter.out.persistence.document.MessageDocument;
 import com.searchjob.chat.domain.model.ChatMessage;
 import com.searchjob.chat.domain.model.CursorPage;
+import com.searchjob.chat.domain.model.MessageType;
 import com.searchjob.chat.domain.port.out.MessageRepositoryPort;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -51,6 +53,52 @@ public class MessageMongoAdapter implements MessageRepositoryPort {
         Query query = Query.query(Criteria.where("_id").is(messageId).and("convId").is(conversationId)).limit(1);
         return Optional.ofNullable(mongo.findOne(query, MessageDocument.class))
                 .map(ChatPersistenceMapper::toDomain);
+    }
+
+    @Override
+    public Optional<ChatMessage> updateContent(
+            String conversationId,
+            String messageId,
+            String senderId,
+            String newContent,
+            Instant editedAt) {
+        Query query = Query.query(Criteria.where("_id").is(messageId)
+                .and("convId").is(conversationId)
+                .and("senderId").is(senderId)
+                .and("type").is(MessageType.TEXT.wireValue())
+                .and("deletedAt").is(null));
+        Update update = new Update()
+                .set("content", newContent)
+                .set("editedAt", editedAt);
+        MessageDocument updated = mongo.findAndModify(
+                query,
+                update,
+                FindAndModifyOptions.options().returnNew(true),
+                MessageDocument.class);
+        return Optional.ofNullable(updated).map(ChatPersistenceMapper::toDomain);
+    }
+
+    @Override
+    public Optional<ChatMessage> markDeleted(
+            String conversationId,
+            String messageId,
+            String senderId,
+            Instant deletedAt) {
+        Query query = Query.query(Criteria.where("_id").is(messageId)
+                .and("convId").is(conversationId)
+                .and("senderId").is(senderId)
+                .and("type").is(MessageType.TEXT.wireValue())
+                .and("deletedAt").is(null));
+        Update update = new Update()
+                .set("content", "")
+                .set("deletedAt", deletedAt)
+                .unset("editedAt");
+        MessageDocument updated = mongo.findAndModify(
+                query,
+                update,
+                FindAndModifyOptions.options().returnNew(true),
+                MessageDocument.class);
+        return Optional.ofNullable(updated).map(ChatPersistenceMapper::toDomain);
     }
 
     @Override
