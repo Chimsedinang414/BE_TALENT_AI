@@ -1,8 +1,12 @@
-package com.searchjob.blog;
+package com.searchjob.blog.controller;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
+import static com.searchjob.blog.controller.dto.BlogErrorResponse.error;
+
+import com.searchjob.blog.controller.dto.BlogErrorResponse.Detail;
+import com.searchjob.blog.controller.dto.BlogErrorResponse.Envelope;
+import com.searchjob.blog.controller.dto.BlogErrorResponse.FieldError;
+import com.searchjob.blog.exception.BlogException;
 import java.time.Instant;
-import java.util.List;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +23,13 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 class BlogErrors {
     @ExceptionHandler(BlogException.class)
     ResponseEntity<Envelope> businessError(BlogException exception) {
-        return ResponseEntity.status(exception.status).body(error(exception.code, exception.getMessage()));
+        HttpStatus status = switch (exception.kind()) {
+            case INVALID -> HttpStatus.BAD_REQUEST;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case CONFLICT -> HttpStatus.CONFLICT;
+            case UPSTREAM_FAILURE -> HttpStatus.BAD_GATEWAY;
+        };
+        return ResponseEntity.status(status).body(error(exception.code(), exception.getMessage()));
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
@@ -47,15 +57,4 @@ class BlogErrors {
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
                 .body(error("FILE_TOO_LARGE", "The image exceeds the allowed upload size."));
     }
-
-    static Envelope error(String code, String message) {
-        return new Envelope(new Detail(code, message, Instant.now(), null));
-    }
-
-    record Envelope(Detail error) {}
-
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Detail(String code, String message, Instant timestamp, List<FieldError> fieldErrors) {}
-
-    record FieldError(String field, String code, String message) {}
 }

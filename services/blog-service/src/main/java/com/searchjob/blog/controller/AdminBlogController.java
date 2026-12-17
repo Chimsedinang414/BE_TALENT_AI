@@ -1,16 +1,21 @@
-package com.searchjob.blog;
+package com.searchjob.blog.controller;
 
-import com.searchjob.blog.BlogDocuments.Status;
-import com.searchjob.blog.BlogViews.AdminCategory;
-import com.searchjob.blog.BlogViews.AdminPost;
-import com.searchjob.blog.BlogViews.AdminPostDetail;
-import com.searchjob.blog.BlogViews.CoverImage;
-import com.searchjob.blog.BlogViews.PageView;
+import com.searchjob.blog.controller.dto.BlogRequests;
+import com.searchjob.blog.exception.BlogException;
+import com.searchjob.blog.model.Status;
+import com.searchjob.blog.service.BlogMediaService;
+import com.searchjob.blog.service.BlogService;
+import com.searchjob.blog.service.dto.BlogViews.AdminCategory;
+import com.searchjob.blog.service.dto.BlogViews.AdminPost;
+import com.searchjob.blog.service.dto.BlogViews.AdminPostDetail;
+import com.searchjob.blog.service.dto.BlogViews.CoverImage;
+import com.searchjob.blog.service.dto.BlogViews.PageView;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -50,7 +55,7 @@ class AdminBlogController {
     @PostMapping("/posts")
     @ResponseStatus(HttpStatus.CREATED)
     AdminPostDetail createBlogPost(@Valid @RequestBody BlogRequests.CreatePost input, Principal principal) {
-        return blog.createPost(input, principal.getName());
+        return blog.createPost(input.toCommand(), principal.getName());
     }
 
     @GetMapping("/posts/{id}")
@@ -61,7 +66,7 @@ class AdminBlogController {
     @PatchMapping("/posts/{id}")
     AdminPostDetail updateBlogPost(@PathVariable String id, @Valid @RequestBody BlogRequests.UpdatePost input,
             Principal principal) {
-        return blog.updatePost(id, input, principal.getName());
+        return blog.updatePost(id, input.toCommand(), principal.getName());
     }
 
     @PostMapping("/posts/{id}/publish")
@@ -90,12 +95,18 @@ class AdminBlogController {
     @PatchMapping("/categories/{id}")
     AdminCategory updateBlogCategory(@PathVariable String id, @Valid @RequestBody BlogRequests.UpdateCategory input,
             Principal principal) {
-        return blog.updateCategory(id, input, principal.getName());
+        return blog.updateCategory(id, input.version(), input.name(), principal.getName());
     }
 
     @PostMapping(path = "/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     CoverImage uploadBlogCover(@RequestPart MultipartFile file, Principal principal) {
-        return media.upload(file, principal.getName());
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException unreadable) {
+            throw BlogException.invalidImage();
+        }
+        return media.upload(bytes, principal.getName());
     }
 }

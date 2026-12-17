@@ -1,4 +1,4 @@
-package com.searchjob.blog;
+package com.searchjob.blog.service;
 
 import java.net.URI;
 import org.commonmark.parser.Parser;

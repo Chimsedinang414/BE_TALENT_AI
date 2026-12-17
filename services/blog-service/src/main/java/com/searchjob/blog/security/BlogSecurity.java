@@ -1,6 +1,7 @@
-package com.searchjob.blog;
+package com.searchjob.blog.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.blog.controller.dto.BlogErrorResponse;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
@@ -65,7 +66,7 @@ class BlogSecurity {
         if (status == 401) {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         }
-        mapper.writeValue(response.getOutputStream(), BlogErrors.error(code, message));
+        mapper.writeValue(response.getOutputStream(), BlogErrorResponse.error(code, message));
     }
 
     private static class AccessTokenFilter extends OncePerRequestFilter {
