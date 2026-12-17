@@ -1,6 +1,7 @@
 package com.searchjob.subscription.adapter.out.persistence;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.subscription.adapter.out.messaging.SubscriptionOutboxPublisher;
 import com.searchjob.subscription.application.port.out.CompanyEntitlementPort;
 import com.searchjob.subscription.domain.model.*;
 import java.sql.ResultSet;
@@ -8,6 +9,8 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -16,10 +19,20 @@ import org.springframework.stereotype.Component;
 public class CompanyEntitlementJdbcAdapter implements CompanyEntitlementPort {
   private final JdbcTemplate jdbc;
   private final ObjectMapper mapper;
+  private final ApplicationEventPublisher eventPublisher;
 
   public CompanyEntitlementJdbcAdapter(JdbcTemplate jdbc, ObjectMapper mapper) {
+    this(jdbc, mapper, null);
+  }
+
+  @Autowired
+  public CompanyEntitlementJdbcAdapter(
+      JdbcTemplate jdbc,
+      ObjectMapper mapper,
+      @Autowired(required = false) ApplicationEventPublisher eventPublisher) {
     this.jdbc = jdbc;
     this.mapper = mapper;
+    this.eventPublisher = eventPublisher;
   }
 
   @Override
@@ -298,6 +311,9 @@ ON CONFLICT(id) DO UPDATE SET hot_used=EXCLUDED.hot_used,status=EXCLUDED.status
         key.toString(),
         type,
         json(envelope));
+    if (eventPublisher != null) {
+      eventPublisher.publishEvent(new SubscriptionOutboxPublisher.OutboxEnqueuedEvent());
+    }
   }
 
   private SubscriptionPeriod period(ResultSet rs) throws SQLException {

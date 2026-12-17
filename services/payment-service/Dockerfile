@@ -27,6 +27,6 @@ COPY --from=jar-source --chown=appuser:appgroup /app/target/*.jar app.jar
 USER appuser
 EXPOSE 3008
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:3008/actuator/health || exit 1
+    CMD wget --no-verbose --tries=1 --spider http://localhost:3008/health || exit 1
 ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
 

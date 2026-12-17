@@ -16,6 +16,9 @@ const { getRedisClient } = require('./middleware/tokenBlacklist');
 const { createRateLimiter } = require('./middleware/redisRateLimit');
 const { metricsMiddleware, renderPrometheusMetrics } = require('./middleware/metrics');
 const { getCircuitBreakerStates } = require('./middleware/proxy');
+const { MonitoringElasticsearchStore } = require('./monitoring/elasticsearchStore');
+const { createActivityMonitor } = require('./middleware/activityMonitor');
+const { createAdminMonitoringRouter } = require('./routes/adminMonitoring');
 const errorHandler = require('./middleware/errorHandler');
 const apiRoutes = require('./routes/index');
 const documentationRoutes = require('./routes/documentation');
@@ -58,9 +61,13 @@ app.use(morgan(':method :url :status :response-time ms — corr=:correlation-id'
   skip: (req) => req.path === '/health' || req.path === '/health/ready' || req.path === '/metrics',
 }));
 
-// ---- Correlation ID & Metrics ----
+// ---- Correlation ID, Metrics & Activity Monitor ----
+const monitoringStore = new MonitoringElasticsearchStore();
+const monitoringCaptureEnabled = process.env.GATEWAY_MONITORING_ENABLED === 'true'
+  || (process.env.GATEWAY_MONITORING_ENABLED !== 'false' && process.env.NODE_ENV !== 'test');
 app.use(correlationId);
 app.use(metricsMiddleware);
+app.use(createActivityMonitor({ store: monitoringStore, enabled: monitoringCaptureEnabled }));
 
 // ---- Payload Size Guard ----
 app.use((req, res, next) => {
@@ -184,8 +191,9 @@ app.use('/api/v1/admin', (req, res, next) => {
 });
 
 // ============================================================
-// Proxy Routes
+// Admin Monitoring & Proxy Routes
 // ============================================================
+app.use(createAdminMonitoringRouter(monitoringStore));
 app.use(documentationRoutes);
 app.use(apiRoutes);
 
@@ -224,8 +232,26 @@ if (require.main === module) {
     }));
   });
 
+  // Periodic Elasticsearch retention cleanup (every 6 hours) for gateway monitoring indices
+  let retentionTimer = null;
+  const retentionDays = parseInt(process.env.GATEWAY_MONITORING_RETENTION_DAYS || '30', 10);
+  if (monitoringCaptureEnabled && !Number.isNaN(retentionDays) && retentionDays > 0) {
+    retentionTimer = setInterval(() => {
+      monitoringStore.pruneOlderThan(retentionDays).catch((err) => {
+        console.warn(JSON.stringify({
+          level: 'warn',
+          message: 'Gateway monitoring retention cleanup failed',
+          error: err.message,
+          timestamp: new Date().toISOString(),
+        }));
+      });
+    }, 6 * 60 * 60 * 1000);
+    if (typeof retentionTimer.unref === 'function') retentionTimer.unref();
+  }
+
   // Graceful shutdown
   process.on('SIGTERM', async () => {
+    if (retentionTimer) clearInterval(retentionTimer);
     console.log(JSON.stringify({ level: 'info', message: 'SIGTERM received — shutting down gracefully' }));
     const { closeRedisConnection } = require('./middleware/tokenBlacklist');
     await closeRedisConnection();

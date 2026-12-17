@@ -11,6 +11,8 @@ import com.searchjob.chat.domain.exception.ChatErrorCode;
 import com.searchjob.chat.domain.model.*;
 import com.searchjob.chat.domain.port.in.BulkMessageUseCase.*;
 import com.searchjob.chat.domain.port.in.ConversationUseCase.StartConversationCommand;
+import com.searchjob.chat.domain.port.in.ConversationUseCase.EditMessageCommand;
+import com.searchjob.chat.domain.port.in.ConversationUseCase.DeleteMessageCommand;
 import com.searchjob.chat.domain.port.out.*;
 import de.bwaldvogel.mongo.MongoServer;
 import de.bwaldvogel.mongo.backend.memory.MemoryBackend;
@@ -219,6 +221,38 @@ class BulkMessageServiceTest {
         assertThat(bulk.send(request).successCount()).isEqualTo(2);
         assertThat(bulk.send(request).successCount()).isEqualTo(2);
         assertThat(mongo.getCollection("messages").countDocuments()).isEqualTo(2);
+    }
+
+    @Test
+    void editingOrRecallingABulkMessageOnlyAffectsOneConversation() {
+        var job = new AttachedJob("offer", "Java Developer");
+        when(jobs.verifyPublished("offer", "company")).thenReturn(job);
+        var request = new Command("hr", true, "token", "trace", "batch", List.of("old", "new", "two"),
+                "Original", "offer");
+        var result = bulk.send(request);
+        var delivery = result.results().getFirst();
+        String id = delivery.conversationId();
+        String message = delivery.messageId();
+        var edited = chat.editMessage(new EditMessageCommand("hr", id, message, "Updated"));
+        assertThat(edited.isEdited()).isTrue();
+        assertThat(edited.attachedJob()).isEqualTo(job);
+        assertThat(edited.context().applicationId()).isEqualTo("old");
+        assertThat(chats.findById(id).orElseThrow().lastMessage().preview()).isEqualTo("Updated");
+        chat.blockRecruiter("one", id);
+        assertThatThrownBy(() -> chat.deleteMessage(new DeleteMessageCommand("hr", id, message)))
+                .isInstanceOfSatisfying(ChatDomainException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(ChatErrorCode.CHAT_BLOCKED));
+        chat.unblockRecruiter("one", id);
+        var deleted = chat.deleteMessage(new DeleteMessageCommand("hr", id, message));
+        assertThat(deleted.isDeleted()).isTrue();
+        assertThat(deleted.content()).isEmpty();
+        assertThat(deleted.attachedJob()).isNull();
+        assertThat(bulk.send(request)).isEqualTo(result);
+        assertThat(chats.findById(id).orElseThrow().contexts()).hasSize(2);
+        assertThat(chats.findById(id).orElseThrow().lastMessage().preview()).isEqualTo(LastMessagePreview.RECALLED_PREVIEW_TEXT);
+        var second = history.findBefore(result.results().getLast().conversationId(), null, 10).items().getFirst();
+        assertThat(second.content()).isEqualTo("Original");
+        assertThat(second.attachedJob()).isEqualTo(job);
     }
 
     @Test

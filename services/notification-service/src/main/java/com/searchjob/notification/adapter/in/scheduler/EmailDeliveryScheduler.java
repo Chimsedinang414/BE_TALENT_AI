@@ -20,8 +20,8 @@ public class EmailDeliveryScheduler {
         this.emailDeliveryUseCase = emailDeliveryUseCase;
     }
 
-    @Scheduled(fixedDelayString = "${notification.email.retry-worker-interval-ms:15000}",
-               initialDelayString = "${notification.email.retry-worker-initial-delay-ms:10000}")
+    @Scheduled(fixedDelayString = "${notification.email.retry-worker-interval-ms:600000}",
+               initialDelayString = "${notification.email.retry-worker-initial-delay-ms:60000}")
     public void retryPendingDeliveries() {
         int processed = emailDeliveryUseCase.retryPendingDeliveries();
         if (processed > 0) {

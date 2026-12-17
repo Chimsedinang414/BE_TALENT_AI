@@ -14,7 +14,7 @@ docker compose -f docker-compose.infra.yml exec -T mongodb sh -c 'mongosh --quie
 docker compose up -d --build blog-service api-gateway
 ```
 
-Gateway phục vụ Swagger tại `/docs/`, mục **Blog Service**. Container blog sử dụng cổng nội bộ `3011` và health check `/actuator/health`. Với MongoDB Atlas, áp dụng migration `V008__blog_schema_and_indexes.js` bằng tài khoản quản trị DB, cấp quyền cho tài khoản runtime trên `searchjob_blog` và đặt `BLOG_MONGO_URI` trong môi trường triển khai.
+Gateway phục vụ Swagger tại `/docs/`, mục **Blog Service**. Container blog sử dụng cổng nội bộ `3011` và health check `/health` (nhẹ, không truy vấn DB; `/actuator/health` vẫn khả dụng khi cần kiểm tra chi tiết). Với MongoDB Atlas, áp dụng migration `V008__blog_schema_and_indexes.js` bằng tài khoản quản trị DB, cấp quyền cho tài khoản runtime trên `searchjob_blog` và đặt `BLOG_MONGO_URI` trong môi trường triển khai.
 
 ## Luồng API
 

@@ -8,7 +8,9 @@ import com.searchjob.jobpostingservice.application.result.HotPostOperation;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,11 +21,22 @@ public class HotPostWorkflowJdbcAdapter implements HotPostStore {
   private final JdbcTemplate jdbc;
   private final ObjectMapper mapper;
   private final Clock clock;
+  private final ApplicationEventPublisher eventPublisher;
 
   public HotPostWorkflowJdbcAdapter(JdbcTemplate jdbc, ObjectMapper mapper, Clock clock) {
+    this(jdbc, mapper, clock, null);
+  }
+
+  @Autowired
+  public HotPostWorkflowJdbcAdapter(
+      JdbcTemplate jdbc,
+      ObjectMapper mapper,
+      Clock clock,
+      @Autowired(required = false) ApplicationEventPublisher eventPublisher) {
     this.jdbc = jdbc;
     this.mapper = mapper;
     this.clock = clock;
+    this.eventPublisher = eventPublisher;
   }
 
   @Override
@@ -260,6 +273,9 @@ AND NOT EXISTS(SELECT 1 FROM jobs.user_visibility u WHERE u.user_id=j.created_by
         type,
         company,
         mapper.writeValueAsString(envelope));
+    if (eventPublisher != null) {
+      eventPublisher.publishEvent(new HotPostOutboxRelay.OutboxEnqueuedEvent());
+    }
   }
 
   private HotPostOperation operation(ResultSet rs) throws SQLException {

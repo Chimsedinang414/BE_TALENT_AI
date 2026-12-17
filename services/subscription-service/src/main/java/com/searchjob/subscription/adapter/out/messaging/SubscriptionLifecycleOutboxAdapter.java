@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.searchjob.subscription.application.port.out.SubscriptionLifecycleOutboxPort;
 import com.searchjob.subscription.domain.model.SubscriptionActivated;
 import com.searchjob.subscription.domain.model.SubscriptionExpired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.LinkedHashMap;
@@ -14,10 +15,19 @@ public class SubscriptionLifecycleOutboxAdapter implements SubscriptionLifecycle
 
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public SubscriptionLifecycleOutboxAdapter(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
+        this(jdbcTemplate, objectMapper, null);
+    }
+
+    public SubscriptionLifecycleOutboxAdapter(
+            JdbcTemplate jdbcTemplate,
+            ObjectMapper objectMapper,
+            ApplicationEventPublisher eventPublisher) {
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -47,6 +57,7 @@ public class SubscriptionLifecycleOutboxAdapter implements SubscriptionLifecycle
             jdbcTemplate.update(
                     "INSERT INTO subscription.outbox(aggregate_id, event_type, payload) VALUES (?, ?, CAST(? AS jsonb))",
                     event.subscriptionId().toString(), "subscription.activated", json);
+            notifyOutboxEnqueued();
         } catch (Exception e) {
             throw new IllegalStateException("Could not save subscription.activated event to outbox", e);
         }
@@ -73,8 +84,15 @@ public class SubscriptionLifecycleOutboxAdapter implements SubscriptionLifecycle
             jdbcTemplate.update(
                     "INSERT INTO subscription.outbox(aggregate_id, event_type, payload) VALUES (?, ?, CAST(? AS jsonb))",
                     event.subscriptionId().toString(), "subscription.expired", json);
+            notifyOutboxEnqueued();
         } catch (Exception e) {
             throw new IllegalStateException("Could not save subscription.expired event to outbox", e);
+        }
+    }
+
+    private void notifyOutboxEnqueued() {
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new SubscriptionOutboxPublisher.OutboxEnqueuedEvent());
         }
     }
 }

@@ -43,6 +43,10 @@ public interface RealtimeChatPort {
             MessageType type,
             String content,
             Instant createdAt,
+            boolean edited,
+            Instant editedAt,
+            boolean deleted,
+            Instant deletedAt,
             @JsonInclude(JsonInclude.Include.NON_NULL)
             InterviewUpdate interview,
             @JsonInclude(JsonInclude.Include.NON_NULL) JobContext context,
@@ -57,6 +61,10 @@ public interface RealtimeChatPort {
                     message.type(),
                     message.content(),
                     message.createdAt(),
+                    message.isEdited(),
+                    message.editedAt(),
+                    message.isDeleted(),
+                    message.deletedAt(),
                     message.interview(), message.context(), message.attachedJob());
         }
     }

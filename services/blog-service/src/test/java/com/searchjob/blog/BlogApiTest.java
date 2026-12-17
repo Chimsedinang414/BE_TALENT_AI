@@ -2,6 +2,10 @@ package com.searchjob.blog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalMatchers.aryEq;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -14,6 +18,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mongodb.client.model.IndexOptions;
+import com.searchjob.blog.integration.cloudinary.CloudinaryCoverStorage;
+import com.searchjob.blog.integration.cloudinary.CloudinaryCoverStorage.UploadedCover;
+import com.searchjob.blog.repository.BlogRepository;
 import de.bwaldvogel.mongo.MongoServer;
 import de.bwaldvogel.mongo.backend.memory.MemoryBackend;
 import io.jsonwebtoken.Jwts;
@@ -39,6 +46,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -56,13 +64,18 @@ class BlogApiTest {
     private static final String EDITOR = "c1f21ff5-3515-4ab3-a789-e2e680768a80";
     private static final String ADMIN_POSTS = "/api/v1/admin/blog/posts";
     private static final String PUBLIC_POSTS = "/api/v1/blog/posts";
+    private static final String ADMIN_CATEGORIES = "/api/v1/admin/blog/categories";
+    private static final String ADMIN_MEDIA = "/api/v1/admin/blog/media";
+    private static final String COVER_URL = "https://example.com/cover.png";
+    private static final String LEGACY_TYPE_PREFIX = "com.searchjob.blog.BlogDocuments$";
     private static final MongoServer SERVER = new MongoServer(new MemoryBackend());
     private static final int MONGO_PORT = SERVER.bind().getPort();
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired MongoTemplate mongo;
-    @Autowired BlogStore store;
+    @Autowired BlogRepository repository;
+    @MockitoSpyBean CloudinaryCoverStorage cloudinary;
 
     @DynamicPropertySource
     static void mongoUri(DynamicPropertyRegistry registry) {
@@ -73,6 +86,7 @@ class BlogApiTest {
     void reset() {
         mongo.getCollection("posts").deleteMany(new Document());
         mongo.getCollection("categories").deleteMany(new Document());
+        mongo.getCollection("media_assets").deleteMany(new Document());
         mongo.getCollection("posts").createIndex(new Document("slug", 1), new IndexOptions().unique(true));
         mongo.getCollection("categories").createIndex(new Document("slug", 1), new IndexOptions().unique(true));
     }
@@ -93,6 +107,10 @@ class BlogApiTest {
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error.code").value("SESSION_EXPIRED"));
         mvc.perform(get(PUBLIC_POSTS)).andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("no-store")));
+        mvc.perform(get("/health")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.service").value("blog-service"));
+        mvc.perform(head("/health")).andExpect(status().isOk());
         mvc.perform(head("/actuator/health")).andExpect(status().isOk());
     }
 
@@ -135,7 +153,7 @@ class BlogApiTest {
 
     @Test
     void filtersAndPaginatesPublishedPostsAndAllowsClearingACategory() throws Exception {
-        JsonNode category = read(mvc.perform(admin(post("/api/v1/admin/blog/categories"), ADMIN,
+        JsonNode category = read(mvc.perform(admin(post(ADMIN_CATEGORIES), ADMIN,
                 Map.of("name", "Kỹ năng"))).andExpect(status().isCreated()).andReturn());
         String categoryId = category.get("id").asText();
         JsonNode first = createPost(Map.of("title", "Same title", "contentMarkdown", "First",
@@ -162,15 +180,78 @@ class BlogApiTest {
     }
 
     @Test
+    void patchKeepsOmittedReferencesAndClearsExplicitNullReferences() throws Exception {
+        String categoryId = read(mvc.perform(admin(post(ADMIN_CATEGORIES), ADMIN, Map.of("name", "Updates")))
+                .andExpect(status().isCreated()).andReturn()).get("id").asText();
+        String coverId = "cover";
+        insertLegacyMedia(coverId, Date.from(Instant.now()));
+        JsonNode draft = createPost(Map.of("title", "Original title", "categoryId", categoryId, "coverImageId", coverId));
+        String path = ADMIN_POSTS + "/" + draft.get("id").asText();
+
+        mvc.perform(admin(patch(path), ADMIN, Map.of("version", 0, "title", "Edited title")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.categoryId").value(categoryId))
+                .andExpect(jsonPath("$.coverImageId").value(coverId));
+        mvc.perform(admin(patch(path), ADMIN, mapper.createObjectNode().put("version", 1).putNull("title")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        mvc.perform(admin(patch(path), ADMIN,
+                        mapper.createObjectNode().put("version", 1).putNull("categoryId").putNull("coverImageId")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Edited title"))
+                .andExpect(jsonPath("$.categoryId").doesNotExist()).andExpect(jsonPath("$.category").doesNotExist())
+                .andExpect(jsonPath("$.coverImageId").doesNotExist()).andExpect(jsonPath("$.coverImage").doesNotExist());
+    }
+
+    @Test
+    void readsAndUpdatesDocumentsWithLegacyMongoTypeTags() throws Exception {
+        Date createdAt = Date.from(Instant.parse("2026-01-01T00:00:00Z"));
+        String postId = "legacy-post";
+        String categoryId = "legacy-category";
+        String coverId = "legacy-cover";
+        mongo.getCollection("categories").insertOne(new Document("_id", categoryId)
+                .append("_class", LEGACY_TYPE_PREFIX + "Category").append("name", "Legacy category")
+                .append("slug", categoryId).append("version", 0L).append("createdBy", ADMIN)
+                .append("updatedBy", ADMIN).append("createdAt", createdAt).append("updatedAt", createdAt));
+        insertLegacyMedia(coverId, createdAt);
+        var created = new Document("action", "CREATED").append("actorId", ADMIN).append("occurredAt", createdAt)
+                .append("version", 0L).append("toStatus", "DRAFT");
+        mongo.getCollection("posts").insertOne(new Document("_id", postId)
+                .append("_class", LEGACY_TYPE_PREFIX + "Post").append("title", "Legacy post").append("slug", postId)
+                .append("status", "DRAFT").append("contentMarkdown", "Legacy content")
+                .append("contentHtml", "<p>Legacy content</p>\n").append("categoryId", categoryId)
+                .append("coverImageId", coverId).append("version", 0L).append("history", List.of(created))
+                .append("createdBy", ADMIN).append("updatedBy", ADMIN)
+                .append("createdAt", createdAt).append("updatedAt", createdAt));
+
+        String path = ADMIN_POSTS + "/" + postId;
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, token(ADMIN, "ADMIN", Instant.now().plusSeconds(300))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.category.id").value(categoryId))
+                .andExpect(jsonPath("$.coverImage.url").value(COVER_URL))
+                .andExpect(jsonPath("$.history[0].action").value("CREATED"));
+        mvc.perform(admin(patch(path), EDITOR, Map.of("version", 0, "title", "Edited legacy post")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.history[1].actorId").value(EDITOR))
+                .andExpect(jsonPath("$.history[1].version").value(1));
+        mvc.perform(admin(patch(ADMIN_CATEGORIES + "/" + categoryId), EDITOR,
+                        Map.of("version", 0, "name", "Edited legacy category")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+
+        Document saved = mongo.getCollection("posts").find(new Document("_id", postId)).first();
+        assertThat(saved).containsEntry("_class", LEGACY_TYPE_PREFIX + "Post").containsEntry("version", 1L)
+                .containsEntry("categoryId", categoryId).containsEntry("coverImageId", coverId);
+        assertThat(saved.getList("history", Document.class)).hasSize(2).first().isEqualTo(created);
+        assertThat(mongo.getCollection("categories").find(new Document("_id", categoryId)).first())
+                .containsEntry("_class", LEGACY_TYPE_PREFIX + "Category").containsEntry("version", 1L);
+    }
+
+    @Test
     void usesAnOptimisticDatabaseWrite() throws Exception {
         String id = createPost(Map.of("title", "Concurrent changes")).get("id").asText();
-        var first = store.post(id);
-        var stale = store.post(id);
-        first.title = "Winning edit";
-        store.save(first);
-        stale.title = "Stale edit";
-        assertThatThrownBy(() -> store.save(stale)).isInstanceOf(OptimisticLockingFailureException.class);
-        assertThat(store.post(id).title).isEqualTo("Winning edit");
+        var first = repository.post(id);
+        var stale = repository.post(id);
+        first.setTitle("Winning edit");
+        repository.save(first);
+        stale.setTitle("Stale edit");
+        assertThatThrownBy(() -> repository.save(stale)).isInstanceOf(OptimisticLockingFailureException.class);
+        assertThat(repository.post(id).getTitle()).isEqualTo("Winning edit");
     }
 
     @Test
@@ -180,16 +261,34 @@ class BlogApiTest {
                         + "![plain](http://example.com/a.png) ![safe](https://example.com/a.png)"));
         assertThat(draft.get("contentHtml").asText()).contains("&lt;script&gt;", "https://example.com/a.png")
                 .doesNotContain("<script>", "javascript:", "http://example.com/a.png");
-        mvc.perform(multipart("/api/v1/admin/blog/media")
+        mvc.perform(multipart(ADMIN_MEDIA)
                         .file(new MockMultipartFile("file", "fake.png", "image/png", new byte[] {1, 2, 3}))
                         .header(HttpHeaders.AUTHORIZATION, token(ADMIN, "ADMIN", Instant.now().plusSeconds(300))))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
-        byte[] png = Base64.getDecoder().decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ScAAAAASUVORK5CYII=");
-        mvc.perform(multipart("/api/v1/admin/blog/media")
-                        .file(new MockMultipartFile("file", "cover.png", "image/png", png))
+        mvc.perform(multipart(ADMIN_MEDIA)
+                        .file(new MockMultipartFile("file", "cover.png", "image/png", png()))
                         .header(HttpHeaders.AUTHORIZATION, token(ADMIN, "ADMIN", Instant.now().plusSeconds(300))))
                 .andExpect(status().isBadGateway()).andExpect(jsonPath("$.error.code").value("MEDIA_UNAVAILABLE"));
+    }
+
+    @Test
+    void uploadsCoverAndPersistsCloudinaryMetadata() throws Exception {
+        byte[] png = png();
+        String publicId = "covers/uploaded-cover";
+        doReturn(new UploadedCover(publicId, COVER_URL, 1, 1))
+                .when(cloudinary).upload(aryEq(png), eq("png"), anyString());
+
+        JsonNode cover = read(mvc.perform(multipart(ADMIN_MEDIA)
+                        .file(new MockMultipartFile("file", "cover.png", "image/png", png))
+                        .header(HttpHeaders.AUTHORIZATION, token(ADMIN, "ADMIN", Instant.now().plusSeconds(300))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.url").value(COVER_URL))
+                .andExpect(jsonPath("$.width").value(1)).andExpect(jsonPath("$.height").value(1)).andReturn());
+        String id = cover.get("id").asText();
+        assertThat(mongo.getCollection("media_assets").find(new Document("_id", id)).first())
+                .containsEntry("_class", LEGACY_TYPE_PREFIX + "Media").containsEntry("cloudinaryPublicId", publicId)
+                .containsEntry("secureUrl", COVER_URL).containsEntry("format", "png").containsEntry("uploadedBy", ADMIN);
+        assertThat(createPost(Map.of("title", "With a cover", "coverImageId", id)).at("/coverImage/id").asText())
+                .isEqualTo(id);
     }
 
     @Test
@@ -207,6 +306,18 @@ class BlogApiTest {
                 "listBlogCategories", "listAdminBlogPosts", "createBlogPost", "getAdminBlogPost", "updateBlogPost",
                 "publishBlogPost", "hideBlogPost", "listAdminBlogCategories", "createBlogCategory",
                 "updateBlogCategory", "uploadBlogCover");
+    }
+
+    private void insertLegacyMedia(String id, Date createdAt) {
+        mongo.getCollection("media_assets").insertOne(new Document("_id", id)
+                .append("_class", LEGACY_TYPE_PREFIX + "Media").append("cloudinaryPublicId", "covers/" + id)
+                .append("secureUrl", COVER_URL).append("format", "png").append("width", 1).append("height", 1)
+                .append("uploadedBy", ADMIN).append("createdAt", createdAt));
+    }
+
+    private static byte[] png() {
+        return Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ScAAAAASUVORK5CYII=");
     }
 
     private JsonNode createPost(Map<String, String> input) throws Exception {

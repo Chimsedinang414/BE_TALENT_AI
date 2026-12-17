@@ -99,5 +99,95 @@ if (chatDb.getCollectionInfos({ name: 'chat_blocks' }).length === 0) {
 chatDb.chat_blocks.createIndex({ candidateId: 1, recruiterId: 1 }, { unique: true, name: 'block_pair_unique_idx' });
 
 print(' searchjob_chat initialized successfully.');
+
+// 4. Blog Service Database (Markdown CMS & Cloudinary Media Assets)
+{
+  const blogDb = db.getSiblingDB('searchjob_blog');
+  print('Initializing collections, validators & indexes for searchjob_blog...');
+
+  const blogString = { bsonType: 'string' };
+  const blogDate = { bsonType: 'date' };
+  const blogInteger = { bsonType: ['int', 'long'] };
+  const blogStatus = { enum: ['DRAFT', 'PUBLISHED', 'HIDDEN'] };
+
+  function ensureBlogCollection(name, required, properties) {
+    const validator = { $jsonSchema: { bsonType: 'object', required, properties } };
+    if (blogDb.getCollectionInfos({ name }).length === 0) {
+      blogDb.createCollection(name, { validator });
+    } else {
+      const result = blogDb.runCommand({ collMod: name, validator });
+      if (result.ok !== 1) throw new Error(`Could not install validator for ${name}`);
+    }
+  }
+
+  const blogAuditFields = {
+    createdBy: blogString,
+    updatedBy: blogString,
+    createdAt: blogDate,
+    updatedAt: blogDate,
+    version: { ...blogInteger, minimum: 0 }
+  };
+  const blogMetadata = {
+    _id: blogString,
+    slug: { ...blogString, maxLength: 160, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' },
+    ...blogAuditFields
+  };
+  const blogBaseRequired = Object.keys(blogMetadata);
+
+  ensureBlogCollection('posts', [...blogBaseRequired, 'title', 'contentMarkdown', 'contentHtml', 'status', 'history'], {
+    ...blogMetadata,
+    title: { ...blogString, minLength: 1, maxLength: 200 },
+    excerpt: { ...blogString, maxLength: 500 },
+    contentMarkdown: { ...blogString, maxLength: 100000 },
+    contentHtml: blogString,
+    categoryId: blogString,
+    coverImageId: blogString,
+    firstPublishedAt: blogDate,
+    status: blogStatus,
+    history: {
+      bsonType: 'array',
+      minItems: 1,
+      items: {
+        bsonType: 'object',
+        required: ['action', 'actorId', 'occurredAt', 'version', 'toStatus'],
+        properties: {
+          action: { enum: ['CREATED', 'UPDATED', 'PUBLISHED', 'HIDDEN'] },
+          actorId: blogString,
+          occurredAt: blogDate,
+          version: { ...blogInteger, minimum: 0 },
+          fromStatus: blogStatus,
+          toStatus: blogStatus
+        }
+      }
+    }
+  });
+
+  ensureBlogCollection('categories', [...blogBaseRequired, 'name'], {
+    ...blogMetadata,
+    name: { ...blogString, minLength: 1, maxLength: 100 }
+  });
+
+  const blogImage = {
+    _id: blogString,
+    cloudinaryPublicId: blogString,
+    secureUrl: { ...blogString, pattern: '^https://' },
+    format: { enum: ['jpg', 'png', 'webp'] },
+    width: { ...blogInteger, minimum: 1 },
+    height: { ...blogInteger, minimum: 1 },
+    uploadedBy: blogString,
+    createdAt: blogDate
+  };
+  ensureBlogCollection('media_assets', Object.keys(blogImage), blogImage);
+
+  blogDb.posts.createIndex({ slug: 1 }, { name: 'blog_post_slug_unique', unique: true });
+  blogDb.posts.createIndex({ status: 1, firstPublishedAt: -1, _id: -1 }, { name: 'blog_public_posts' });
+  blogDb.posts.createIndex({ categoryId: 1, status: 1, firstPublishedAt: -1, _id: -1 }, { name: 'blog_public_posts_by_category' });
+  blogDb.posts.createIndex({ updatedAt: -1, _id: -1 }, { name: 'blog_admin_posts' });
+  blogDb.posts.createIndex({ status: 1, updatedAt: -1, _id: -1 }, { name: 'blog_admin_posts_by_status' });
+  blogDb.categories.createIndex({ slug: 1 }, { name: 'blog_category_slug_unique', unique: true });
+  blogDb.media_assets.createIndex({ cloudinaryPublicId: 1 }, { name: 'blog_cloudinary_asset_unique', unique: true });
+
+  print(' searchjob_blog initialized successfully.');
+}
 print('All Cloud MongoDB setup complete!');
 

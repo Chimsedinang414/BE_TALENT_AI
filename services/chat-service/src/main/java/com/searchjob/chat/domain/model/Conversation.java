@@ -200,6 +200,32 @@ public class Conversation {
     }
 
     /**
+     * Validates whether {@code actorId} is permitted to edit or recall an existing message right now.
+     */
+    public void validateCanModifyMessage(String actorId, boolean isBlockedByCandidate) {
+        requireParticipant(actorId);
+        if (status == ConversationStatus.CLOSED) {
+            throw new ChatDomainException(ChatErrorCode.CONVERSATION_CLOSED,
+                    "Đơn ứng tuyển đã đóng, hội thoại hiện ở chế độ chỉ đọc");
+        }
+        if (isBlockedByCandidate) {
+            throw new ChatDomainException(ChatErrorCode.CHAT_BLOCKED,
+                    "Hội thoại đang bị chặn, không thể thao tác trên tin nhắn");
+        }
+    }
+
+    /**
+     * Updates the embedded inbox preview in-memory when the latest message is edited or recalled.
+     */
+    public boolean syncLastMessagePreview(ChatMessage updatedMessage) {
+        if (this.lastMessage == null || !this.lastMessage.id().equals(updatedMessage.id())) {
+            return false;
+        }
+        this.lastMessage = LastMessagePreview.fromMessage(updatedMessage);
+        return true;
+    }
+
+    /**
      * Applies a newly persisted message to conversation state, unread counters, and sliding TTL.
      */
     public void applyNewMessage(ChatMessage message, Instant now, Duration activeRetention) {

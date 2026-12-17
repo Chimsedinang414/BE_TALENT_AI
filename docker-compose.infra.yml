@@ -57,6 +57,7 @@ services:
       - mongodb_data:/data/db
       - ./infrastructure/scripts/db-init:/docker-entrypoint-initdb.d:ro
       - ./infrastructure/scripts/db-init:/migrations:ro
+      - ./infrastructure/scripts/apply-mongo-migrations.sh:/usr/local/bin/apply-mongo-migrations.sh:ro
     deploy:
       resources:
         limits:
@@ -229,6 +230,7 @@ services:
       APP_CDC_DB_NAME: ${APP_CDC_DB_NAME:-searchjob_applications}
       APP_CDC_ADMIN_HOST: ${APP_CDC_DB_HOST:-postgres}
       APP_CDC_ADMIN_PORT: ${APP_CDC_DB_PORT:-5432}
+      APP_CDC_ADMIN_USER: ${APP_CDC_ADMIN_USER:-postgres}
       PGSSLMODE: ${APP_CDC_DB_SSLMODE:-disable}
     volumes:
       - ./infrastructure/debezium:/setup:ro
@@ -246,6 +248,7 @@ services:
       CDC_DB_NAME: ${COMPANY_CDC_DB_NAME:-searchjob_company}
       CDC_ADMIN_HOST: ${COMPANY_CDC_DB_HOST:-postgres}
       CDC_ADMIN_PORT: ${COMPANY_CDC_DB_PORT:-5432}
+      CDC_ADMIN_USER: ${COMPANY_CDC_ADMIN_USER:-postgres}
       PGSSLMODE: ${COMPANY_CDC_DB_SSLMODE:-disable}
     volumes:
       - ./infrastructure/debezium:/setup:ro
@@ -263,6 +266,7 @@ services:
       CDC_DB_NAME: ${JOBS_CDC_DB_NAME:-searchjob_jobs}
       CDC_ADMIN_HOST: ${JOBS_CDC_DB_HOST:-postgres}
       CDC_ADMIN_PORT: ${JOBS_CDC_DB_PORT:-5432}
+      CDC_ADMIN_USER: ${JOBS_CDC_ADMIN_USER:-postgres}
       PGSSLMODE: ${JOBS_CDC_DB_SSLMODE:-disable}
     volumes:
       - ./infrastructure/debezium:/setup:ro

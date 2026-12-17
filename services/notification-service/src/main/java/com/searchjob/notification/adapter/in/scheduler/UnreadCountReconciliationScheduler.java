@@ -15,7 +15,9 @@ public class UnreadCountReconciliationScheduler {
         this.cache = cache;
     }
 
-    @Scheduled(fixedDelayString = "${notification.unread.reconcile-interval-ms:300000}")
+    @Scheduled(
+            fixedDelayString = "${notification.unread.reconcile-interval-ms:900000}",
+            initialDelayString = "${notification.unread.reconcile-initial-delay-ms:900000}")
     public void reconcileCachedUsers() {
         cache.cachedUsers().forEach(userId -> cache.put(
                 userId, notifications.countByRecipientIdAndReadFalse(userId)));

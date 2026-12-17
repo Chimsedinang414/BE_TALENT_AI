@@ -1,6 +1,7 @@
-package com.searchjob.blog;
+package com.searchjob.blog.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.blog.controller.dto.BlogErrorResponse;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
@@ -49,8 +50,8 @@ class BlogSecurity {
                                 writeError(mapper, response, 403, "FORBIDDEN", "Admin role required.")))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/blog/**", "/actuator/health").permitAll()
-                        .requestMatchers(HttpMethod.HEAD, "/api/v1/blog/**", "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/blog/**", "/health", "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/v1/blog/**", "/health", "/actuator/health").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/v1/admin/blog/**").hasRole("ADMIN")
                         .anyRequest().denyAll())
@@ -65,7 +66,7 @@ class BlogSecurity {
         if (status == 401) {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         }
-        mapper.writeValue(response.getOutputStream(), BlogErrors.error(code, message));
+        mapper.writeValue(response.getOutputStream(), BlogErrorResponse.error(code, message));
     }
 
     private static class AccessTokenFilter extends OncePerRequestFilter {

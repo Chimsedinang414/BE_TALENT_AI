@@ -22,6 +22,10 @@ public interface ConversationUseCase {
 
     ChatMessage sendMessage(SendMessageCommand command);
 
+    ChatMessage editMessage(EditMessageCommand command);
+
+    ChatMessage deleteMessage(DeleteMessageCommand command);
+
     record InterviewEvent(String applicationId, String companyId, String jobId, String recruiterId,
                           String candidateId, String jobTitle, InterviewUpdate update) {}
 
@@ -58,6 +62,19 @@ public interface ConversationUseCase {
             String conversationId,
             String clientMessageId,
             String content
+    ) {}
+
+    record EditMessageCommand(
+            String actorId,
+            String conversationId,
+            String messageId,
+            String content
+    ) {}
+
+    record DeleteMessageCommand(
+            String actorId,
+            String conversationId,
+            String messageId
     ) {}
 
     record ListConversationsQuery(

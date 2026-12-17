@@ -839,6 +839,114 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AuditEnvelope' }
 
+  /api/v1/admin/system-logs:
+    get:
+      tags: [System Monitoring]
+      operationId: listAdminSystemLogs
+      summary: Tra cứu nhật ký hệ thống (API Gateway)
+      description: Danh sách nhật ký sự kiện HTTP/quản trị/lỗi toàn hệ thống lưu trên Elasticsearch, kèm thống kê theo mức độ (ERROR, WARN, INFO).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: level
+          in: query
+          schema: { type: string, enum: [ERROR, WARN, INFO] }
+        - name: service
+          in: query
+          schema: { type: string }
+        - name: category
+          in: query
+          schema: { type: string, enum: [AUTH, ADMIN, SECURITY, PAYMENT, SYSTEM] }
+        - name: statusCode
+          in: query
+          schema: { type: integer, minimum: 100, maximum: 599 }
+        - name: keyword
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Trang nhật ký hệ thống kèm thống kê theo level.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SystemLogPageEnvelope' }
+        '400': { description: Tham số truy vấn không hợp lệ (VALIDATION_FAILED). }
+        '401': { description: Chưa đăng nhập. }
+        '403': { description: Yêu cầu quyền ROLE_ADMIN. }
+        '503': { description: Nguồn dữ liệu giám sát tạm thời không khả dụng. }
+
+  /api/v1/admin/anomalies:
+    get:
+      tags: [System Monitoring]
+      operationId: listAdminAnomalies
+      summary: Tra cứu danh sách hoạt động bất thường
+      description: Danh sách cảnh báo bất thường phát hiện theo luật cửa sổ trượt (brute-force, truy cập admin trái phép, lỗi 5xx đột biến, webhook lỗi, vượt rate-limit, burst 4xx), kèm thống kê theo mức độ HIGH/MEDIUM/LOW.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: severity
+          in: query
+          schema: { type: string, enum: [HIGH, MEDIUM, LOW] }
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [AUTH_BRUTE_FORCE, UNAUTHORIZED_ADMIN_ACCESS, SERVER_ERROR_SPIKE, WEBHOOK_ANOMALY, RATE_LIMIT_ABUSE, SUSPICIOUS_4XX_BURST]
+        - name: service
+          in: query
+          schema: { type: string }
+        - name: keyword
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Trang cảnh báo bất thường kèm thống kê theo severity.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnomalyPageEnvelope' }
+        '400': { description: Tham số truy vấn không hợp lệ (VALIDATION_FAILED). }
+        '401': { description: Chưa đăng nhập. }
+        '403': { description: Yêu cầu quyền ROLE_ADMIN. }
+        '503': { description: Nguồn dữ liệu giám sát tạm thời không khả dụng. }
+
+  /api/v1/admin/anomalies/summary:
+    get:
+      tags: [System Monitoring]
+      operationId: getAdminAnomaliesSummary
+      summary: Thống kê hoạt động bất thường theo mức độ và loại
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: service
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Tổng hợp số cảnh báo theo HIGH/MEDIUM/LOW và theo từng loại.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnomalySummaryEnvelope' }
+        '400': { description: Tham số truy vấn không hợp lệ (VALIDATION_FAILED). }
+        '503': { description: Nguồn dữ liệu giám sát tạm thời không khả dụng. }
+
   /api/v1/admin/orders:
     get:
       tags: [Orders]
@@ -1558,3 +1666,105 @@ components:
         totalPages: { type: integer }
         size: { type: integer }
         number: { type: integer }
+    SystemLog:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        timestamp: { type: string, format: date-time }
+        level: { type: string, enum: [ERROR, WARN, INFO] }
+        service: { type: string }
+        category: { type: string, enum: [AUTH, ADMIN, SECURITY, PAYMENT, SYSTEM] }
+        method: { type: string }
+        path: { type: string }
+        statusCode: { type: integer }
+        durationMs: { type: integer }
+        actorId: { type: string, nullable: true }
+        actorRole: { type: string, nullable: true }
+        ipAddress: { type: string }
+        correlationId: { type: string, nullable: true }
+        message: { type: string }
+    SystemLogPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                content:
+                  type: array
+                  items: { $ref: '#/components/schemas/SystemLog' }
+                totalElements: { type: integer, format: int64 }
+                totalPages: { type: integer }
+                size: { type: integer }
+                number: { type: integer }
+                summary:
+                  type: object
+                  properties:
+                    total: { type: integer, format: int64 }
+                    byLevel:
+                      type: object
+                      properties:
+                        ERROR: { type: integer, format: int64 }
+                        WARN: { type: integer, format: int64 }
+                        INFO: { type: integer, format: int64 }
+    AnomalyAlert:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        detectedAt: { type: string, format: date-time }
+        severity: { type: string, enum: [HIGH, MEDIUM, LOW] }
+        type:
+          type: string
+          enum: [AUTH_BRUTE_FORCE, UNAUTHORIZED_ADMIN_ACCESS, SERVER_ERROR_SPIKE, WEBHOOK_ANOMALY, RATE_LIMIT_ABUSE, SUSPICIOUS_4XX_BURST]
+        service: { type: string }
+        sourceIp: { type: string }
+        actorId: { type: string, nullable: true }
+        path: { type: string }
+        occurrenceCount: { type: integer }
+        windowSeconds: { type: integer }
+        summary: { type: string }
+        correlationId: { type: string, nullable: true }
+    AnomalyPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                content:
+                  type: array
+                  items: { $ref: '#/components/schemas/AnomalyAlert' }
+                totalElements: { type: integer, format: int64 }
+                totalPages: { type: integer }
+                size: { type: integer }
+                number: { type: integer }
+                summary:
+                  type: object
+                  properties:
+                    total: { type: integer, format: int64 }
+                    bySeverity:
+                      type: object
+                      properties:
+                        HIGH: { type: integer, format: int64 }
+                        MEDIUM: { type: integer, format: int64 }
+                        LOW: { type: integer, format: int64 }
+    AnomalySummaryEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ServiceEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                total: { type: integer, format: int64 }
+                bySeverity:
+                  type: object
+                  properties:
+                    HIGH: { type: integer, format: int64 }
+                    MEDIUM: { type: integer, format: int64 }
+                    LOW: { type: integer, format: int64 }
+                byType:
+                  type: object
+                  additionalProperties: { type: integer, format: int64 }

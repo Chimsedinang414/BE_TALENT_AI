@@ -59,6 +59,13 @@ public class ConversationMongoAdapter implements ConversationRepositoryPort {
     }
 
     @Override
+    public boolean updateLastMessagePreviewIfMatch(String conversationId, String messageId, String newPreview) {
+        Query query = Query.query(Criteria.where("_id").is(conversationId).and("lastMsg.id").is(messageId));
+        Update update = new Update().set("lastMsg.preview", newPreview);
+        return mongo.updateFirst(query, update, ConversationDocument.class).getModifiedCount() == 1;
+    }
+
+    @Override
     public Optional<Conversation> findById(String conversationId) {
         ConversationDocument doc = mongo.findById(conversationId, ConversationDocument.class);
         return Optional.ofNullable(doc).map(ChatPersistenceMapper::toDomain);

@@ -111,6 +111,8 @@ final class ChatPersistenceMapper {
         doc.context = domain.context();
         doc.attachedJob = domain.attachedJob();
         doc.createdAt = domain.createdAt();
+        doc.editedAt = domain.editedAt();
+        doc.deletedAt = domain.deletedAt();
         doc.expireAt = domain.expireAt();
         return doc;
     }
@@ -125,6 +127,8 @@ final class ChatPersistenceMapper {
                 doc.content,
                 doc.createdAt,
                 doc.expireAt,
-                doc.interview, doc.context, doc.attachedJob);
+                doc.interview,
+                doc.editedAt,
+                doc.deletedAt, doc.context, doc.attachedJob);
     }
 }

@@ -45,4 +45,26 @@ public record CdcEvent(String table, long lsn, JsonNode before, JsonNode after) 
       if (row.hasNonNull(column)) ids.add(row.path(column).asText());
     return ids;
   }
+
+  /**
+   * Periodic company visibility refreshes update {@code checked_at} even when eligibility and
+   * status are unchanged. Skip those timestamp-only updates so CDC does not re-index every job of
+   * the company on each maintenance cycle.
+   */
+  public boolean isCompanyVisibilityUnchanged() {
+    if (!"company_visibility".equals(table) || !before.isObject() || !after.isObject()) {
+      return false;
+    }
+    if (!before.hasNonNull("company_id")
+        || !after.hasNonNull("company_id")
+        || !before.hasNonNull("eligible")
+        || !after.hasNonNull("eligible")
+        || !before.hasNonNull("company_status")
+        || !after.hasNonNull("company_status")) {
+      return false;
+    }
+    return before.path("company_id").asText().equals(after.path("company_id").asText())
+        && before.path("eligible").asBoolean() == after.path("eligible").asBoolean()
+        && before.path("company_status").asText().equals(after.path("company_status").asText());
+  }
 }

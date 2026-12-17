@@ -22,6 +22,12 @@ info:
       Reporting a recruiter (`POST /api/v1/conversations/{id}/report`) automatically blocks the
       recruiter for the candidate and forwards only non-content metadata (`companyId`, `reason`,
       candidate note, and message count) to `company-service` report moderation.
+    - **Message Edit & Recall**:
+      - Senders can edit their own text messages within **15 minutes** of sending (`PATCH /api/v1/conversations/{id}/messages/{messageId}`);
+        edited messages carry `edited: true` and `editedAt` so clients display an "Đã chỉnh sửa" tag and receive `MESSAGE_UPDATED`.
+      - Senders can recall (unsend) their own text messages for both participants at any time while the conversation is open and unblocked
+        (`DELETE /api/v1/conversations/{id}/messages/{messageId}`); content is wiped to `""`, `deleted: true`, `deletedAt` is set,
+        and both participants receive `MESSAGE_DELETED`.
     - **Realtime STOMP WebSocket**: Connect to `/ws/chat` with `Authorization: Bearer <jwt>` in the
       STOMP `CONNECT` frame, subscribe to `/user/queue/chat`, and publish ephemeral typing events to
       `/app/chat.typing` (throttled to 1 event per 2s; zero DB/Redis persistence).
@@ -247,6 +253,58 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /api/v1/conversations/{id}/messages/{messageId}:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+      - $ref: '#/components/parameters/MessageId'
+    patch:
+      operationId: editMessage
+      summary: Edit the sender's own text message within the allowed 15-minute window
+      tags:
+        - Chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditMessageRequest'
+      responses:
+        '200':
+          description: Message updated with edited tag metadata and fanned out via MESSAGE_UPDATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteMessage
+      summary: Recall (unsend) the sender's own text message for both participants
+      tags:
+        - Chat
+      responses:
+        '200':
+          description: Message recalled (content wiped, deleted=true) and fanned out via MESSAGE_DELETED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/conversations/{id}/read:
     parameters:
       - $ref: '#/components/parameters/ConversationId'
@@ -360,9 +418,16 @@ components:
       schema:
         type: string
         maxLength: 64
+    MessageId:
+      name: messageId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
   responses:
     BadRequest:
-      description: Validation failed, message exceeds limit, or closed conversation (`VALIDATION_FAILED`, `INVALID_JOB_ATTACHMENT`, `MESSAGE_TOO_LONG`, `CONVERSATION_CLOSED`, `APPLICATION_CLOSED`)
+      description: Validation failed, message exceeds limit, closed conversation, expired edit window, or non-modifiable message (`VALIDATION_FAILED`, `INVALID_JOB_ATTACHMENT`, `MESSAGE_TOO_LONG`, `CONVERSATION_CLOSED`, `APPLICATION_CLOSED`, `MESSAGE_EDIT_WINDOW_EXPIRED`, `MESSAGE_NOT_MODIFIABLE`)
       content:
         application/json:
           schema:
@@ -374,13 +439,13 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     Forbidden:
-      description: Caller is not a participant, candidate attempted initiation, or recruiter is blocked (`CHAT_FORBIDDEN`, `CHAT_BLOCKED`)
+      description: Caller is not a participant, does not own the target message, candidate attempted initiation, or recruiter is blocked (`CHAT_FORBIDDEN`, `CHAT_BLOCKED`)
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     NotFound:
-      description: Conversation or application not found (`CONVERSATION_NOT_FOUND`, `APPLICATION_NOT_FOUND`)
+      description: Conversation, message, or application not found (`CONVERSATION_NOT_FOUND`, `MESSAGE_NOT_FOUND`, `APPLICATION_NOT_FOUND`)
       content:
         application/json:
           schema:
@@ -633,6 +698,8 @@ components:
         - type
         - content
         - createdAt
+        - edited
+        - deleted
       properties:
         attachedJob:
           $ref: '#/components/schemas/AttachedJob'
@@ -650,9 +717,24 @@ components:
           $ref: '#/components/schemas/MessageType'
         content:
           type: string
+          description: Empty string when `deleted` is `true`.
         createdAt:
           type: string
           format: date-time
+        edited:
+          type: boolean
+          description: True when the message content was edited after creation (render "Đã chỉnh sửa" tag).
+        editedAt:
+          type: string
+          format: date-time
+          nullable: true
+        deleted:
+          type: boolean
+          description: True when the sender recalled the message for both participants.
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
         interview:
           $ref: '#/components/schemas/InterviewUpdate'
     MessagePageResponse:
@@ -708,6 +790,15 @@ components:
           type: string
           minLength: 1
           maxLength: 64
+        content:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    EditMessageRequest:
+      type: object
+      required:
+        - content
+      properties:
         content:
           type: string
           minLength: 1

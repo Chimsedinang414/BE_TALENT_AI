@@ -127,6 +127,118 @@ test("AI scorer sends multipart data and omits AI summaries", async () => {
     }
 });
 
+test("8.3.2 reconciles CV evidence with each JD requirement", async () => {
+    const saved = [];
+    const repository = {
+        async save(result) { saved.push(result); },
+        async findPreviewByInput() { return null; },
+        async findById() { return null; },
+    };
+    const resumes = {
+        async getOwnedResume() {
+            return { id: resumeVersionId, cvId, userId: candidateId, fileName: "backend.pdf", contentType: "application/pdf" };
+        },
+        async download() {
+            return { document: new Uint8Array([9, 8, 7]), hash: "cv-reconciliation-hash" };
+        },
+    };
+    const jobs = {
+        async getCurrentJob() {
+            return {
+                jobId,
+                version: 7,
+                jobDescription: "Yêu cầu Java, Spring Boot và PostgreSQL.",
+            };
+        },
+    };
+    const reconciliationDetails = {
+        score: 88,
+        semantic_score: 85,
+        skill_score: 90,
+        matched_skills: ["Java", "Spring Boot"],
+        missing_skills: ["PostgreSQL"],
+        explanation: "CV có Java và Spring Boot; chưa thấy bằng chứng PostgreSQL.",
+        field_scores: {
+            "Java": {
+                score: 95,
+                status: "matched",
+                evidence: "5 năm kinh nghiệm phát triển Java.",
+                requirement: "Java",
+                reason: "CV có kinh nghiệm Java phù hợp yêu cầu.",
+                model: "v1",
+            },
+            "PostgreSQL": {
+                score: 20,
+                status: "missing",
+                evidence: "Không tìm thấy PostgreSQL trong CV.",
+                requirement: "PostgreSQL",
+                reason: "Yêu cầu chưa được chứng minh trong CV.",
+                model: "v1",
+            },
+        },
+    };
+    const scorer = {
+        async score(input) {
+            assert.equal(input.jobDescription, "Yêu cầu Java, Spring Boot và PostgreSQL.");
+            assert.deepEqual(input.cvDocument, new Uint8Array([9, 8, 7]));
+            return reconciliationDetails;
+        },
+    };
+    const service = new CandidatePreviewService(repository, resumes, jobs, scorer);
+
+    const result = await service.create(cvId, jobId, "Bearer candidate-token");
+    assert.deepEqual(result.matched_skills, ["Java", "Spring Boot"]);
+    assert.deepEqual(result.missing_skills, ["PostgreSQL"]);
+    assert.equal(result.field_scores["Java"].requirement, "Java");
+    assert.match(result.field_scores["Java"].evidence, /Java/);
+    assert.equal(result.field_scores["PostgreSQL"].status, "missing");
+    assert.equal(saved.length, 1);
+});
+
+test("8.3.3 returns a bounded score and JD-based explanation", async () => {
+    const repository = {
+        async save() {},
+        async findPreviewByInput() { return null; },
+        async findById() { return null; },
+    };
+    const resumes = {
+        async getOwnedResume() {
+            return { id: resumeVersionId, cvId, userId: candidateId, fileName: "cv.pdf", contentType: "application/pdf" };
+        },
+        async download() {
+            return { document: new Uint8Array([1]), hash: "cv-score-hash" };
+        },
+    };
+    const jobs = {
+        async getCurrentJob() {
+            return { jobId, version: 2, jobDescription: "Backend Developer cần TypeScript và React." };
+        },
+    };
+    const scorer = {
+        async score() {
+            return {
+                score: 82.345,
+                semantic_score: 80,
+                skill_score: 85,
+                matched_skills: ["TypeScript"],
+                missing_skills: ["React"],
+                explanation: "CV đáp ứng yêu cầu TypeScript nhưng thiếu bằng chứng React.",
+                field_scores: {},
+            };
+        },
+    };
+    const service = new CandidatePreviewService(repository, resumes, jobs, scorer);
+
+    const result = await service.create(cvId, jobId, "Bearer candidate-token");
+    assert.equal(result.status, "SCORED");
+    assert.equal(result.score, 82.35);
+    assert.equal(result.semantic_score, 80);
+    assert.equal(result.skill_score, 85);
+    assert.match(result.explanation, /React/);
+    assert.deepEqual(result.matched_skills, ["TypeScript"]);
+    assert.deepEqual(result.missing_skills, ["React"]);
+});
+
 test("preview CV lookup uses the candidate-only Profile endpoint", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (url, options) => {
