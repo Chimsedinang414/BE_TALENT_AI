@@ -1,4 +1,4 @@
-{
+(() => {
   const migrationName = 'V008__blog_schema_and_indexes';
   const ledger = db.getSiblingDB('searchjob_migrations').getCollection('schema_migrations');
   const blogDb = db.getSiblingDB('searchjob_blog');
@@ -17,15 +17,15 @@
   const integer = { bsonType: ['int', 'long'] };
   const status = { enum: ['DRAFT', 'PUBLISHED', 'HIDDEN'] };
 
-  function ensureCollection(name, required, properties) {
+  const ensureCollection = (database, name, required, properties) => {
     const validator = { $jsonSchema: { bsonType: 'object', required, properties } };
-    if (blogDb.getCollectionInfos({ name }).length === 0) {
-      blogDb.createCollection(name, { validator });
+    if (database.getCollectionInfos({ name }).length === 0) {
+      database.createCollection(name, { validator });
     } else {
-      const result = blogDb.runCommand({ collMod: name, validator });
+      const result = database.runCommand({ collMod: name, validator });
       if (result.ok !== 1) throw new Error(`Could not install validator for ${name}`);
     }
-  }
+  };
 
   if (!ledger.findOne({ _id: migrationName })) {
     const auditFields = {
@@ -42,7 +42,7 @@
     };
     const required = Object.keys(metadata);
 
-    ensureCollection('posts', [...required, 'title', 'contentMarkdown', 'contentHtml', 'status', 'history'], {
+    ensureCollection(blogDb, 'posts', [...required, 'title', 'contentMarkdown', 'contentHtml', 'status', 'history'], {
       ...metadata,
       title: { ...string, minLength: 1, maxLength: 200 },
       excerpt: { ...string, maxLength: 500 },
@@ -69,7 +69,7 @@
         }
       }
     });
-    ensureCollection('categories', [...required, 'name'], {
+    ensureCollection(blogDb, 'categories', [...required, 'name'], {
       ...metadata,
       name: { ...string, minLength: 1, maxLength: 100 }
     });
@@ -83,7 +83,7 @@
       uploadedBy: string,
       createdAt: date
     };
-    ensureCollection('media_assets', Object.keys(image), image);
+    ensureCollection(blogDb, 'media_assets', Object.keys(image), image);
 
     blogDb.posts.createIndex({ slug: 1 }, { name: 'blog_post_slug_unique', unique: true });
     blogDb.posts.createIndex({ status: 1, firstPublishedAt: -1, _id: -1 }, { name: 'blog_public_posts' });
@@ -96,4 +96,4 @@
     ledger.insertOne({ _id: migrationName, appliedAt: new Date() });
     print(`Applied ${migrationName}`);
   }
-}
+})();
