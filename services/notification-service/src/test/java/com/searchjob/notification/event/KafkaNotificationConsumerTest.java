@@ -1,6 +1,7 @@
 package com.searchjob.notification.event;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.notification.adapter.out.auth.RecruiterEmailClient;
 import com.searchjob.notification.channel.EmailChannelSender;
 import com.searchjob.notification.domain.port.in.NotificationUseCase;
 import com.searchjob.notification.dto.CreateNotificationRequest;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.*;
 
 class KafkaNotificationConsumerTest {
 
@@ -32,6 +34,50 @@ class KafkaNotificationConsumerTest {
         notificationService = new CapturingNotificationService();
         objectMapper = new ObjectMapper();
         consumer = new KafkaNotificationConsumer(notificationService, objectMapper);
+    }
+
+    @Test
+    void newApplicationNotifiesBothPartiesWithoutMixingAddresses() {
+        var directory = mock(RecruiterEmailClient.class);
+        when(directory.lookup("recruiter")).thenReturn("jobs@example.test");
+        org.springframework.test.util.ReflectionTestUtils.setField(consumer, "recruiterEmails", directory);
+        consumer.handleApplicationEvents("""
+                {"event_type":"application.created","event_id":"evt-1","payload":{
+                  "application_id":"app-1","job_id":"job-1","job_title":"Backend","company_id":"company",
+                  "applicant_id":"candidate","applicant_name":"An","applicant_email":"an@example.test",
+                  "recruiter_id":"recruiter"}}
+                """);
+        var requests = notificationService.createdRequests;
+        assertThat(requests).extracting(CreateNotificationRequest::recipientId)
+                .containsExactly("candidate", "recruiter");
+        assertThat(requests.get(0).type()).isEqualTo("application_submitted");
+        assertThat(requests.get(0).recipientEmail()).isEqualTo("an@example.test");
+        var employer = requests.get(1);
+        assertThat(employer.type()).isEqualTo("recruiter_new_application");
+        assertThat(employer.channel()).isEqualTo("in_app_and_email");
+        assertThat(employer.recipientEmail()).isEqualTo("jobs@example.test");
+        assertThat(employer.body()).contains("An", "Backend");
+        assertThat(employer.actionUrl()).isEqualTo("http://localhost:3000/recruiter/candidates/app-1");
+        assertThat(employer.metadata()).containsEntry("applicationId","app-1").containsEntry("jobId","job-1")
+                .containsEntry("eventId","evt-1");
+    }
+
+    @Test
+    void missingRecruiterEmailKeepsInAppAndWithdrawalIsOnlyForRecruiter() {
+        String submission = """
+                {"event_type":"application.created","payload":{"application_id":"app-1",
+                "applicant_id":"candidate","recruiter_id":"recruiter","applicant_email":"an@example.test"}}
+                """;
+        consumer.handleApplicationEvents(submission);
+        consumer.handleApplicationEvents(submission.replace("application.created","application.withdrawn"));
+        var requests = notificationService.createdRequests;
+        assertThat(requests).extracting(CreateNotificationRequest::type)
+                .containsExactly("application_submitted", "recruiter_new_application", "application_withdrawn");
+        assertThat(requests.subList(1,3)).allSatisfy(request -> {
+            assertThat(request.recipientId()).isEqualTo("recruiter");
+            assertThat(request.recipientEmail()).isBlank();
+            assertThat(request.channel()).isEqualTo("in_app");
+        });
     }
 
     private CreateNotificationRequest statusChange(String note) {

@@ -11,6 +11,11 @@ public class JobApplication {
     private UUID jobId;
     private UUID companyId;
     private UUID applicantId;
+    // Event routing only. Do not expose the recruiter's identity in public job snapshots.
+    private String notificationRecruiterId;
+
+    public String getNotificationRecruiterId() { return notificationRecruiterId; }
+    public void setNotificationRecruiterId(String id) { this.notificationRecruiterId = id; }
     private UUID resumeId;
     private String resumeObjectKey;
     private String resumeFileName;

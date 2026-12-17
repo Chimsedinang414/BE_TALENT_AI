@@ -51,6 +51,7 @@ public class ApplicationOutboxPublisher {
     private final RetryPolicy retryPolicy;
     private final ScheduledExecutorService relayExecutor;
     private final Object publishMonitor = new Object();
+    private final RecruiterEventEnricher recruiterEvents;
     private final AtomicBoolean triggerQueued = new AtomicBoolean(false);
     private final AtomicBoolean retryScheduled = new AtomicBoolean(false);
     private int consecutiveFailureCycles = 0;
@@ -62,10 +63,11 @@ public class ApplicationOutboxPublisher {
             @Value("${application.kafka.topic:searchjob.application.events}") String topic,
             @Value("${application.outbox.retry-initial-delay-ms:2000}") long retryInitialDelayMs,
             @Value("${application.outbox.retry-max-delay-ms:30000}") long retryMaxDelayMs,
-            @Value("${application.outbox.max-fast-retry-attempts:5}") int maxFastRetryAttempts) {
+            @Value("${application.outbox.max-fast-retry-attempts:5}") int maxFastRetryAttempts,
+            RecruiterEventEnricher recruiterEvents) {
         this(jdbc, kafka, topic,
                 new RetryPolicy(retryInitialDelayMs, retryMaxDelayMs, maxFastRetryAttempts),
-                createRelayExecutor());
+                createRelayExecutor(), recruiterEvents);
     }
 
     ApplicationOutboxPublisher(
@@ -73,7 +75,8 @@ public class ApplicationOutboxPublisher {
             KafkaTemplate<String, String> kafka,
             String topic,
             RetryPolicy retryPolicy,
-            ScheduledExecutorService relayExecutor) {
+            ScheduledExecutorService relayExecutor, RecruiterEventEnricher recruiterEvents) {
+        this.recruiterEvents = recruiterEvents;
         this.jdbc = jdbc;
         this.kafka = kafka;
         this.topic = topic;
@@ -147,7 +150,7 @@ public class ApplicationOutboxPublisher {
 
     private boolean publishRow(OutboxRow row) {
         try {
-            kafka.send(topic, row.aggregateId(), row.payload()).get();
+            kafka.send(topic, row.aggregateId(), recruiterEvents.enrich(row.payload())).get();
             jdbc.update("UPDATE application.outbox SET published_at = now() WHERE id = ? AND published_at IS NULL",
                     row.id());
             log.info("stage=published event_id={} application_id={} outbox_id={} topic={}",

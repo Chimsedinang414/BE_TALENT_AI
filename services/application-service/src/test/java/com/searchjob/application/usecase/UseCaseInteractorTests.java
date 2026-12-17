@@ -96,6 +96,42 @@ class UseCaseInteractorTests {
         verify(storage, times(1)).discard("copied-cv");
     }
 
+    @Test void submitRoutesEventToJobCreatorWithoutExposingIdentityInPublicSnapshot() {
+        var recruiter = UUID.randomUUID();
+        var jobs = mock(JobGateway.class);
+        var profiles = mock(ProfileGateway.class);
+        var storage = mock(ResumeSnapshotGateway.class);
+        var resumeId = UUID.randomUUID();
+        var resume = new Resume(resumeId, user, "url", "CLOUDINARY", "source", "cv.pdf", "application/pdf", 100L, 1);
+        when(jobs.status(job)).thenReturn(new JobGateway.JobStatus(job.toString(), company.toString(), true, recruiter.toString()));
+        when(jobs.snapshot(job)).thenReturn(new JobGateway.JobSnapshot(job.toString(), company.toString(), "Developer",
+                "Company", "City", "full_time", "junior", List.of("Java"), clock.instant().toString()));
+        when(profiles.applicationSnapshot(resumeId, user, "token"))
+                .thenReturn(new ProfileGateway.ApplicationProfile(resume, Map.of("fullName", "An", "email", "an@example.test")));
+        when(storage.copy(any(), eq(user), eq(resume))).thenReturn("copied-cv");
+        when(store.saveAndFlush(any())).thenAnswer(invocation -> {
+            JobApplication app = invocation.getArgument(0);
+            app.setVersion(0L);
+            return app;
+        });
+        var jdbc = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        var outbox = new com.searchjob.application.infrastructure.persistence.ApplicationAudit(jdbc, mapper);
+        var submit = new SubmitApplicationInteractor(store, jobs, profiles, storage, outbox, clock, new TestUnitOfWork());
+        var response = submit.execute(new SubmitApplication.Input(user, "token", new Submit(job, resumeId, null), correlation),
+                result -> result);
+        assertFalse(response.jobSnapshot().containsValue(recruiter.toString()));
+        var json = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(jdbc).update(startsWith("INSERT INTO application.outbox"), eq(response.id().toString()),
+                eq("application.created"), json.capture());
+        var payload = mapper.readTree(json.getValue()).path("payload");
+        assertEquals(recruiter.toString(), payload.path("recruiter_id").asString());
+        assertEquals("An", payload.path("applicant_name").asString());
+        assertEquals(user.toString(), payload.path("applicant_id").asString());
+        assertFalse(payload.has("recruiter_email"));
+        verify(jobs, times(2)).status(job);
+    }
+
     private static final class TestUnitOfWork implements UnitOfWork {
         private Runnable rollback;
         private boolean committed;

@@ -32,6 +32,7 @@ message GetJobStatusResponse {
   bool is_accepting = 3;       // active, deadline > now, not deleted, last known company eligible
   string company_id = 4;
   string expires_at = 5;       // ISO 8601 UTC; empty for a draft without deadline
+  string recruiter_id = 6;     // Internal user ID of the job creator, absent on older servers.
 }
 
 message GetJobSnapshotRequest {

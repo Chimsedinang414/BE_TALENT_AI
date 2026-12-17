@@ -10,7 +10,7 @@ public class GrpcJobGateway implements JobGateway {
     public GrpcJobGateway(JobClient client) { this.client = client; }
     public JobStatus status(UUID job) {
         var result = client.status(job);
-        return new JobStatus(result.getJobId(), result.getCompanyId(), result.getIsAccepting());
+        return new JobStatus(result.getJobId(), result.getCompanyId(), result.getIsAccepting(), result.getRecruiterId());
     }
     public JobSnapshot snapshot(UUID job) {
         var result = client.snapshot(job);

@@ -24,6 +24,7 @@ public class JobEligibilityService implements JobEligibilityUseCase {
         JobEligibilityPolicy.effectiveStatus(job, now).name().toLowerCase(Locale.ROOT),
         jobs.isVisible(id, now),
         job.getCompanyId(),
-        job.getDeadline() == null ? "" : job.getDeadline().toString());
+        job.getDeadline() == null ? "" : job.getDeadline().toString(),
+        job.getCreatedBy());
   }
 }

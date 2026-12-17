@@ -48,7 +48,9 @@ class ApplicationOutboxPublisherTests {
 
     @BeforeEach
     void setUp() {
-        publisher = new ApplicationOutboxPublisher(jdbc, kafka, TOPIC, new RetryPolicy(2_000L, 10_000L, 3), scheduler);
+        var enricher = new RecruiterEventEnricher(mock(com.searchjob.application.usecase.gateway.JobGateway.class),
+                new tools.jackson.databind.ObjectMapper());
+        publisher = new ApplicationOutboxPublisher(jdbc, kafka, TOPIC, new RetryPolicy(2_000L, 10_000L, 3), scheduler, enricher);
     }
 
     @Test

@@ -86,6 +86,7 @@ public final class SubmitApplicationInteractor implements SubmitApplication {
                 app.setCoverLetter(request.coverLetter()); app.setStatus(ApplicationStatus.submitted);
                 app.setCreatedAt(clock.instant()); app.setUpdatedAt(app.getCreatedAt());
                 applications.saveAndFlush(app);
+                app.setNotificationRecruiterId(latest.recruiterId());
                 audit.record(app, null, user, null, correlation, "application.created");
                 return ApplicationData.from(app);
             });

@@ -147,6 +147,7 @@ class ApplicationApiIntegrationTests {
                     if (jobFailure != 0) { observer.onError(Status.fromCodeValue(jobFailure).asRuntimeException()); return; }
                     if (!JOB.toString().equals(request.getJobId())) { observer.onError(Status.NOT_FOUND.asRuntimeException()); return; }
                     observer.onNext(GetJobStatusResponse.newBuilder().setJobId(request.getJobId()).setCompanyId(COMPANY.toString())
+                            .setRecruiterId(RECRUITER.toString())
                             .setStatus(accepting?"active":"closed").setIsAccepting(accepting).build()); observer.onCompleted();
                 }
                 @Override public void getJobSnapshot(GetJobSnapshotRequest request, StreamObserver<GetJobSnapshotResponse> observer) {
@@ -388,6 +389,7 @@ class ApplicationApiIntegrationTests {
         data(request("GET",path(app)+"/resume",null,candidate),200);
         var event=mapper.readTree(jdbc.queryForObject("SELECT payload::text FROM application.outbox",String.class));
         assertEquals("application.created",event.path("event_type").asText());
+        assertEquals(RECRUITER.toString(),event.path("payload").path("recruiter_id").asText());
         assertEquals("submitted",event.path("payload").path("status").asText());
         assertEquals("1.0",event.path("event_version").asText()); UUID.fromString(event.path("event_id").asText());
     }

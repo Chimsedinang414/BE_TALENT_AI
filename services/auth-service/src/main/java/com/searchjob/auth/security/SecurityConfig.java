@@ -60,6 +60,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             @Value("${app.expose-api-docs:true}") boolean exposeApiDocs,
+            @Value("${NOTIFICATION_LOOKUP_TOKEN:}") String notificationToken,
             @Value("${app.expose-actuator:false}") boolean exposeActuator) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
@@ -100,6 +101,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/auth/me", "/api/v1/me").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/v1/me/avatar").authenticated()
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/me/avatar").authenticated()
+                .requestMatchers(HttpMethod.GET, "/internal/notifications/recruiters/*/email")
+                    .access((authentication, context) -> new org.springframework.security.authorization.AuthorizationDecision(
+                            validNotificationToken(notificationToken, context.getRequest().getHeader("X-Service-Token"))))
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().denyAll()
             );
@@ -108,6 +112,12 @@ public class SecurityConfig {
         http.addFilterAfter(authorizationAuditFilter, JwtAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    static boolean validNotificationToken(String expected, String supplied) {
+        return expected != null && !expected.isBlank() && expected.length() >= 32 && supplied != null
+                && java.security.MessageDigest.isEqual(expected.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        supplied.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     @Bean
