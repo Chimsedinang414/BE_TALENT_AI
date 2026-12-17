@@ -59,6 +59,10 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - GATEWAY_ELASTICSEARCH_URL=${GATEWAY_ELASTICSEARCH_URL:-http://elasticsearch:9200}
+      - GATEWAY_ELASTICSEARCH_API_KEY=${GATEWAY_ELASTICSEARCH_API_KEY:-}
+      - GATEWAY_MONITORING_ENABLED=${GATEWAY_MONITORING_ENABLED:-true}
+      - GATEWAY_MONITORING_RETENTION_DAYS=${GATEWAY_MONITORING_RETENTION_DAYS:-30}
     deploy:
       resources:
         limits:
@@ -712,6 +716,7 @@ services:
     build:
       context: ./services/blog-service
       dockerfile: Dockerfile
+    container_name: searchjob-blog
     restart: unless-stopped
     expose:
       - "3011"
