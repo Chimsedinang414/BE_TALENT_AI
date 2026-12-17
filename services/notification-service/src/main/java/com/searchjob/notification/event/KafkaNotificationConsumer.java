@@ -102,7 +102,7 @@ public class KafkaNotificationConsumer {
                                 NotificationType.APPLICATION_STATUS_CHANGED.getCode(),
                                 NotificationChannel.IN_APP_AND_EMAIL.getCode(),
                                 "Cập nhật trạng thái hồ sơ",
-                                "Hồ sơ ứng tuyển vị trí " + jobTitle + " của bạn đã được cập nhật trạng thái: " + translateStatus(newStatus) + ".",
+                                applicationStatusBody(jobTitle, newStatus, payload.path("note")),
                                 "/applications/" + applicationId,
                                 metadata
                         ));
@@ -379,6 +379,18 @@ public class KafkaNotificationConsumer {
         } catch (NumberFormatException ex) {
             return 0;
         }
+    }
+
+    private String applicationStatusBody(String jobTitle, String status, JsonNode note) {
+        String body = "Hồ sơ ứng tuyển vị trí " + jobTitle
+                + " của bạn đã được cập nhật trạng thái: " + translateStatus(status) + ".";
+        String message = note.isTextual() ? note.textValue().strip() : "";
+        // The audit log also uses note for direct offers and automated interview transitions.
+        if (message.isEmpty() || message.startsWith("[DIRECT_HIRE_CONFIRMED]")
+                || message.equals("Interview invitation sent")) {
+            return body;
+        }
+        return body + "\n\nLời nhắn từ nhà tuyển dụng:\n" + message;
     }
 
     private String translateStatus(String status) {
