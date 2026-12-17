@@ -98,8 +98,32 @@ function handleStoreError(res, err) {
   });
 }
 
-function createAdminMonitoringRouter(store) {
+function createAdminMonitoringRouter(store, activeUserTracker = null, getInFlightRequests = () => 0) {
   const router = Router();
+
+  router.get('/api/v1/admin/active-users', async (_req, res) => {
+    if (!activeUserTracker) {
+      return res.json({
+        success: true,
+        data: {
+          enabled: false,
+          timestamp: new Date().toISOString(),
+          inFlightRequests: getInFlightRequests(),
+          windows: {
+            '1m': { authenticated: 0, guests: 0, total: 0 },
+            '5m': { authenticated: 0, guests: 0, total: 0 },
+            '15m': { authenticated: 0, guests: 0, total: 0 },
+          },
+        },
+      });
+    }
+    try {
+      const data = await activeUserTracker.getSnapshot(getInFlightRequests());
+      return res.json({ success: true, data });
+    } catch (err) {
+      return handleStoreError(res, err);
+    }
+  });
 
   router.get('/api/v1/admin/system-logs', async (req, res) => {
     const fieldErrors = [];

@@ -14,10 +14,11 @@ const tokenBlacklist = require('./middleware/tokenBlacklist');
 const adminAuth = require('./middleware/adminAuth');
 const { getRedisClient } = require('./middleware/tokenBlacklist');
 const { createMultiRuleRateLimiter } = require('./middleware/redisRateLimit');
-const { metricsMiddleware, renderPrometheusMetrics } = require('./middleware/metrics');
+const { metricsMiddleware, renderPrometheusMetrics, getInFlightRequests } = require('./middleware/metrics');
 const { getCircuitBreakerStates, destroyUpstreamAgents } = require('./middleware/proxy');
 const { createResponseCompression } = require('./middleware/responseCompression');
 const { MonitoringElasticsearchStore } = require('./monitoring/elasticsearchStore');
+const { createActiveUserTracker } = require('./monitoring/activeUserTracker');
 const { createActivityMonitor } = require('./middleware/activityMonitor');
 const { createAdminMonitoringRouter } = require('./routes/adminMonitoring');
 const errorHandler = require('./middleware/errorHandler');
@@ -67,6 +68,9 @@ const monitoringStore = new MonitoringElasticsearchStore();
 const monitoringCaptureEnabled = process.env.GATEWAY_MONITORING_ENABLED === 'true'
   || (process.env.GATEWAY_MONITORING_ENABLED !== 'false' && process.env.NODE_ENV !== 'test');
 const activityMonitor = createActivityMonitor({ store: monitoringStore, enabled: monitoringCaptureEnabled });
+const activeUsersEnabled = process.env.GATEWAY_ACTIVE_USERS_ENABLED === 'true'
+  || (process.env.GATEWAY_ACTIVE_USERS_ENABLED !== 'false' && process.env.NODE_ENV !== 'test');
+const activeUserTracker = createActiveUserTracker({ getRedisClient, enabled: activeUsersEnabled });
 app.use(correlationId);
 app.use(createResponseCompression());
 app.use(metricsMiddleware);
@@ -89,6 +93,7 @@ app.use((req, res, next) => {
 
 // ---- JWT Signature & Expiration Verification ----
 app.use('/api/', jwtVerify);
+app.use('/api/', activeUserTracker.middleware);
 
 // ---- Rate Limiting (Redis Lua multi-bucket atomic with in-memory fallback, G6) ----
 const normalizeRequestPath = (req) => {
@@ -180,7 +185,7 @@ app.get('/health/ready', async (_req, res) => {
 
 app.get('/metrics', (_req, res) => {
   res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
-  res.send(renderPrometheusMetrics(getCircuitBreakerStates()));
+  res.send(renderPrometheusMetrics(getCircuitBreakerStates(), activeUserTracker.getCachedSnapshot()));
 });
 
 // ============================================================
@@ -209,7 +214,7 @@ app.use('/api/v1/admin', (req, res, next) => {
 // ============================================================
 // Admin Monitoring & Proxy Routes
 // ============================================================
-app.use(createAdminMonitoringRouter(monitoringStore));
+app.use(createAdminMonitoringRouter(monitoringStore, activeUserTracker, getInFlightRequests));
 app.use(documentationRoutes);
 app.use(apiRoutes);
 
