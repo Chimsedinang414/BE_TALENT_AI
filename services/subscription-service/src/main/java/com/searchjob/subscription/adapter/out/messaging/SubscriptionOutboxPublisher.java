@@ -1,5 +1,6 @@
 package com.searchjob.subscription.adapter.out.messaging;
 
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,17 +11,24 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Component
 @ConditionalOnProperty(name = "subscription.scheduling.enabled", havingValue = "true", matchIfMissing = true)
 public class SubscriptionOutboxPublisher {
+
+    public record OutboxEnqueuedEvent() {}
 
     private static final Logger log = LoggerFactory.getLogger(SubscriptionOutboxPublisher.class);
     private static final long SEND_TIMEOUT_SECONDS = 5L;
@@ -32,6 +40,13 @@ public class SubscriptionOutboxPublisher {
     private final String dlqTopic;
     private final int maxRetries;
     private final int retentionDays;
+    private final Object publishMonitor = new Object();
+    private final AtomicBoolean triggerQueued = new AtomicBoolean(false);
+    private final ExecutorService relayExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "subscription-outbox-relay");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     public SubscriptionOutboxPublisher(JdbcTemplate jdbc, KafkaTemplate<String, String> kafka,
             @Value("${subscription.kafka.subscription-topic:searchjob.subscription.events}") String topic) {
@@ -56,12 +71,24 @@ public class SubscriptionOutboxPublisher {
         this.retentionDays = Math.max(1, retentionDays);
     }
 
-    @Scheduled(fixedDelayString = "${subscription.outbox.poll-interval-ms:1000}")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onOutboxEnqueued(OutboxEnqueuedEvent ignored) {
+        if (triggerQueued.compareAndSet(false, true)) {
+            relayExecutor.execute(() -> {
+                triggerQueued.set(false);
+                publishPending();
+            });
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${subscription.outbox.poll-interval-ms:600000}")
     public void publishPending() {
-        if (transactionTemplate != null) {
-            transactionTemplate.executeWithoutResult(status -> processBatch());
-        } else {
-            processBatch();
+        synchronized (publishMonitor) {
+            if (transactionTemplate != null) {
+                transactionTemplate.executeWithoutResult(status -> processBatch());
+            } else {
+                processBatch();
+            }
         }
     }
 
@@ -129,6 +156,11 @@ public class SubscriptionOutboxPublisher {
         if (deleted > 0) {
             log.info("Purged {} published subscription outbox rows older than {} days", deleted, retentionDays);
         }
+    }
+
+    @PreDestroy
+    public void shutdownRelayExecutor() {
+        relayExecutor.shutdownNow();
     }
 
     private static String truncateError(String message) {

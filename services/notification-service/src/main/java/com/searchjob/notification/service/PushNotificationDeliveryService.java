@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 @Service
 public class PushNotificationDeliveryService implements PushNotificationUseCase {
@@ -62,13 +63,15 @@ public class PushNotificationDeliveryService implements PushNotificationUseCase 
         delivery.updatedAt = delivery.createdAt;
         try {
             deliveries.insert(delivery);
+            String deliveryId = delivery.id;
+            CompletableFuture.runAsync(() -> dispatch(deliveryId));
         } catch (DuplicateKeyException duplicate) {
             log.debug("[Push] Duplicate delivery ignored id={}", delivery.id);
         }
     }
 
-    @Scheduled(fixedDelayString = "${notification.push.retry-interval-ms:15000}",
-            initialDelayString = "${notification.push.retry-initial-delay-ms:10000}")
+    @Scheduled(fixedDelayString = "${notification.push.retry-interval-ms:600000}",
+            initialDelayString = "${notification.push.retry-initial-delay-ms:60000}")
     public void dispatchDue() {
         if (messaging == null) return;
         deliveries.findByStatusAndNextRetryAtLessThanEqualOrderByCreatedAtAsc(

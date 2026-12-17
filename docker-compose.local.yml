@@ -67,6 +67,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/searchjob_subscriptions?currentSchema=subscription
       SPRING_DATASOURCE_USERNAME: svc_subscription
       SPRING_DATASOURCE_PASSWORD: ${SUB_DB_PASSWORD}
+  blog-service:
+    container_name: ${COMPOSE_PROJECT_NAME}-blog-service-1
+    environment:
+      BLOG_MONGO_URI: mongodb://svc_blog:${BLOG_DB_PASSWORD}@mongodb:27017/searchjob_blog?authSource=searchjob_blog
 
 networks:
   searchjob-network:

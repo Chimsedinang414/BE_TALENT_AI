@@ -82,8 +82,11 @@ public class SubscriptionUseCaseConfig {
     }
 
     @Bean
-    public CompensationOutboxPort compensationOutboxPort(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
-        return new CompensationOutboxAdapter(jdbcTemplate, objectMapper);
+    public CompensationOutboxPort compensationOutboxPort(
+            JdbcTemplate jdbcTemplate,
+            ObjectMapper objectMapper,
+            org.springframework.context.ApplicationEventPublisher eventPublisher) {
+        return new CompensationOutboxAdapter(jdbcTemplate, objectMapper, eventPublisher);
     }
 
     @Bean
@@ -93,8 +96,10 @@ public class SubscriptionUseCaseConfig {
 
     @Bean
     public SubscriptionLifecycleOutboxPort subscriptionLifecycleOutboxPort(
-            JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
-        return new SubscriptionLifecycleOutboxAdapter(jdbcTemplate, objectMapper);
+            JdbcTemplate jdbcTemplate,
+            ObjectMapper objectMapper,
+            org.springframework.context.ApplicationEventPublisher eventPublisher) {
+        return new SubscriptionLifecycleOutboxAdapter(jdbcTemplate, objectMapper, eventPublisher);
     }
 
     // ── Application services (pure Java — no Spring annotations inside) ─────

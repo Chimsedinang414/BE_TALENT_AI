@@ -18,12 +18,12 @@ spring:
     password: ${COMPANY_DB_PASSWORD:<CHANGE_ME>}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 15
-      minimum-idle: 5
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:15}
+      minimum-idle: ${DB_POOL_MIN_IDLE:0}
       connection-timeout: 20000
-      keepalive-time: 300000
-      idle-timeout: 300000
-      max-lifetime: 1200000
+      keepalive-time: ${DB_POOL_KEEPALIVE_MS:0}
+      idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:60000}
+      max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1200000}
   cache:
     type: redis
     redis:
@@ -86,7 +86,7 @@ company:
   kafka:
     topic: ${COMPANY_KAFKA_TOPIC:searchjob.company.events}
   outbox:
-    poll-interval-ms: ${COMPANY_OUTBOX_POLL_INTERVAL_MS:1000}
+    poll-interval-ms: ${COMPANY_OUTBOX_POLL_INTERVAL_MS:600000}
 
 springdoc:
   api-docs:

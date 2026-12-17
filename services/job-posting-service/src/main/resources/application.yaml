@@ -30,12 +30,12 @@ spring:
     password: ${DB_PASSWORD:${JOBS_DB_PASSWORD:}}
     driverClassName: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 15
-      minimum-idle: 5
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:15}
+      minimum-idle: ${DB_POOL_MIN_IDLE:0}
       connection-timeout: 20000
-      keepalive-time: 300000
-      idle-timeout: 300000
-      max-lifetime: 1200000
+      keepalive-time: ${DB_POOL_KEEPALIVE_MS:0}
+      idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:60000}
+      max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1200000}
   cache:
     type: redis
     redis:
@@ -111,5 +111,8 @@ jobs:
     tls-certificate: ${JOBS_GRPC_TLS_CERTIFICATE:}
     tls-private-key: ${JOBS_GRPC_TLS_PRIVATE_KEY:}
   scheduling-enabled: ${JOBS_SCHEDULING_ENABLED:true}
-  company-refresh-delay-ms: ${COMPANY_REFRESH_DELAY_MS:30000}
-  expiration-delay-ms: ${JOB_EXPIRATION_DELAY_MS:30000}
+  company-refresh-delay-ms: ${COMPANY_REFRESH_DELAY_MS:900000}
+  expiration-delay-ms: ${JOB_EXPIRATION_DELAY_MS:600000}
+  hot-posts:
+    outbox-delay-ms: ${JOBS_HOT_POSTS_OUTBOX_DELAY_MS:600000}
+    reconcile-delay-ms: ${JOBS_HOT_POSTS_RECONCILE_DELAY_MS:600000}

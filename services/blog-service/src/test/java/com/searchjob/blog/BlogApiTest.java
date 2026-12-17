@@ -107,6 +107,10 @@ class BlogApiTest {
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error.code").value("SESSION_EXPIRED"));
         mvc.perform(get(PUBLIC_POSTS)).andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("no-store")));
+        mvc.perform(get("/health")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.service").value("blog-service"));
+        mvc.perform(head("/health")).andExpect(status().isOk());
         mvc.perform(head("/actuator/health")).andExpect(status().isOk());
     }
 

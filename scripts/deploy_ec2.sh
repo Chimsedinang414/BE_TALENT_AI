@@ -21,6 +21,8 @@ if [[ "$DEPLOY_INFRA" == "true" ]]; then
     docker compose -f docker-compose.infra.yml logs --tail=200 elasticsearch
     exit 1
   fi
+  # Apply pending MongoDB migrations (idempotent; handles existing mongodb_data volumes)
+  docker compose -f docker-compose.infra.yml exec -T mongodb sh /usr/local/bin/apply-mongo-migrations.sh
   if ! docker compose up -d --force-recreate --wait --wait-timeout 600 auth-service; then
     docker compose logs --tail=200 auth-service
     exit 1

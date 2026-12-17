@@ -11,9 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class JobMaintenance {
     private final JobMaintenanceUseCase maintenance;
     public JobMaintenance(JobMaintenanceUseCase maintenance) { this.maintenance = maintenance; }
-    @Scheduled(fixedDelayString = "${jobs.expiration-delay-ms:30000}", initialDelayString = "${jobs.expiration-delay-ms:30000}")
+    @Scheduled(fixedDelayString = "${jobs.expiration-delay-ms:600000}", initialDelayString = "${jobs.expiration-delay-ms:600000}")
     @Transactional
     public void expire() { maintenance.expire(); }
-    @Scheduled(fixedDelayString = "${jobs.company-refresh-delay-ms:30000}", initialDelayString = "${jobs.company-refresh-delay-ms:30000}")
+    @Scheduled(fixedDelayString = "${jobs.company-refresh-delay-ms:900000}", initialDelayString = "${jobs.company-refresh-delay-ms:900000}")
     public void refreshCompanies() { maintenance.refreshCompanies(); }
 }
