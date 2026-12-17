@@ -1,6 +1,7 @@
 package com.searchjob.notification.event;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.searchjob.notification.channel.EmailChannelSender;
 import com.searchjob.notification.domain.port.in.NotificationUseCase;
 import com.searchjob.notification.dto.CreateNotificationRequest;
 import com.searchjob.notification.dto.NotificationListResponse;
@@ -9,6 +10,9 @@ import com.searchjob.notification.entity.Notification;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +32,36 @@ class KafkaNotificationConsumerTest {
         notificationService = new CapturingNotificationService();
         objectMapper = new ObjectMapper();
         consumer = new KafkaNotificationConsumer(notificationService, objectMapper);
+    }
+
+    private CreateNotificationRequest statusChange(String note) {
+        var event = objectMapper.createObjectNode().put("event_type", "application.status_changed");
+        var payload = event.putObject("payload").put("application_id", "app-123")
+                .put("applicant_id", "user-456").put("applicant_email", "candidate@example.com")
+                .put("job_title", "Java Developer").put("new_status", "reviewing");
+        if (note != null) payload.put("note", note);
+        consumer.handleApplicationEvents(event.toString());
+        assertThat(notificationService.createdRequests).hasSize(1);
+        return notificationService.createdRequests.get(0);
+    }
+
+    @Test
+    void includesRecruiterFeedbackInAppAndEscapesItInEmail() {
+        var request = statusChange("  Cảm ơn bạn!\nVui lòng xem <b>CV</b>.  ");
+        assertThat(request.channel()).isEqualTo("in_app_and_email");
+        assertThat(request.recipientEmail()).isEqualTo("candidate@example.com");
+        assertThat(request.body()).endsWith("\n\nLời nhắn từ nhà tuyển dụng:\nCảm ơn bạn!\nVui lòng xem <b>CV</b>.");
+        String html = EmailChannelSender.buildEmailTemplate(request.subject(), request.body(), request.actionUrl());
+        assertThat(html).contains("Lời nhắn từ nhà tuyển dụng:", "Cảm ơn bạn!<br>\nVui lòng xem &lt;b&gt;CV&lt;/b&gt;.")
+                .doesNotContain("<b>CV</b>");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"  \n ", " [DIRECT_HIRE_CONFIRMED] confidential", "Interview invitation sent"})
+    void keepsOriginalBodyForMissingOrInternalNotes(String note) {
+        assertThat(statusChange(note).body()).isEqualTo(
+                "Hồ sơ ứng tuyển vị trí Java Developer của bạn đã được cập nhật trạng thái: Đang xem xét.");
     }
 
     @Test
