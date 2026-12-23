@@ -8,7 +8,10 @@ info:
     hot activation is not refunded on close/delete. Same-plan renewal is queued
     after the current period, without rollover. Changing plan starts a new period
     immediately and revokes old hot grants, without proration. Existing JOB_BOOST
-    purchases do not activate this subscription allowance.
+    purchases do not activate this subscription allowance. Ordinary MAX_POSTS quota
+    is consumed once on a job's first publication; resuming an already-published job
+    does not consume another unit. FREE currently allows 2 ordinary posts, while
+    BASIC and PRO have unlimited ordinary posts.
 paths:
   /api/v1/recruiter/jobs/{id}/hot:
     parameters:

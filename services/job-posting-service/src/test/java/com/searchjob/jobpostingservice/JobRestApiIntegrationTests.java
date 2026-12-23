@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.*;
 import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.*;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.*;
 import java.net.*;
 import java.net.http.*;
@@ -106,6 +107,7 @@ class JobRestApiIntegrationTests {
     @Autowired ObjectMapper mapper;
     @Autowired CompanyClient companyClient;
     @Autowired CompanyVisibilityService visibility;
+    @MockitoBean com.searchjob.jobpostingservice.application.port.JobPostingQuotaPort postingQuota;
     @Autowired com.searchjob.jobpostingservice.application.usecase.JobEligibilityUseCase eligibility;
     @Autowired com.searchjob.jobpostingservice.infrastructure.messaging.IndustryEventConsumer industryEvents;
     Long category;

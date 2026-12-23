@@ -37,7 +37,7 @@ public class InternalUsageWebAdapter {
 
     @PostMapping("/consume")
     @Operation(summary = "Kiểm tra và trừ hạn mức sử dụng tính năng (Dành cho job-posting-service / candidate search)",
-               description = "Nếu còn hạn mức, trả về 200 OK kèm số lượng còn lại. Nếu hết hạn mức, trả về 403 QUOTA_EXCEEDED.")
+               description = "Nếu còn hạn mức, trả về 200 OK kèm số lượng còn lại. referenceId tùy chọn giúp thao tác nghiệp vụ retry an toàn; cùng referenceId chỉ tiêu thụ quota một lần. Nếu hết hạn mức, trả về 403 QUOTA_EXCEEDED.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Hạn mức hợp lệ và đã được trừ",
                     content = @Content(schema = @Schema(implementation = UsageConsumeResponse.class))),
@@ -48,7 +48,8 @@ public class InternalUsageWebAdapter {
     })
     public ResponseEntity<UsageConsumeResponse> consumeUsage(@Valid @RequestBody UsageConsumeRequest request) {
         UsageResult result = usageUseCase.consumeUsage(
-                request.userId(), request.featureKey(), request.getEffectiveQuantity());
+                request.userId(), request.featureKey(), request.getEffectiveQuantity(),
+                request.referenceId());
 
         int limitInt = result.unlimited() ? -1 : result.limit();
         int remainingInt = result.unlimited() ? -1 : result.remaining();

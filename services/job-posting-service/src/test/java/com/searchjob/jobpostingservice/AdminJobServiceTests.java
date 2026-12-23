@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.searchjob.jobpostingservice.application.exception.JobException;
 import com.searchjob.jobpostingservice.application.port.AdminJobCommandStore;
+import com.searchjob.jobpostingservice.application.port.JobPostingQuotaPort;
 import com.searchjob.jobpostingservice.application.port.JobModerationLogStore;
 import com.searchjob.jobpostingservice.application.result.AdminJobDetailResponse;
 import com.searchjob.jobpostingservice.application.result.PageResponse;
@@ -31,6 +32,7 @@ class AdminJobServiceTests {
 
     private InMemoryAdminJobStore jobStore;
     private InMemoryModerationLogStore logStore;
+    private JobPostingQuotaPort postingQuota;
     private AdminJobService service;
 
     private UUID adminId;
@@ -41,7 +43,8 @@ class AdminJobServiceTests {
     void setUp() {
         jobStore = new InMemoryAdminJobStore();
         logStore = new InMemoryModerationLogStore();
-        service = new AdminJobService(jobStore, logStore, Clock.fixed(NOW, ZoneOffset.UTC));
+        postingQuota = org.mockito.Mockito.mock(JobPostingQuotaPort.class);
+        service = new AdminJobService(jobStore, logStore, postingQuota, Clock.fixed(NOW, ZoneOffset.UTC));
 
         adminId = UUID.randomUUID();
         companyId = UUID.randomUUID();
@@ -68,6 +71,7 @@ class AdminJobServiceTests {
         assertThat(approved.reviewedBy()).isEqualTo(adminId);
         assertThat(approved.moderationNote()).isEqualTo("Đạt tiêu chuẩn");
         assertThat(approved.publishedAt()).isEqualTo(NOW);
+        org.mockito.Mockito.verify(postingQuota).consumePost(jobStore.byId.get(jobId).getCreatedBy(), jobId);
 
         // Cannot reject an already ACTIVE job
         assertThatThrownBy(() -> service.rejectJob(jobId, adminId, "Late reject"))
@@ -86,6 +90,7 @@ class AdminJobServiceTests {
         assertThat(rejected.status()).isEqualTo(PostStatus.REJECTED);
         assertThat(rejected.moderationNote()).isEqualTo("Thiếu mô tả quyền lợi");
         assertThat(logStore.logs.getFirst().action()).isEqualTo(JobModerationAction.REJECT);
+        org.mockito.Mockito.verifyNoInteractions(postingQuota);
     }
 
     @Test

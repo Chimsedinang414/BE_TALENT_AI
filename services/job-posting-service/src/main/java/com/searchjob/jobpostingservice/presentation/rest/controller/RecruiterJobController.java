@@ -145,23 +145,24 @@ public class RecruiterJobController {
     @PostMapping({"/{id}/publish", "/{id}/pause", "/{id}/resume", "/{id}/close"})
     @Operation(
             summary = "Điều khiển trạng thái vòng đời tin tuyển dụng",
-            description = "Thực hiện chuyển đổi trạng thái tin tuyển dụng: publish (công khai ngay tin hợp lệ của doanh nghiệp đã xác minh, không chờ Admin duyệt; hỗ trợ DRAFT, REJECTED và PENDING_REVIEW cũ), pause (tạm dừng nhận hồ sơ), resume (mở lại tin), close (đóng tin vĩnh viễn)",
+            description = "Thực hiện chuyển đổi trạng thái tin tuyển dụng: publish (công khai ngay tin hợp lệ của doanh nghiệp đã xác minh, không chờ Admin duyệt; hỗ trợ DRAFT, REJECTED và PENDING_REVIEW cũ; chỉ lần công khai đầu tiên tiêu thụ quota MAX_POSTS), pause (tạm dừng nhận hồ sơ), resume (mở lại tin mà không tiêu thụ quota lần nữa), close (đóng tin vĩnh viễn)",
             security = @SecurityRequirement(name = "Bearer Authentication")
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Chuyển trạng thái thành công"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Hành động hoặc chuyển trạng thái không hợp lệ"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Chưa xác thực"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Không có quyền cập nhật"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Không có quyền cập nhật hoặc đã hết quota đăng tin"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Không tìm thấy tin tuyển dụng")
     })
     public ApiResponse<JobPostResponse> command(
+            @AuthenticationPrincipal UUID userId,
             @Parameter(description = "ID của tin tuyển dụng", required = true) @PathVariable UUID id,
             @Parameter(hidden = true) @RequestHeader("Authorization") String authorization,
             @Valid @RequestBody JobCommandRequest request,
             HttpServletRequest httpRequest) {
         String path = httpRequest.getRequestURI();
         String command = path.substring(path.lastIndexOf('/') + 1);
-        return new ApiResponse<>(200, "Success", service.command(id, companies.getOwn(authorization), command, request.toApplication()));
+        return new ApiResponse<>(200, "Success", service.command(userId, id, companies.getOwn(authorization), command, request.toApplication()));
     }
 }

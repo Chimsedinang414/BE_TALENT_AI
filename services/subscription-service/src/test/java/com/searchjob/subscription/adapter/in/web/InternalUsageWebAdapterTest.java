@@ -39,7 +39,8 @@ class InternalUsageWebAdapterTest {
     @DisplayName("POST /api/v1/internal/subscriptions/usage/consume returns 200 OK when quota available")
     void should_consume_quota_when_available() throws Exception {
         UUID userId = UUID.randomUUID();
-        UsageConsumeRequest request = new UsageConsumeRequest(userId, "MAX_POSTS", 1);
+        UUID referenceId = UUID.randomUUID();
+        UsageConsumeRequest request = new UsageConsumeRequest(userId, "MAX_POSTS", 1, referenceId);
 
         mockMvc.perform(post("/api/v1/internal/subscriptions/usage/consume")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -50,6 +51,7 @@ class InternalUsageWebAdapterTest {
                 .andExpect(jsonPath("$.currentUsage").value(4))
                 .andExpect(jsonPath("$.limit").value(10))
                 .andExpect(jsonPath("$.remaining").value(6));
+        org.junit.jupiter.api.Assertions.assertEquals(referenceId, usageUseCase.consumedReferenceId);
     }
 
     @Test
@@ -57,7 +59,7 @@ class InternalUsageWebAdapterTest {
     void should_return_actual_usage_when_unlimited() throws Exception {
         UUID userId = UUID.randomUUID();
         usageUseCase.simulateUnlimited = true;
-        UsageConsumeRequest request = new UsageConsumeRequest(userId, "UNLIMITED_SEARCH", 2);
+        UsageConsumeRequest request = new UsageConsumeRequest(userId, "UNLIMITED_SEARCH", 2, null);
 
         mockMvc.perform(post("/api/v1/internal/subscriptions/usage/consume")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -74,7 +76,7 @@ class InternalUsageWebAdapterTest {
     void should_return_403_when_quota_exhausted() throws Exception {
         UUID userId = UUID.randomUUID();
         usageUseCase.simulateExceeded = true;
-        UsageConsumeRequest request = new UsageConsumeRequest(userId, "MAX_POSTS", 1);
+        UsageConsumeRequest request = new UsageConsumeRequest(userId, "MAX_POSTS", 1, null);
 
         mockMvc.perform(post("/api/v1/internal/subscriptions/usage/consume")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -106,6 +108,14 @@ class InternalUsageWebAdapterTest {
     private static class StubUsageUseCase implements UsageUseCase {
         boolean simulateExceeded = false;
         boolean simulateUnlimited = false;
+        UUID consumedReferenceId;
+
+        @Override
+        public UsageResult consumeUsage(
+                UUID userId, String featureKey, int quantity, UUID referenceId) {
+            consumedReferenceId = referenceId;
+            return consumeUsage(userId, featureKey, quantity);
+        }
 
         @Override
         public UsageResult consumeUsage(UUID userId, String featureKey, int quantity) {

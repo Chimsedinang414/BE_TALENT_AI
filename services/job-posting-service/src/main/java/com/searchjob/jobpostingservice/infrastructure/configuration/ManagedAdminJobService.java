@@ -1,6 +1,7 @@
 package com.searchjob.jobpostingservice.infrastructure.configuration;
 
 import com.searchjob.jobpostingservice.application.port.AdminJobCommandStore;
+import com.searchjob.jobpostingservice.application.port.JobPostingQuotaPort;
 import com.searchjob.jobpostingservice.application.port.JobModerationLogStore;
 import com.searchjob.jobpostingservice.application.result.AdminJobDetailResponse;
 import com.searchjob.jobpostingservice.application.result.PageResponse;
@@ -20,8 +21,9 @@ public class ManagedAdminJobService extends AdminJobService {
     public ManagedAdminJobService(
             AdminJobCommandStore jobs,
             JobModerationLogStore moderationLogs,
+            JobPostingQuotaPort postingQuota,
             Clock clock) {
-        super(jobs, moderationLogs, clock);
+        super(jobs, moderationLogs, postingQuota, clock);
     }
 
     @Override

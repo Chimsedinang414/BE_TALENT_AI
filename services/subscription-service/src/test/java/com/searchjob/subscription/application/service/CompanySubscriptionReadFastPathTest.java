@@ -23,6 +23,7 @@ import com.searchjob.subscription.domain.model.PlanFeature;
 import com.searchjob.subscription.domain.model.Subscription;
 import com.searchjob.subscription.domain.model.SubscriptionPeriod;
 import com.searchjob.subscription.domain.model.SubscriptionStatus;
+import com.searchjob.subscription.domain.model.UsageConsumption;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -205,5 +206,67 @@ class CompanySubscriptionReadFastPathTest {
     verify(entitlements, times(1)).lockCompany(companyId, userId);
     verify(entitlements, times(1)).savePeriod(any(SubscriptionPeriod.class));
     assertThat(view.planCode()).isEqualTo("FREE");
+  }
+
+  @Test
+  void shouldConsumeQuotaOnlyOnce_whenSameBusinessReferenceIsRetried() {
+    UUID userId = UUID.randomUUID();
+    UUID companyId = UUID.randomUUID();
+    UUID subId = UUID.randomUUID();
+    UUID periodId = UUID.randomUUID();
+    UUID referenceId = UUID.randomUUID();
+    Plan plan =
+        new Plan(
+            UUID.randomUUID(),
+            "FREE",
+            "Free",
+            null,
+            BigDecimal.ZERO,
+            "VND",
+            30,
+            true,
+            List.of(new PlanFeature("MAX_POSTS", "2")));
+    Subscription subscription =
+        new Subscription(
+            subId,
+            userId,
+            plan,
+            null,
+            SubscriptionStatus.ACTIVE,
+            now,
+            now.plus(30, ChronoUnit.DAYS));
+    subscription.setCompanyId(companyId);
+    SubscriptionPeriod period =
+        new SubscriptionPeriod(
+            periodId,
+            subId,
+            companyId,
+            null,
+            plan,
+            now,
+            now.plus(30, ChronoUnit.DAYS),
+            0,
+            0,
+            "VALID");
+    UsageConsumption previous =
+        new UsageConsumption(referenceId, companyId, periodId, "MAX_POSTS", 1, 1, 2, false);
+
+    when(ownership.requireOwnedCompany(userId)).thenReturn(companyId);
+    when(entitlements.usageConsumption(referenceId))
+        .thenReturn(Optional.empty(), Optional.of(previous));
+    when(entitlements.activeSubscription(companyId, now)).thenReturn(Optional.of(subId));
+    when(entitlements.hasPeriods(subId)).thenReturn(true);
+    when(subscriptions.findById(subId)).thenReturn(Optional.of(subscription));
+    when(entitlements.currentPeriod(subId, now)).thenReturn(Optional.of(period));
+    when(entitlements.featureUsage(periodId, "MAX_POSTS")).thenReturn(0);
+
+    var first = service.consumeUsage(userId, "MAX_POSTS", 1, referenceId);
+    var retry = service.consumeUsage(userId, "MAX_POSTS", 1, referenceId);
+
+    assertThat(first).isEqualTo(retry);
+    assertThat(first.used()).isEqualTo(1);
+    assertThat(first.remaining()).isEqualTo(1);
+    verify(entitlements).saveFeatureUsage(periodId, "MAX_POSTS", 1);
+    verify(entitlements).saveUsageConsumption(previous);
   }
 }

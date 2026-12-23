@@ -367,6 +367,11 @@ public class CompanySubscriptionApplicationService
 
   @Override
   public UsageResult consumeUsage(UUID userId, String feature, int quantity) {
+    return consumeUsage(userId, feature, quantity, null);
+  }
+
+  @Override
+  public UsageResult consumeUsage(UUID userId, String feature, int quantity, UUID referenceId) {
     if (quantity <= 0) throw new IllegalArgumentException("Quantity must be positive");
     if ("HOT_POSTS".equals(feature))
       throw new IllegalArgumentException("HOT_POSTS requires the per-job grant workflow");
@@ -374,6 +379,19 @@ public class CompanySubscriptionApplicationService
     return transactions.inTransaction(
         () -> {
           entitlements.lockCompany(company, userId);
+          if (referenceId != null) {
+            var previous = entitlements.usageConsumption(referenceId);
+            if (previous.isPresent()) {
+              UsageConsumption consumption = previous.get();
+              if (!company.equals(consumption.companyId())
+                  || !feature.equals(consumption.featureKey())
+                  || quantity != consumption.quantity()) {
+                throw new IllegalArgumentException(
+                    "Usage idempotency key was already used for another operation");
+              }
+              return consumption.result();
+            }
+          }
           Subscription sub = ensureSubscription(userId, company, clock.instant());
           var period =
               entitlements
@@ -386,7 +404,10 @@ public class CompanySubscriptionApplicationService
                   .map(PlanFeature::limitValue)
                   .findFirst()
                   .orElse("0");
-          if ("true".equalsIgnoreCase(value)) return new UsageResult(feature, 1, 1, 1, false);
+          if ("true".equalsIgnoreCase(value)) {
+            return saveConsumption(
+                referenceId, company, period.id(), feature, quantity, 1, 1, false);
+          }
           if ("false".equalsIgnoreCase(value))
             throw new QuotaExceededException("Feature is disabled", feature, 0, 0);
           int used = entitlements.featureUsage(period.id(), feature);
@@ -396,9 +417,24 @@ public class CompanySubscriptionApplicationService
             throw new QuotaExceededException("Feature quota exceeded", feature, limit, used);
           int next = Math.addExact(used, quantity);
           entitlements.saveFeatureUsage(period.id(), feature, next);
-          return new UsageResult(
-              feature, next, unlimited ? Integer.MAX_VALUE : limit - next, limit, unlimited);
+          return saveConsumption(
+              referenceId, company, period.id(), feature, quantity, next, limit, unlimited);
         });
+  }
+
+  private UsageResult saveConsumption(
+      UUID referenceId,
+      UUID company,
+      UUID periodId,
+      String feature,
+      int quantity,
+      int used,
+      int limit,
+      boolean unlimited) {
+    UsageConsumption consumption =
+        new UsageConsumption(referenceId, company, periodId, feature, quantity, used, limit, unlimited);
+    if (referenceId != null) entitlements.saveUsageConsumption(consumption);
+    return consumption.result();
   }
 
   @Override

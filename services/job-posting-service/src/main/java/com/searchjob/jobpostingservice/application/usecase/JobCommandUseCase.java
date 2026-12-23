@@ -18,5 +18,14 @@ public interface JobCommandUseCase {
   JobPostResponse command(
       UUID id, CompanyPort.Company company, String command, JobCommandRequest request);
 
+  default JobPostResponse command(
+      UUID userId,
+      UUID id,
+      CompanyPort.Company company,
+      String command,
+      JobCommandRequest request) {
+    return command(id, company, command, request);
+  }
+
   void delete(UUID id, UUID companyId, long expectedVersion);
 }

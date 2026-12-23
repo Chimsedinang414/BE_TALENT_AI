@@ -4,6 +4,7 @@ import static com.searchjob.jobpostingservice.application.exception.JobException
 
 import com.searchjob.jobpostingservice.application.exception.JobException;
 import com.searchjob.jobpostingservice.application.port.AdminJobCommandStore;
+import com.searchjob.jobpostingservice.application.port.JobPostingQuotaPort;
 import com.searchjob.jobpostingservice.application.port.JobModerationLogStore;
 import com.searchjob.jobpostingservice.application.result.AdminJobDetailResponse;
 import com.searchjob.jobpostingservice.application.result.PageResponse;
@@ -25,14 +26,17 @@ public class AdminJobService implements AdminJobUseCase {
 
     private final AdminJobCommandStore jobs;
     private final JobModerationLogStore moderationLogs;
+    private final JobPostingQuotaPort postingQuota;
     private final Clock clock;
 
     public AdminJobService(
             AdminJobCommandStore jobs,
             JobModerationLogStore moderationLogs,
+            JobPostingQuotaPort postingQuota,
             Clock clock) {
         this.jobs = jobs;
         this.moderationLogs = moderationLogs;
+        this.postingQuota = postingQuota;
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
@@ -79,6 +83,15 @@ public class AdminJobService implements AdminJobUseCase {
         String normalizedNote = normalizeOptionalNote(note, "Approved by administrator");
         PostStatus oldStatus = job.getStatus();
 
+        if (job.getPublishedAt() == null) {
+            if (job.getCreatedBy() == null) {
+                throw new JobException(
+                        FORBIDDEN,
+                        "SUBSCRIPTION_ACCOUNT_REQUIRED",
+                        "A recruiter account is required to consume posting quota");
+            }
+            postingQuota.consumePost(job.getCreatedBy(), jobId);
+        }
         job.setStatus(PostStatus.ACTIVE);
         if (job.getPublishedAt() == null) {
             job.setPublishedAt(now);
