@@ -339,6 +339,8 @@ services:
       - JOBS_GRPC_SERVICE_TOKEN=${JOBS_GRPC_SERVICE_TOKEN:-talentai_internal_grpc_token_min_32_characters_2026}
       # Upstream Services
       - COMPANY_SERVICE_URL=http://company-service:3003
+      - SUBSCRIPTION_SERVICE_URL=http://subscription-service:3009
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-dev_internal_api_secret_key_2026}
     deploy:
       resources:
         limits:

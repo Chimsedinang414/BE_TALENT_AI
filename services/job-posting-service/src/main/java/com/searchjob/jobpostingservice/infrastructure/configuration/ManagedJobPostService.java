@@ -23,9 +23,10 @@ public class ManagedJobPostService extends JobPostService {
       SkillRepository skills,
       CompanyVisibilityPort visibility,
       UserVisibilityPort userVisibility,
+      JobPostingQuotaPort postingQuota,
       Clock clock,
       JobLocationService jobLocations) {
-    super(jobs, categories, skills, visibility, userVisibility, clock, jobLocations);
+    super(jobs, categories, skills, visibility, userVisibility, postingQuota, clock, jobLocations);
   }
 
   @Override
@@ -50,6 +51,18 @@ public class ManagedJobPostService extends JobPostService {
   public JobPostResponse command(
       UUID id, CompanyPort.Company company, String command, JobCommandRequest request) {
     return super.command(id, company, command, request);
+  }
+
+  @Override
+  @Transactional
+  @org.springframework.cache.annotation.CacheEvict(cacheNames = "jobSearch", allEntries = true)
+  public JobPostResponse command(
+      UUID userId,
+      UUID id,
+      CompanyPort.Company company,
+      String command,
+      JobCommandRequest request) {
+    return super.command(userId, id, company, command, request);
   }
 
   @Override

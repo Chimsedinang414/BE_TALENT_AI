@@ -19,4 +19,9 @@ public interface UsageUseCase {
      * @throws com.searchjob.subscription.domain.exception.QuotaExceededException if quota exhausted
      */
     UsageResult consumeUsage(UUID userId, String featureKey, int quantity);
+
+    default UsageResult consumeUsage(
+            UUID userId, String featureKey, int quantity, UUID referenceId) {
+        return consumeUsage(userId, featureKey, quantity);
+    }
 }

@@ -75,6 +75,7 @@ class CompanyAndUserVisibilityTests {
                 new StubSkillRepo(),
                 companyVisibility,
                 userVisibility,
+                (userId, jobId) -> {},
                 clock,
                 new JobLocationService(new StubLocationRepo()));
     }

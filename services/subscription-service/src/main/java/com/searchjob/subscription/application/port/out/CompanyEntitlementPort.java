@@ -67,5 +67,9 @@ public interface CompanyEntitlementPort {
 
   void saveFeatureUsage(UUID periodId, String feature, int used);
 
+  Optional<UsageConsumption> usageConsumption(UUID referenceId);
+
+  void saveUsageConsumption(UsageConsumption consumption);
+
   void enqueue(String type, UUID key, Map<String, Object> payload);
 }

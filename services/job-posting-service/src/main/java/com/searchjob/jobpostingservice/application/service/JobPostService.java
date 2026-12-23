@@ -20,6 +20,7 @@ public class JobPostService
   private final SkillRepository skills;
   private final CompanyVisibilityPort visibility;
   private final UserVisibilityPort userVisibility;
+  private final JobPostingQuotaPort postingQuota;
   private final Clock clock;
   private final JobLocationService jobLocations;
 
@@ -28,17 +29,8 @@ public class JobPostService
       JobCategoryRepository categories,
       SkillRepository skills,
       CompanyVisibilityPort visibility,
-      Clock clock,
-      JobLocationService jobLocations) {
-    this(jobs, categories, skills, visibility, new UserVisibilityPort() {}, clock, jobLocations);
-  }
-
-  public JobPostService(
-      JobCommandStore jobs,
-      JobCategoryRepository categories,
-      SkillRepository skills,
-      CompanyVisibilityPort visibility,
       UserVisibilityPort userVisibility,
+      JobPostingQuotaPort postingQuota,
       Clock clock,
       JobLocationService jobLocations) {
     this.jobs = jobs;
@@ -46,6 +38,7 @@ public class JobPostService
     this.skills = skills;
     this.visibility = visibility;
     this.userVisibility = userVisibility;
+    this.postingQuota = postingQuota;
     this.clock = clock;
     this.jobLocations = jobLocations;
   }
@@ -85,6 +78,16 @@ public class JobPostService
 
   public JobPostResponse command(
       UUID id, CompanyPort.Company company, String command, JobCommandRequest request) {
+    return command(null, id, company, command, request);
+  }
+
+  @Override
+  public JobPostResponse command(
+      UUID userId,
+      UUID id,
+      CompanyPort.Company company,
+      String command,
+      JobCommandRequest request) {
     requireCompanyNotSuspended(company);
     var job = owned(id, company.id(), false);
     requireUserNotLocked(job.getCreatedBy());
@@ -97,6 +100,16 @@ public class JobPostService
             && status != PostStatus.PENDING_REVIEW) throw transition();
         requireVerified(company);
         validatePublish(job);
+        if (job.getPublishedAt() == null) {
+          UUID quotaUserId = userId != null ? userId : job.getCreatedBy();
+          if (quotaUserId == null) {
+            throw new JobException(
+                FORBIDDEN,
+                "SUBSCRIPTION_ACCOUNT_REQUIRED",
+                "A recruiter account is required to consume posting quota");
+          }
+          postingQuota.consumePost(quotaUserId, job.getJobPostId());
+        }
         job.setStatus(PostStatus.ACTIVE);
         if (job.getPublishedAt() == null) job.setPublishedAt(now);
         job.setUpdatedAt(now);

@@ -19,7 +19,10 @@ public record UsageConsumeRequest(
 
         @Min(value = 1, message = "quantity must be at least 1")
         @Schema(description = "Số lượng muốn sử dụng", example = "1", defaultValue = "1")
-        Integer quantity
+        Integer quantity,
+
+        @Schema(description = "Khóa idempotency cho thao tác nghiệp vụ, ví dụ jobId khi đăng tin")
+        UUID referenceId
 ) {
     public int getEffectiveQuantity() {
         return quantity != null && quantity > 0 ? quantity : 1;

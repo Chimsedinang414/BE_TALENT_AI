@@ -339,6 +339,41 @@ ON CONFLICT(id) DO UPDATE SET hot_used=EXCLUDED.hot_used,status=EXCLUDED.status
   }
 
   @Override
+  public Optional<UsageConsumption> usageConsumption(UUID referenceId) {
+    return jdbc
+        .query(
+            "SELECT * FROM subscription.usage_consumptions WHERE reference_id=?",
+            (rs, n) ->
+                new UsageConsumption(
+                    rs.getObject("reference_id", UUID.class),
+                    rs.getObject("company_id", UUID.class),
+                    rs.getObject("period_id", UUID.class),
+                    rs.getString("feature_key"),
+                    rs.getInt("quantity"),
+                    rs.getInt("used"),
+                    rs.getInt("quota_limit"),
+                    rs.getBoolean("unlimited")),
+            referenceId)
+        .stream()
+        .findFirst();
+  }
+
+  @Override
+  public void saveUsageConsumption(UsageConsumption consumption) {
+    jdbc.update(
+        "INSERT INTO subscription.usage_consumptions(reference_id,company_id,period_id,feature_key,"
+            + "quantity,used,quota_limit,unlimited) VALUES (?,?,?,?,?,?,?,?)",
+        consumption.referenceId(),
+        consumption.companyId(),
+        consumption.periodId(),
+        consumption.featureKey(),
+        consumption.quantity(),
+        consumption.used(),
+        consumption.limit(),
+        consumption.unlimited());
+  }
+
+  @Override
   public void enqueue(String type, UUID key, Map<String, Object> payload) {
     var envelope = new LinkedHashMap<String, Object>();
     envelope.put("eventId", UUID.randomUUID());

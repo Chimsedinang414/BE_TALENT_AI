@@ -78,6 +78,11 @@ clients:
     base-url: ${COMPANY_SERVICE_URL:http://localhost:3003}
     connect-timeout: 2s
     read-timeout: 3s
+  subscription:
+    base-url: ${SUBSCRIPTION_SERVICE_URL:http://localhost:3009}
+    connect-timeout: 2s
+    read-timeout: 3s
+    internal-secret: ${INTERNAL_API_SECRET:dev_internal_api_secret_key_2026}
 
 server:
   port: ${JOB_SERVICE_PORT:${JOBS_SERVICE_PORT:3004}}
